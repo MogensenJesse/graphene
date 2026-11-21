@@ -1,6 +1,8 @@
 // mcp/tools.ts
 // What the MCP server can do with a vault. Plain async functions, so the tests (and anything else) can call them without
 // the protocol. Note format, kinds and search all come from the app's own pure modules in src/lib.
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { nanoid } from "nanoid";
 import { isReservedFolderName } from "../src/lib/attachments";
 import { itemFilePath } from "../src/lib/itemPaths";
@@ -111,6 +113,90 @@ export async function createNote(
   if (!item.title) throw new Error("A note needs a title.");
   await writeNote(itemFilePath(vault, item), item);
   return summary(item);
+}
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Makes a folder (and the ones above it) in the vault. An empty folder is a real folder in the app. */
+export async function createFolder(vault: string, { path }: { path: string }) {
+  const folder = folderPath(path);
+  if (!folder) throw new Error("A folder needs a path.");
+  const { folders } = await scanVault(vault);
+  if (folders.some((f) => sameName(f, folder)))
+    throw new Error(`There is a folder called "${folder}" already.`);
+  await mkdir(joinPath(vault, folder), { recursive: true });
+  return { path: folder };
+}
+
+// Where the app keeps the manual order of folders (storage.ts, FOLDER_ORDER_FILE): ranks keyed by folder path
+const FOLDER_ORDER_FILE = ".folder-order.json";
+
+/** A folder's rank follows it to its new path, and so do those of the folders inside it. */
+async function moveFolderRanks(vault: string, from: string, to: string) {
+  const file = joinPath(vault, FOLDER_ORDER_FILE);
+  let ranks: unknown;
+  try {
+    ranks = JSON.parse(await readFile(file, "utf8"));
+  } catch {
+    return; // no order, or not readable: the app treats that as no order too
+  }
+  if (ranks === null || typeof ranks !== "object") return;
+  const moved = Object.entries(ranks).map(([key, rank]) => [
+    key === from || key.startsWith(`${from}/`)
+      ? to + key.slice(from.length)
+      : key,
+    rank,
+  ]);
+  await writeFile(file, JSON.stringify(Object.fromEntries(moved), null, 2));
+}
+
+/**
+ * Gives a folder a new name, keeping it where it is. The notes inside (and in the folders inside it) come along: a
+ * note's folder is the folder it sits in. ponytail: the folderId line in those notes' frontmatter keeps the old name
+ * until they are next saved; the app reads the folder from the path, so nothing shows it.
+ */
+export async function renameFolder(
+  vault: string,
+  { path, name }: { path: string; name: string },
+) {
+  const from = folderPath(path);
+  const { folders } = await scanVault(vault);
+  const current = folders.find((f) => from !== null && sameName(f, from));
+  if (!from || !current)
+    throw new Error(`There is no folder "${path}". Use list_folders.`);
+  if (/[\\/]/.test(name))
+    throw new Error(
+      `"${name}" is a name, not a path: it cannot contain "/". Use move_note to change where notes live.`,
+    );
+  const slash = current.lastIndexOf("/");
+  const to = folderPath(
+    slash < 0 ? name : `${current.slice(0, slash)}/${name}`,
+  );
+  if (!to) throw new Error("A folder needs a name.");
+  // A change of case only (Prompts to prompts) is the same folder on Windows: allowed; any other clash is not
+  if (!sameName(to, current) && folders.some((f) => sameName(f, to)))
+    throw new Error(`There is a folder called "${to}" already.`);
+  await rename(joinPath(vault, current), joinPath(vault, to));
+  await moveFolderRanks(vault, current, to);
+  return { path: to };
+}
+
+/** Moves a note to a folder (made if it is missing), or out of every folder when folder is empty or null. */
+export async function moveNote(
+  vault: string,
+  { id, folder }: { id: string; folder?: string | null },
+) {
+  const { item, path } = await findNote(vault, id);
+  const moved: Item = { ...item, folderId: folderPath(folder ?? undefined) };
+  const target = itemFilePath(vault, moved);
+  // Rewrite in place first (the frontmatter remembers the folder), then rename: never a second copy, and a folder that
+  // differs only in case is the same file on Windows, which a write-new-then-delete-old would have erased
+  await writeNote(path, moved);
+  if (target !== path) {
+    await mkdir(dirname(target), { recursive: true });
+    await rename(path, target);
+  }
+  return summary(moved);
 }
 
 export async function appendToNote(

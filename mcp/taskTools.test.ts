@@ -14,10 +14,13 @@ import { localDate } from "../src/lib/taskStore";
 import {
   addTaskTo,
   completeTaskIn,
+  createTaskGroup,
   createTaskList,
   listTaskLists,
   listTasks,
+  renameTaskGroup,
   updateTaskIn,
+  updateTaskList,
 } from "./taskTools";
 
 /** An empty vault folder; removed afterwards. */
@@ -41,6 +44,7 @@ test("a vault with no tasks has the default list, and reading writes nothing", (
       my_day: 0,
       important: 0,
       open: 0,
+      groups: [],
       lists: [
         { id: "tasks", name: "Tasks", group: null, color: null, open: 0 },
       ],
@@ -171,6 +175,94 @@ test("add, list, update, complete: tasks, steps, lists", () =>
     assert.equal(
       (await completeTaskIn(vault, { id: milk.id, done: false })).done,
       false,
+    );
+  }));
+
+test("groups: make and rename them, put lists in and out, tasks stay with their list", () =>
+  withVault(async (vault) => {
+    const work = await createTaskGroup(vault, { name: "Work\nstuff" });
+    assert.equal(work.name, "Work stuff");
+    await assert.rejects(
+      createTaskGroup(vault, { name: "work STUFF" }),
+      /already/,
+    );
+    await assert.rejects(createTaskGroup(vault, { name: " " }), /needs a name/);
+    const home = await createTaskGroup(vault, { name: "Home" });
+    assert.deepEqual(
+      (await listTaskLists(vault)).groups.map((g) => g.name).sort(),
+      ["Home", "Work stuff"],
+    ); // empty groups are listed
+
+    const a = await createTaskList(vault, { name: "A", group: "work stuff" });
+    assert.equal(a.group, "Work stuff");
+    const b = await createTaskList(vault, { name: "B", group: home.id }); // or an id
+    assert.equal(b.group, "Home");
+    const c = await createTaskList(vault, { name: "C" });
+    await addTaskTo(vault, { title: "keep me", list: "C" });
+
+    assert.deepEqual(
+      await updateTaskList(vault, { list: "c", group: "Home" }),
+      {
+        id: c.id,
+        name: "C",
+        group: "Home",
+      },
+    );
+    assert.deepEqual(
+      await updateTaskList(vault, { list: a.id, name: "Alpha", group: null }),
+      { id: a.id, name: "Alpha", group: null },
+    );
+    assert.equal(
+      (await updateTaskList(vault, { list: "B", name: "Bee" })).group,
+      "Home",
+    ); // group left out: stays
+    assert.deepEqual(
+      Object.fromEntries(
+        (await listTaskLists(vault)).lists.map((l) => [l.name, l.group]),
+      ),
+      { Alpha: null, Bee: "Home", C: "Home", Tasks: null },
+    );
+    assert.equal((await listTasks(vault, { list: "C" })).total, 1);
+
+    await assert.rejects(
+      updateTaskList(vault, { list: "Bee", name: "alpha" }),
+      /already/,
+    );
+    await assert.rejects(
+      updateTaskList(vault, { list: "Bee", name: " " }),
+      /needs a name/,
+    );
+    await assert.rejects(
+      updateTaskList(vault, { list: "Bee", group: "Nope" }),
+      /no group/,
+    );
+    await assert.rejects(
+      updateTaskList(vault, { list: "Nope", name: "X" }),
+      /no list called/,
+    );
+
+    assert.deepEqual(
+      await renameTaskGroup(vault, { group: "home", name: "House" }),
+      {
+        id: home.id,
+        name: "House",
+      },
+    );
+    await assert.rejects(
+      renameTaskGroup(vault, { group: "House", name: "WORK stuff" }),
+      /already/,
+    );
+    await assert.rejects(
+      renameTaskGroup(vault, { group: "Nope", name: "X" }),
+      /no group/,
+    );
+    assert.equal(
+      (await renameTaskGroup(vault, { group: "House", name: "HOUSE" })).name,
+      "HOUSE",
+    ); // only the case
+    assert.equal(
+      (await listTaskLists(vault)).lists.find((l) => l.name === "Bee")?.group,
+      "HOUSE",
     );
   }));
 

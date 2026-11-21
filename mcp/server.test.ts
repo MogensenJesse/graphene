@@ -154,6 +154,12 @@ test("with several vaults shared, a write has to name one", () =>
       ["update_task", { id: "x", title: "Y" }],
       ["complete_task", { id: "x" }],
       ["create_task_list", { name: "X" }],
+      ["create_task_group", { name: "X" }],
+      ["rename_task_group", { group: "x", name: "Y" }],
+      ["update_task_list", { list: "x", name: "Y" }],
+      ["create_folder", { path: "X" }],
+      ["rename_folder", { path: "x", name: "Y" }],
+      ["move_note", { id: "h1", folder: "X" }],
     ] as const) {
       const answer = await call(client, name, args);
       assert.match(answer.error ?? "", /Several vaults are shared/, name);

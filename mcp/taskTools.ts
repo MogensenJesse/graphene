@@ -1,7 +1,7 @@
 // mcp/taskTools.ts
 // What the MCP server can do with a vault's to-do lists. Plain async functions like tools.ts; the rules for lists,
 // tasks and their files are the app's own (src/lib/taskStore.ts, src/lib/taskFiles.ts), so both sides agree.
-// There is no tool to delete or rename anything: an assistant can add and tick, not remove.
+// There is no tool to delete anything: an assistant can add, tick, rename and sort lists into groups, not remove.
 import { nanoid } from "nanoid";
 import {
   changeIndex,
@@ -10,9 +10,11 @@ import {
   readIndex,
 } from "../src/lib/taskFiles";
 import {
+  addGroup,
   addList,
   addStep,
   addTask,
+  cleanTitle,
   compareTasks,
   DEFAULT_LIST_ID,
   localDate,
@@ -20,11 +22,15 @@ import {
   openCount,
   orderedLists,
   removeTask,
+  renameGroup,
   setDone,
   smartList,
+  sortedGroups,
   type Task,
+  type TaskGroup,
   type TaskIndex,
   type TaskList,
+  updateList,
   updateStep,
   updateTask,
 } from "../src/lib/taskStore";
@@ -69,6 +75,18 @@ function pickList(index: TaskIndex, wanted: string | undefined): TaskList {
   );
 }
 
+/** A group by id, or by name (any case). ponytail: two groups with one name (possible by hand) pick the first. */
+function pickGroup(index: TaskIndex, wanted: string): TaskGroup {
+  const name = wanted.trim();
+  const found =
+    index.groups.find((g) => g.id === name) ??
+    index.groups.find((g) => g.name.toLowerCase() === name.toLowerCase());
+  if (found) return found;
+  throw new Error(
+    `There is no group called "${wanted}". Groups: ${index.groups.map((g) => g.name).join(", ") || "none"}.`,
+  );
+}
+
 async function findTask(vault: string, id: string) {
   const { index, tasks } = await readAll(fs, vault);
   for (const list of index.lists) {
@@ -94,6 +112,7 @@ export async function listTaskLists(vault: string) {
       smartList("important", lists, tasks, today).map((p) => p.task),
     ),
     open: lists.reduce((n, l) => n + openCount(tasks[l.id] ?? []), 0),
+    groups: sortedGroups(index).map((g) => ({ id: g.id, name: g.name })),
     lists: lists.map((l) => ({
       id: l.id,
       name: l.name,
@@ -266,22 +285,75 @@ export async function createTaskList(
   if (!clean) throw new Error("A list needs a name.");
   if (index.lists.some((l) => l.name.toLowerCase() === clean.toLowerCase()))
     throw new Error(`There is a list called "${clean}" already.`);
-  let groupId: string | undefined;
-  if (group?.trim()) {
-    const g = index.groups.find(
-      (x) => x.name.toLowerCase() === group.trim().toLowerCase(),
-    );
-    if (!g)
-      throw new Error(
-        `There is no group called "${group}". Groups: ${index.groups.map((x) => x.name).join(", ") || "none"}.`,
-      );
-    groupId = g.id;
-  }
+  const target = group?.trim() ? pickGroup(index, group) : undefined;
   const list: TaskList = {
     id: nanoid(),
     name: clean,
-    ...(groupId ? { groupId } : {}),
+    ...(target ? { groupId: target.id } : {}),
   };
   await changeIndex(fs, vault, (i) => addList(i, list));
-  return { id: list.id, name: list.name, group: group?.trim() || null };
+  return { id: list.id, name: list.name, group: target?.name ?? null };
+}
+
+export async function createTaskGroup(
+  vault: string,
+  { name }: { name: string },
+) {
+  const index = await readIndex(fs, vault);
+  const clean = cleanTitle(name);
+  if (!clean) throw new Error("A group needs a name.");
+  if (index.groups.some((g) => g.name.toLowerCase() === clean.toLowerCase()))
+    throw new Error(`There is a group called "${clean}" already.`);
+  const group: TaskGroup = { id: nanoid(), name: clean };
+  await changeIndex(fs, vault, (i) => addGroup(i, group));
+  return { id: group.id, name: group.name };
+}
+
+export async function renameTaskGroup(
+  vault: string,
+  { group, name }: { group: string; name: string },
+) {
+  const index = await readIndex(fs, vault);
+  const target = pickGroup(index, group);
+  const clean = cleanTitle(name);
+  if (!clean) throw new Error("A group needs a name.");
+  if (
+    index.groups.some(
+      (g) => g.id !== target.id && g.name.toLowerCase() === clean.toLowerCase(),
+    )
+  )
+    throw new Error(`There is a group called "${clean}" already.`);
+  await changeIndex(fs, vault, (i) => renameGroup(i, target.id, clean));
+  return { id: target.id, name: clean };
+}
+
+/** Renames a list and/or puts it into a group (null takes it out of its group). Its tasks stay where they are. */
+export async function updateTaskList(
+  vault: string,
+  { list, name, group }: { list: string; name?: string; group?: string | null },
+) {
+  const index = await readIndex(fs, vault);
+  const target = pickList(index, list);
+  const clean = name === undefined ? undefined : cleanTitle(name);
+  if (clean !== undefined) {
+    if (!clean) throw new Error("A list needs a name.");
+    if (
+      index.lists.some(
+        (l) =>
+          l.id !== target.id && l.name.toLowerCase() === clean.toLowerCase(),
+      )
+    )
+      throw new Error(`There is a list called "${clean}" already.`);
+  }
+  const groupId =
+    group === undefined || group === null ? group : pickGroup(index, group).id;
+  const after = await changeIndex(fs, vault, (i) =>
+    updateList(i, target.id, { name: clean, groupId }),
+  );
+  const saved = after.lists.find((l) => l.id === target.id) ?? target;
+  return {
+    id: saved.id,
+    name: saved.name,
+    group: after.groups.find((g) => g.id === saved.groupId)?.name ?? null,
+  };
 }

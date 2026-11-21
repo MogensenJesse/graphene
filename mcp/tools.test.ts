@@ -19,11 +19,14 @@ import type { Item } from "../src/types";
 import { createServer } from "./server";
 import {
   appendToNote,
+  createFolder,
   createNote,
   editNote,
   folderPath,
   listFolders,
+  moveNote,
   readNote,
+  renameFolder,
   searchNotes,
 } from "./tools";
 
@@ -193,6 +196,118 @@ test("a folder path from a model is checked", () => {
     assert.throws(() => folderPath(bad), /not a usable folder path/, bad);
 });
 
+test("folders: make one, rename it with what is in it, and the manual order follows", () =>
+  withVault(async (vault) => {
+    assert.deepEqual(await createFolder(vault, { path: "Archive\\2026" }), {
+      path: "Archive/2026",
+    });
+    assert.ok(
+      (await listFolders(vault)).folders.some((f) => f.path === "Archive/2026"),
+    ); // an empty folder is listed
+    await assert.rejects(
+      createFolder(vault, { path: "archive/2026" }),
+      /already/,
+    );
+    await assert.rejects(
+      createFolder(vault, { path: "attachments" }),
+      /not a usable folder path/,
+    );
+
+    await createFolder(vault, { path: "Prompts/Sub" });
+    const order = joinPath(vault, ".folder-order.json");
+    writeFileSync(
+      order,
+      JSON.stringify({
+        Prompts: 1024,
+        "Prompts/Sub": 2048,
+        "To do lists": 3072,
+      }),
+    );
+    assert.deepEqual(
+      await renameFolder(vault, { path: "prompts", name: "Agents" }), // any case
+      { path: "Agents" },
+    );
+    assert.equal((await readNote(vault, { id: "p1" })).folder, "Agents");
+    assert.deepEqual(JSON.parse(readFileSync(order, "utf8")), {
+      Agents: 1024,
+      "Agents/Sub": 2048,
+      "To do lists": 3072,
+    });
+    assert.deepEqual(
+      await renameFolder(vault, { path: "Agents/Sub", name: "Deep" }),
+      { path: "Agents/Deep" },
+    );
+
+    await assert.rejects(
+      renameFolder(vault, { path: "Nope", name: "X" }),
+      /no folder/,
+    );
+    await assert.rejects(
+      renameFolder(vault, { path: "Agents", name: "a/b" }),
+      /cannot contain/,
+    );
+    await assert.rejects(
+      renameFolder(vault, { path: "Agents", name: "to DO lists" }),
+      /already/,
+    );
+    await assert.rejects(
+      renameFolder(vault, { path: "Agents", name: "attachments" }),
+      /not a usable folder path/,
+    );
+    assert.deepEqual(
+      await renameFolder(vault, { path: "Agents", name: "AGENTS" }),
+      {
+        path: "AGENTS", // only the case changes: the same folder, so no clash
+      },
+    );
+    assert.equal((await searchNotes(vault, {})).length, 3); // nothing was lost
+  }));
+
+test("a note moves into a folder, out of every folder, and a refused move leaves it alone", () =>
+  withVault(async (vault) => {
+    const rootCopies = () =>
+      readdirSync(vault).filter((n) => n.endsWith("-t2.md")).length;
+    const moved = await moveNote(vault, {
+      id: "t2",
+      folder: "To do lists/Done",
+    });
+    assert.equal(moved.folder, "To do lists/Done");
+    assert.equal(rootCopies(), 0);
+    assert.match(
+      readFileSync(
+        itemFilePath(vault, note("t2", "Groceries", "To do lists/Done", "")),
+        "utf8",
+      ),
+      /\nfolderId: To do lists\/Done\n/, // the frontmatter says so too
+    );
+    assert.equal((await readNote(vault, { id: "t2" })).body, "- [ ] milk\n");
+
+    assert.equal(
+      (await moveNote(vault, { id: "t2", folder: null })).folder,
+      null,
+    );
+    assert.equal(rootCopies(), 1);
+    assert.equal(
+      (await moveNote(vault, { id: "t2", folder: "" })).folder, // empty means none too
+      null,
+    );
+
+    await assert.rejects(
+      moveNote(vault, { id: "nope", folder: "X" }),
+      /No note with id/,
+    );
+    await assert.rejects(
+      moveNote(vault, { id: "t2", folder: "../x" }),
+      /not a usable folder path/,
+    );
+    assert.equal(rootCopies(), 1);
+
+    // a folder spelled with other case is the same folder on Windows: the note must survive that
+    await moveNote(vault, { id: "t1", folder: "to do LISTS" });
+    assert.match((await readNote(vault, { id: "t1" })).body, /ship mcp/);
+    assert.equal((await searchNotes(vault, {})).length, 3);
+  }));
+
 test("the server lists its tools and answers a call", () =>
   withVault(async (vault) => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -204,6 +319,9 @@ test("the server lists its tools and answers a call", () =>
       [
         "list_vaults",
         "list_folders",
+        "create_folder",
+        "rename_folder",
+        "move_note",
         "search_notes",
         "read_note",
         "create_note",
@@ -215,6 +333,9 @@ test("the server lists its tools and answers a call", () =>
         "update_task",
         "complete_task",
         "create_task_list",
+        "create_task_group",
+        "rename_task_group",
+        "update_task_list",
       ],
     );
     const result = await client.callTool({
