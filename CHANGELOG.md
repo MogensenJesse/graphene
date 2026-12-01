@@ -5,6 +5,7 @@
 ## v1.8.0
 
 ### New
+- Graphene for Android: your notes and tasks on your phone, kept inside the app (download the APK from the release page). There is no sync yet, so uninstalling the app deletes your notes
 - A "Tasks" list sits under My Day and Important, for the tasks you add without picking a list. You can drop tasks on it, and on a phone the round "+" now adds a task there
 - AI assistants can now create and rename folders, move notes, and make, rename and group task lists
 
