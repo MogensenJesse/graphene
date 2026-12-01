@@ -15,7 +15,7 @@ Done:
 - Three audits in `docs/audits/`: the UI and UX of the emulator build (2026-11-26, 33 findings), the real phone (2026-11-27) and the code
   (2026-11-27, 21 findings, mostly fixed).
 
-Still to do: the list's `[...]` menu, a live search field, signing the APK and a check of the release build's permissions, and the soft
+Still to do: the list's `[...]` menu, a live search field, a check of the release build's permissions, and the soft
 keyboard with other keyboards (the phone was tried with one).
 
 Related plan: [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md). The audit-fix plan that these plans used to point at is done and was removed from the tree; it is in commit `7df88a1` (`git show 7df88a1:docs/plans/01-audit-fixes.md`), and AGENTS.md keeps its startup numbers and open items.
@@ -293,8 +293,9 @@ These steps follow Tauri's Android documentation; the exact flags should be conf
    app version [V]).
 3. Sign it with a keystore kept outside the repository, the same way the updater's private key is kept (`%USERPROFILE%\.tauri\`).
    CI would use secrets; do not commit the keystore or its password.
-4. Add a CI job beside `.github/workflows/release.yml` that builds the APK on a `v*` tag and attaches it to the draft release (needs
-   the Android SDK and NDK on the runner). Until then, build locally.
+4. Done (2026-12-01): the `android` job in `.github/workflows/release.yml` builds the APK on a `v*` tag, signs it with the release key
+   (the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`; the keystore is in `~/.android/` and backed up by the
+   owner) and attaches it to the draft release. A debug build (the debug key) cannot be updated by it, or the other way round.
 5. Install on a test phone with `adb install -r graphene.apk`, or download the APK and allow "install unknown apps" for the browser.
 6. Keep the Android app id stable. Google's developer verification for sideloaded apps started in Brazil, Indonesia, Singapore and
    Thailand on 2026-09-30 and goes global in 2027, with a limited-distribution account for up to 20 devices [V]. Register the app id
@@ -329,7 +330,7 @@ organisation account is exempt [V]. F-Droid is plausible because the repository 
 1. Single default vault on Android at first, or the multi-vault switcher too? Decided 2026-11-27: several private vaults ("Vaults on a phone").
 2. Do we want an SAF export or mirror folder before sync exists, or is a "share a .zip" export enough for testers?
 3. Which share-target approach (community plugin or a small Kotlin intent filter)?
-4. When to add the signed-APK CI job (needs an Android SDK and NDK runner setup).
+4. When to add the signed-APK CI job: decided and built 2026-12-01 (see "Build, sign and sideload", step 4).
 5. Whether the sideload developer-verification rules affect the tester group (check before widening it).
 6. Phone navigation: built (see "Phone navigation"). Still open: a "+" on the Tasks list screen, whether the list needs a `[...]` menu at
    all, a live search field, swipes. The bottom bar hides while a field has the focus.

@@ -1,17 +1,26 @@
 # .github/workflows/release.yml
 # Pushing a tag like v0.2.0 builds the Windows installer and opens a DRAFT release with the
-# CHANGELOG section as its notes and graphene.mcpb attached. Installed apps only see it once you publish the draft.
+# CHANGELOG section as its notes and graphene.mcpb attached; the Android job then adds the signed phone app (an APK) to it.
+# Installed apps only see the release once you publish the draft.
+# "Run workflow" (Actions tab) builds the Android app again for a tag whose draft already exists: it is how an APK is added to a
+# release that was tagged before this job existed, or rebuilt after a failure.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build the Android app for (its draft release must exist), such as v1.8.0"
+        required: true
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,3 +85,96 @@ jobs:
             "https://uploads.github.com/repos/${{ github.repository }}/releases/${{ steps.tauri.outputs.releaseId }}/assets?name=graphene.mcpb" \
             -H "Content-Type: application/octet-stream" \
             --input dist-mcp/graphene.mcpb
+
+  # The phone app: the same page in the system WebView, in a Tauri shell. Built for 64-bit phones, then signed with the release key
+  # (the ANDROID_KEYSTORE_* secrets: a PKCS12 keystore as base64, and its password, the alias is "graphene"). That key is the app's
+  # identity on a phone: a build signed with another key cannot update an installed copy, so never replace it.
+  android:
+    needs: release
+    # After the Windows job made the draft; also when it was skipped (a manual run for an existing draft), not when it failed
+    if: ${{ !cancelled() && needs.release.result != 'failure' }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      BUILD_TOOLS: 37.0.0
+      NDK: 30.0.16248370
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install the Android platform, build tools and NDK
+        run: sdkmanager "platforms;android-37.0" "build-tools;$BUILD_TOOLS" "ndk;$NDK"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+
+      - name: Build the release APK
+        shell: bash
+        run: |
+          chmod +x src-tauri/gen/android/gradlew # a tag from before the file was marked executable in git has it plain
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK"
+          npx tauri android build --apk --target aarch64 --ci
+
+      # The build leaves an unsigned APK: align it, sign it with the release key, and check the result
+      - name: Align and sign the APK
+        id: sign
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "The ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets are not set"
+            exit 1
+          fi
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          version=$(node -p "require('./package.json').version")
+          unsigned=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk)
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          "$tools/zipalign" -p -f 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
+          apk="Graphene_${version}_android-arm64.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias graphene --ks-pass env:KEYSTORE_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --print-certs "$apk"
+          rm -f "$RUNNER_TEMP/release.keystore"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+      # Uploaded by the draft release's id, which works before it is published; an APK of the same name (a re-run) is replaced
+      - name: Attach the APK to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK: ${{ steps.sign.outputs.apk }}
+        run: |
+          release=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+          if [ -z "$release" ]; then
+            echo "No release for $TAG: tag it and let the Windows job make the draft first"
+            exit 1
+          fi
+          old=$(gh api "repos/${{ github.repository }}/releases/$release/assets" --jq ".[] | select(.name == \"$APK\") | .id")
+          for id in $old; do gh api --method DELETE "repos/${{ github.repository }}/releases/assets/$id"; done
+          gh api --method POST \
+            "https://uploads.github.com/repos/${{ github.repository }}/releases/$release/assets?name=$APK" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --input "$APK"
