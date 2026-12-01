@@ -4,12 +4,14 @@ import type { Updater } from "../../hooks/useUpdater";
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_ANDROID } from "../../lib/platform";
 import AboutPanel from "../settings/AboutPanel";
+import AccountPanel from "../settings/AccountPanel";
 import AppearancePanel from "../settings/AppearancePanel";
 import AssistantsPanel from "../settings/AssistantsPanel";
 import VaultsPanel from "../settings/VaultsPanel";
 import {
   ChevronLeftIcon,
   FolderIcon,
+  GearIcon,
   InfoIcon,
   PaletteIcon,
   SparklesIcon,
@@ -19,7 +21,12 @@ import IconButton from "../ui/IconButton";
 import Modal from "../ui/Modal";
 import Tooltip from "../ui/Tooltip";
 
-export type SettingsTab = "appearance" | "vaults" | "assistants" | "about";
+export type SettingsTab =
+  | "appearance"
+  | "vaults"
+  | "account"
+  | "assistants"
+  | "about";
 
 /** Opens Settings on a section (Appearance by default), optionally with a message for the Vaults section to show */
 export type OpenSettings = (tab?: SettingsTab, message?: string) => void;
@@ -28,6 +35,7 @@ export type OpenSettings = (tab?: SettingsTab, message?: string) => void;
 const ALL_SECTIONS: { value: SettingsTab; label: string; icon: ReactNode }[] = [
   { value: "appearance", label: "Appearance", icon: <PaletteIcon size={16} /> },
   { value: "vaults", label: "Vaults", icon: <FolderIcon size={16} /> },
+  { value: "account", label: "Account", icon: <GearIcon size={16} /> },
   {
     value: "assistants",
     label: "AI assistants",
@@ -120,8 +128,10 @@ function SettingsDialog({
                 vaults={vaults}
                 initialMessage={initialMessage}
                 onClose={onClose}
+                onOpenAccount={() => setTab("account")}
               />
             )}
+            {tab === "account" && <AccountPanel />}
             {tab === "assistants" && (
               <AssistantsPanel version={updater.version} />
             )}

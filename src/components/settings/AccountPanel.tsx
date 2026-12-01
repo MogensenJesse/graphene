@@ -1,0 +1,181 @@
+// src/components/settings/AccountPanel.tsx
+import {
+  type FormEvent,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  accountTier,
+  getSession,
+  leave,
+  requestCode,
+  signIn,
+  subscribeSession,
+} from "../../lib/sync/account";
+import type { Tier } from "../../lib/sync/neonApi";
+import { AuthError } from "../../lib/sync/neonAuth";
+import Button from "../ui/Button";
+
+const sentence = (err: unknown) =>
+  err instanceof AuthError
+    ? err.message
+    : "Could not reach the sync service. Check your connection and try again.";
+
+// The account that syncing needs: a code mailed to an email address signs in, or makes the account the first time (no password).
+// What is synced is chosen per vault, in the Vaults section.
+function AccountPanel() {
+  const session = useSyncExternalStore(subscribeSession, getSession);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tier, setTier] = useState<Tier | null>(null);
+
+  // The plan lives on the server and is changed there: look when the section opens
+  const userId = session?.userId;
+  useEffect(() => {
+    setTier(null);
+    if (!userId) return;
+    let cancelled = false;
+    accountTier().then(
+      (t) => !cancelled && setTier(t),
+      () => {}, // the sync's own status says what is wrong
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await job();
+    } catch (err) {
+      setError(sentence(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      await requestCode(email);
+      setSent(true);
+      setCode("");
+    });
+  };
+
+  const verify = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      setTier(await signIn(email, code));
+      setSent(false);
+    });
+  };
+
+  if (session)
+    return (
+      <>
+        <div className="settings__group">
+          <section className="settings__field">
+            <h3 className="settings__label">Signed in</h3>
+            <span className="settings__value">{session.email}</span>
+          </section>
+          <section className="settings__field">
+            <h3 className="settings__label">Plan</h3>
+            <span className="settings__value">
+              {tier === null ? "…" : tier === "paid" ? "Paid" : "Free"}
+            </span>
+            {tier === "free" && (
+              <p className="settings__muted">
+                Syncing is a paid feature. You can sign in, but a vault does not
+                sync until the account is on the paid plan.
+              </p>
+            )}
+          </section>
+        </div>
+        <p className="settings__text">
+          Turn syncing on for a vault in the Vaults section. Your notes stay in
+          your vault's folder as plain files; sync only copies them.
+        </p>
+        <div className="settings__row">
+          <Button disabled={busy} onClick={() => void run(leave)}>
+            Sign out
+          </Button>
+        </div>
+        {error && (
+          <p className="settings__error" role="alert">
+            {error}
+          </p>
+        )}
+      </>
+    );
+
+  return (
+    <>
+      <p className="settings__text">
+        Sign in to keep a vault in step across your devices. Enter your email
+        address and Graphene sends a six-digit code; the first time, that makes
+        your account.
+      </p>
+      <form
+        className="settings__row settings__row--wrap"
+        onSubmit={sent ? verify : send}
+      >
+        <input
+          className="settings__input"
+          type="email"
+          autoComplete="email"
+          placeholder="Email address"
+          aria-label="Email address"
+          value={email}
+          disabled={busy || sent}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        {sent && (
+          <input
+            className="settings__input"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Six-digit code"
+            aria-label="Code from the email"
+            value={code}
+            disabled={busy}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        )}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || email.trim() === "" || (sent && code.trim() === "")}
+        >
+          {sent ? "Sign in" : "Send code"}
+        </Button>
+        {sent && (
+          <Button
+            variant="link"
+            disabled={busy}
+            onClick={() => {
+              setSent(false);
+              setError(null);
+            }}
+          >
+            Use another email
+          </Button>
+        )}
+      </form>
+      {error && (
+        <p className="settings__error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export default AccountPanel;

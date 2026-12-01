@@ -1,0 +1,190 @@
+// src/lib/sync/service.ts
+// What the app does with the engine: run a sync of one vault (never two at once for the same vault), say how it went in a sentence, turn
+// syncing on for a vault (a new vault on the server) or off, and list the vaults on the server that a new device can download.
+import { nanoid } from "nanoid";
+import { pathKey } from "../vaultList";
+import { VaultMissingError } from "../vaultRoot";
+import { api, getSession } from "./account";
+import { SyncIncomplete, syncVault } from "./engine";
+import { ApiError, type ScopeInfo } from "./neonApi";
+import { AuthError } from "./neonAuth";
+import type { SyncReport, SyncState } from "./types";
+import { clearSyncState, vaultIoTauri } from "./vaultIoTauri";
+import { createVaultStore, loadSyncState, VaultLooksWiped } from "./vaultStore";
+
+export interface SyncStatus {
+  state: "idle" | "syncing" | "error";
+  /** When the last sync finished well (ms since 1970), or null. */
+  at: number | null;
+  /** The sentence for the person when `state` is "error". */
+  message: string | null;
+}
+
+const IDLE: SyncStatus = { state: "idle", at: null, message: null };
+const statuses = new Map<string, SyncStatus>();
+const statusListeners = new Set<() => void>();
+
+export const getStatus = (vault: string): SyncStatus =>
+  statuses.get(pathKey(vault)) ?? IDLE;
+
+export const subscribeStatus = (listener: () => void) => {
+  statusListeners.add(listener);
+  return () => void statusListeners.delete(listener);
+};
+
+function setStatus(vault: string, next: SyncStatus) {
+  statuses.set(pathKey(vault), next);
+  for (const listener of statusListeners) listener();
+}
+
+type Applied = (vault: string, report: SyncReport) => void;
+const appliedListeners = new Set<Applied>();
+
+/** Called after a sync that wrote notes or tasks into the vault: the open screen has to read them. */
+export const onApplied = (listener: Applied) => {
+  appliedListeners.add(listener);
+  return () => void appliedListeners.delete(listener);
+};
+
+/** The sentence for a failure; what the person can do is in it. */
+export function explain(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.needsPaidTier)
+      return "Sync is a paid feature, and this account is on the free plan.";
+    if (err.status === 403)
+      return "This account no longer has access to this synced vault.";
+    return `The sync service refused: ${err.message}`;
+  }
+  if (err instanceof AuthError || err instanceof VaultLooksWiped)
+    return err.message;
+  if (err instanceof SyncIncomplete) return `${err.message}.`;
+  if (err instanceof VaultMissingError)
+    return "The vault's folder is not there, so nothing was synced.";
+  console.error("[sync]", err);
+  return "Could not reach the sync service. Your notes stay as they are here and sync when it is back.";
+}
+
+// Folders chosen to download a server vault into, before the vault is on the list: the first sync of the folder makes its state
+const expected = new Map<string, string>();
+
+/** `vault` is a new, empty folder that is about to be added as a vault: its first sync downloads the server's vault `scope`. */
+export function expectDownload(vault: string, scope: string) {
+  expected.set(pathKey(vault), scope);
+}
+
+const fresh = (scope: string): SyncState => ({ scope, cursor: 0, docs: {} });
+
+async function once(vault: string): Promise<SyncReport | null> {
+  const io = vaultIoTauri(vault);
+  let state: SyncState | null;
+  try {
+    state = await loadSyncState(io);
+    const wanted = expected.get(pathKey(vault));
+    if (!state && wanted) {
+      expected.delete(pathKey(vault));
+      state = fresh(wanted);
+      await io.writeState(JSON.stringify(state));
+    }
+  } catch (err) {
+    setStatus(vault, {
+      ...getStatus(vault),
+      state: "error",
+      message: explain(err),
+    });
+    return null;
+  }
+  if (!state) {
+    statuses.delete(pathKey(vault));
+    return null;
+  }
+  const before = getStatus(vault);
+  if (!getSession()) {
+    setStatus(vault, {
+      ...before,
+      state: "error",
+      message: "You are signed out. Sign in under Account to keep syncing.",
+    });
+    return null;
+  }
+  setStatus(vault, { ...before, state: "syncing" });
+  try {
+    const report = await syncVault(
+      {
+        remote: api().remote(state.scope),
+        local: createVaultStore(vault, io),
+        newId: nanoid,
+      },
+      state,
+    );
+    setStatus(vault, { state: "idle", at: Date.now(), message: null });
+    if (report.pulled + report.merged + report.copies > 0)
+      for (const listener of appliedListeners) listener(vault, report);
+    return report;
+  } catch (err) {
+    setStatus(vault, { ...before, state: "error", message: explain(err) });
+    return null;
+  }
+}
+
+const running = new Map<string, Promise<SyncReport | null>>();
+const again = new Set<string>();
+
+/**
+ * Syncs one vault, if it is one that syncs and this device is signed in. A call while one runs does not start a second: it asks for
+ * one more pass when the running one ends, so a change made during a sync is not left until the next trigger.
+ */
+export function syncVaultNow(vault: string): Promise<SyncReport | null> {
+  const key = pathKey(vault);
+  const active = running.get(key);
+  if (active) {
+    again.add(key);
+    return active;
+  }
+  const run = (async () => {
+    let last: SyncReport | null = null;
+    try {
+      do {
+        again.delete(key);
+        last = await once(vault);
+      } while (again.has(key) && last !== null);
+    } finally {
+      running.delete(key);
+    }
+    return last;
+  })();
+  running.set(key, run);
+  return run;
+}
+
+/** The server's id for this vault when it syncs here, else null. */
+export async function pairedScope(vault: string): Promise<string | null> {
+  try {
+    return (await loadSyncState(vaultIoTauri(vault)))?.scope ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Starts syncing a vault that is not synced yet: a new vault is made on the server (the paid-tier check is there: a free account
+ * gets PT402 and nothing is made) and the first sync uploads everything. Never joins a vault that already has notes to one on the server.
+ */
+export async function startSyncing(vault: string, name: string) {
+  const io = vaultIoTauri(vault);
+  if (await loadSyncState(io)) return;
+  const scope = await api().createVault(name);
+  await io.writeState(JSON.stringify(fresh(scope)));
+  void syncVaultNow(vault);
+}
+
+/** Stops syncing this vault on this device. The notes stay here and on the server. */
+export async function stopSyncing(vault: string) {
+  await clearSyncState(vault);
+  statuses.delete(pathKey(vault));
+  for (const listener of statusListeners) listener();
+}
+
+/** The vaults of this account on the server (shared folders come later). */
+export async function remoteVaults(): Promise<ScopeInfo[]> {
+  return (await api().listScopes()).filter((s) => s.kind === "vault");
+}

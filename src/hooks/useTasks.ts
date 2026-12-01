@@ -438,8 +438,9 @@ export function useTasks(vaultPath: string) {
       ...actions,
       settled,
       unsaved,
+      reload,
     }),
-    [state, today, actions, settled, unsaved],
+    [state, today, actions, settled, unsaved, reload],
   );
 }
 

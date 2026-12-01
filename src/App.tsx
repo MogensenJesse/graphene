@@ -64,6 +64,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useStable } from "./hooks/useLatest";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
+import { useSync } from "./hooks/useSync";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
 import { useUpdater } from "./hooks/useUpdater";
@@ -727,6 +728,22 @@ function MainApp({
     onVaultGone: handleVaultGone,
     onVaultBack: handleVaultBack,
     onRetryLoad: () => setLoadTry((n) => n + 1),
+  });
+
+  // A vault that syncs is brought up to date at start, on coming back to the window and a few seconds after a change; what the
+  // sync wrote into the vault is read in the same way as a change made outside Graphene
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key whenever a note, folder or task changed
+  const syncKey = useMemo(
+    () => ({}),
+    [items, folders, tasksApi.index, tasksApi.tasks],
+  );
+  useSync({
+    vaultPath,
+    changeKey: syncKey,
+    onApplied: () => {
+      refreshVault();
+      tasksApi.reload();
+    },
   });
 
   // Pictures dropped on the window are copied into the vault's attachments folder and linked at the

@@ -15,6 +15,7 @@ import { ChevronDownIcon, ChevronUpIcon } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Tooltip from "../ui/Tooltip";
+import { AddSyncedVault, VaultSync } from "./VaultSync";
 
 interface VaultsPanelProps {
   vaults: Vaults;
@@ -22,11 +23,18 @@ interface VaultsPanelProps {
   initialMessage: string | null;
   /** Closes Settings: a vault that was just opened is what the person wants to see */
   onClose: () => void;
+  /** Shows the Account section (a vault cannot sync before the device is signed in) */
+  onOpenAccount: () => void;
 }
 
-// Add, open, rename, order and remove vaults, and choose which ones AI assistants may use. On Android the vaults are folders the app
+// Add, open, rename, order and remove vaults, choose which ones AI assistants may use and which ones sync. On Android the vaults are folders the app
 // keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a name, and deleting one deletes its notes.
-function VaultsPanel({ vaults, initialMessage, onClose }: VaultsPanelProps) {
+function VaultsPanel({
+  vaults,
+  initialMessage,
+  onClose,
+  onOpenAccount,
+}: VaultsPanelProps) {
   const { recheck } = vaults;
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -156,6 +164,12 @@ function VaultsPanel({ vaults, initialMessage, onClose }: VaultsPanelProps) {
                 </p>
               )}
 
+              <VaultSync
+                vault={vault}
+                missing={missing}
+                onOpenAccount={onOpenAccount}
+              />
+
               {removing === vault.path ? (
                 <ConfirmBar
                   question={
@@ -253,6 +267,11 @@ function VaultsPanel({ vaults, initialMessage, onClose }: VaultsPanelProps) {
           </Button>
         )}
       </div>
+      <AddSyncedVault
+        vaults={vaults}
+        onMessage={setMessage}
+        onClose={onClose}
+      />
     </>
   );
 }

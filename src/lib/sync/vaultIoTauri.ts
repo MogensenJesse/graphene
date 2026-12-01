@@ -187,3 +187,12 @@ export function vaultIoTauri(vault: string): VaultIo {
     },
   };
 }
+
+/** Stops a vault syncing on this device: the state goes, the notes stay. */
+export async function clearSyncState(vault: string): Promise<void> {
+  try {
+    await remove(joinPath(vault, STATE_DIR, STATE_FILE));
+  } catch {
+    // already gone
+  }
+}

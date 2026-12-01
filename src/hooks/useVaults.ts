@@ -54,9 +54,13 @@ export interface Vaults {
   remove: (path: string) => Promise<boolean>;
   /**
    * Android: a new, empty vault in the app's own storage, opened at once. "unsaved": the unsaved changes held it back (the toast says
-   * so); "failed": the folder could not be made.
+   * so); "failed": the folder could not be made. `prepare` gets the folder's path once it is made, before the vault opens (a vault
+   * that downloads from the server is told what to download there).
    */
-  create: (name: string) => Promise<CreateResult>;
+  create: (
+    name: string,
+    prepare?: (path: string) => void,
+  ) => Promise<CreateResult>;
   /**
    * Android: takes it off the list AND deletes its folder, with every note in it. Never the last vault: the app would have none and no
    * way to make one. "failed": it is off the list but its files could not be deleted.
@@ -209,7 +213,10 @@ export function useVaults(
   );
 
   const create = useCallback(
-    async (name: string): Promise<CreateResult> => {
+    async (
+      name: string,
+      prepare?: (path: string) => void,
+    ): Promise<CreateResult> => {
       const clean = name.trim();
       if (clean === "") return "empty";
       if (nameTaken(configRef.current.vaults, clean)) return "taken";
@@ -220,6 +227,7 @@ export function useVaults(
         const path = await makePrivateVaultFolder(nanoid());
         const result = addVault(configRef.current, path, clean);
         if ("kind" in result) return "failed"; // a folder of its own cannot overlap another vault
+        prepare?.(path);
         flush.current(); // what was typed while it waited
         markMissing(path, false);
         commit(setActive(result.config, result.entry.path));

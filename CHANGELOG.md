@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Accounts and sync** (paid plan): sign in with an email code under Settings, Account, then turn on **Sync this vault**. Another device downloads it with **Add synced vault**; clashes merge by line, or keep both as a "(conflict copy)"
+
 ## v1.8.0
 
 ### New

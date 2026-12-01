@@ -1,0 +1,150 @@
+// src/lib/sync/service.test.ts
+// What the app does around the engine: nothing for a vault that does not sync, a sentence for each way a sync fails, one run at a
+// time per vault, a notice when the sync wrote into the vault, and a folder that is waiting to download a server vault.
+import assert from "node:assert/strict";
+import { beforeEach, test, vi } from "vitest";
+import { FakeIo } from "./fakeIo";
+import { FakeServer } from "./fakeServer";
+
+const h = vi.hoisted(() => ({
+  signedIn: true,
+  ios: new Map<string, unknown>(),
+  server: undefined as unknown,
+  createVault: async (_n: string): Promise<string> => "scope-1",
+  pulls: 0,
+}));
+
+vi.mock("./account", () => ({
+  getSession: () =>
+    h.signedIn ? { cookie: "c", userId: "u", email: "e" } : null,
+  api: () => ({
+    createVault: (n: string) => h.createVault(n),
+    listScopes: async () => [],
+    remote: () => {
+      const r = (h.server as FakeServer).remote();
+      return {
+        ...r,
+        pull: async (since: number) => {
+          h.pulls++;
+          return r.pull(since);
+        },
+      };
+    },
+  }),
+}));
+vi.mock("./vaultIoTauri", () => ({
+  vaultIoTauri: (v: string) => {
+    if (!h.ios.has(v)) h.ios.set(v, new FakeIo());
+    return h.ios.get(v);
+  },
+  clearSyncState: async (v: string) => {
+    (h.ios.get(v) as FakeIo).state = null;
+  },
+}));
+
+const { ApiError } = await import("./neonApi");
+const service = await import("./service");
+
+const state = (scope = "s") => JSON.stringify({ scope, cursor: 0, docs: {} });
+
+beforeEach(() => {
+  h.signedIn = true;
+  h.ios.clear();
+  h.server = new FakeServer();
+  h.pulls = 0;
+  h.createVault = async () => "scope-1";
+});
+
+test("a vault that does not sync is left alone", async () => {
+  assert.equal(await service.syncVaultNow("/a"), null);
+  assert.equal(h.pulls, 0);
+  assert.equal(service.getStatus("/a").state, "idle");
+});
+
+test("a signed-out device says so and does not call the server", async () => {
+  h.signedIn = false;
+  const vault = new FakeIo();
+  vault.state = state();
+  h.ios.set("/a", vault);
+  assert.equal(await service.syncVaultNow("/a"), null);
+  assert.equal(service.getStatus("/a").state, "error");
+  assert.match(service.getStatus("/a").message ?? "", /signed out/);
+  assert.equal(h.pulls, 0);
+});
+
+test("a sync uploads, records the time, and only a sync that wrote into the vault says so", async () => {
+  const vault = new FakeIo();
+  vault.note("a1");
+  vault.state = state();
+  h.ios.set("/a", vault);
+  const told: string[] = [];
+  const off = service.onApplied((v) => told.push(v));
+  const report = await service.syncVaultNow("/a");
+  assert.equal(report?.pushed, 1);
+  assert.equal(service.getStatus("/a").state, "idle");
+  assert.ok(service.getStatus("/a").at);
+  assert.deepEqual(told, []); // nothing came from the server
+
+  // another device's note arrives
+  const other = new FakeIo();
+  other.note("b2");
+  other.state = state();
+  h.ios.set("/b", other);
+  await service.syncVaultNow("/b");
+  await service.syncVaultNow("/a");
+  assert.deepEqual(told, ["/b", "/a"]); // each vault got the other one's note
+  off();
+});
+
+test("a call during a sync asks for one more pass, not a second run", async () => {
+  const vault = new FakeIo();
+  vault.state = state();
+  h.ios.set("/a", vault);
+  const first = service.syncVaultNow("/a");
+  const second = service.syncVaultNow("/a");
+  assert.equal(first, second);
+  await first;
+  assert.equal(h.pulls, 2); // the pass the second call asked for
+});
+
+test("each way a sync fails has a sentence", () => {
+  assert.match(
+    service.explain(new ApiError("x", 402, "PT402")),
+    /paid feature/,
+  );
+  assert.match(service.explain(new ApiError("x", 403, "PT403")), /no longer/);
+  assert.match(service.explain(new Error("boom")), /Could not reach/);
+});
+
+test("starting to sync makes a server vault once, and a free account is refused before anything is kept", async () => {
+  const vault = new FakeIo();
+  h.ios.set("/a", vault);
+  h.createVault = async () => {
+    throw new ApiError("paid", 402, "PT402");
+  };
+  await assert.rejects(service.startSyncing("/a", "Notes"), ApiError);
+  assert.equal(vault.state, null);
+
+  h.createVault = async () => "scope-9";
+  await service.startSyncing("/a", "Notes");
+  assert.equal(JSON.parse(vault.state ?? "{}").scope, "scope-9");
+  h.createVault = async () => {
+    throw new Error("must not make a second vault");
+  };
+  await service.startSyncing("/a", "Notes"); // already syncing: nothing happens
+  assert.equal(await service.pairedScope("/a"), "scope-9");
+
+  await service.stopSyncing("/a");
+  assert.equal(await service.pairedScope("/a"), null);
+});
+
+test("a folder that waits for a download gets its state at the first sync, once", async () => {
+  const vault = new FakeIo();
+  h.ios.set("/new", vault);
+  service.expectDownload("/new", "scope-7");
+  await service.syncVaultNow("/new");
+  assert.equal(JSON.parse(vault.state ?? "{}").scope, "scope-7");
+  await service.stopSyncing("/new");
+  assert.equal(await service.syncVaultNow("/new"), null); // not made again
+  assert.equal(vault.state, null);
+});
