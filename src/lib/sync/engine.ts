@@ -1,0 +1,215 @@
+// src/lib/sync/engine.ts
+// One round of syncing a vault with the server: pull what changed there and apply it (merging where this device changed the same doc),
+// then push what changed here. Pure over `Remote` and `LocalStore`; no clock is read, the order is the server's `seq`.
+//   - A doc is "changed here" when its payload's hash is not the one `state` holds, "gone" when it was synced and is not there now.
+//   - Pushing sends the revision the device last saw; the server refuses a stale one, and the next round pulls the newer revision and
+//     merges (so a push that lost a race, or whose answer was lost, repairs itself).
+//   - A delete wins over an edit, but a note edited here and deleted there is kept, in the trash (nothing is destroyed unseen).
+import { mergeDoc } from "./merge";
+import { trashedPayload } from "./payload";
+import type {
+  Change,
+  DocKind,
+  LocalStore,
+  Remote,
+  RemoteDoc,
+  SyncReport,
+  SyncState,
+} from "./types";
+
+/** The hash a deleted doc has in `state`. */
+const DELETED = "";
+
+const MAX_ROUNDS = 5;
+const PUSH_COUNT = 100;
+const PUSH_BYTES = 3_000_000;
+
+export async function sha256(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+export class SyncIncomplete extends Error {
+  constructor() {
+    super("The other side kept changing; the rest syncs next time");
+  }
+}
+
+export interface SyncDeps {
+  remote: Remote;
+  local: LocalStore;
+  /** Ids for the notes a clash makes. */
+  newId: () => string;
+}
+
+/** Syncs until nothing is left to push. `state` is changed in place (and handed to `local.save` as it goes). */
+export async function syncVault(
+  { remote, local, newId }: SyncDeps,
+  state: SyncState,
+): Promise<SyncReport> {
+  const report: SyncReport = { pulled: 0, pushed: 0, merged: 0, copies: 0 };
+
+  const known = (kind: DocKind, rev: number, payload: string) =>
+    sha256(local.normalize(kind, payload)).then((hash) => ({
+      kind,
+      rev,
+      hash,
+    }));
+
+  /** Brings the images a note needs that this device lacks. */
+  async function fetchImages(kind: DocKind, payload: string) {
+    for (const name of local.imagesIn(kind, payload)) {
+      if (await local.hasImage(name)) continue;
+      const data = await remote.getBlob(name);
+      if (data !== null) await local.writeImage(name, data);
+    }
+  }
+
+  async function applyRemote(r: RemoteDoc) {
+    const s = state.docs[r.id];
+    if (s && s.rev >= r.rev) return; // our own push coming back, or one seen before
+    const l = await local.read(r.id, r.kind);
+    // Deleted here since the last sync (a doc the state knows and the vault lacks), or edited here (not synced yet, or changed since)
+    const goneHere = l === null && !!s && s.hash !== DELETED;
+    const editedHere =
+      l !== null &&
+      (!s || s.hash === DELETED || (await sha256(l.payload)) !== s.hash);
+
+    if (r.deleted) {
+      if (l !== null && editedHere) {
+        // Edited here, deleted there: a note stays, in the trash, and goes back to the server as such
+        const kept = trashedPayload(r.kind, l.payload);
+        if (kept !== null) await local.write({ ...l, payload: kept });
+        else await local.remove(r.id, r.kind);
+      } else if (l !== null) await local.remove(r.id, r.kind);
+      state.docs[r.id] = { kind: r.kind, rev: r.rev, hash: DELETED };
+      return;
+    }
+
+    if (goneHere) {
+      // Deleted here, edited there: the delete wins. The state keeps their hash, so the delete goes up as a change on top of this revision.
+      state.docs[r.id] = await known(r.kind, r.rev, r.payload);
+      return;
+    }
+    if (l === null || !editedHere) {
+      await fetchImages(r.kind, r.payload);
+      const back = await local.write({
+        id: r.id,
+        kind: r.kind,
+        payload: r.payload,
+      });
+      state.docs[r.id] = {
+        kind: r.kind,
+        rev: r.rev,
+        hash: await sha256(back),
+      };
+      return;
+    }
+
+    // Changed on both sides: merge against the revision this device last had
+    const base =
+      s && s.hash !== DELETED ? await remote.getRev(r.id, s.rev) : null;
+    const m = mergeDoc(r.kind, base, l.payload, r.payload);
+    await fetchImages(r.kind, r.payload);
+    await local.write({ id: r.id, kind: r.kind, payload: m.payload });
+    for (const copy of m.copies)
+      await local.write({ id: newId(), kind: "note", payload: copy });
+    // The state is the server's revision as this device reads it; when the merge differs from it, the change goes up below
+    state.docs[r.id] = await known(r.kind, r.rev, r.payload);
+    report.merged++;
+    report.copies += m.copies.length;
+  }
+
+  async function pullAll() {
+    for (;;) {
+      const page = await remote.pull(state.cursor);
+      for (const doc of page.docs) {
+        await applyRemote(doc);
+        report.pulled++;
+        state.cursor = Math.max(state.cursor, doc.seq);
+      }
+      await local.save(state);
+      if (!page.more || page.docs.length === 0) return;
+    }
+  }
+
+  /** Sends the images the changed notes use that the server lacks, so a note never arrives before its pictures. */
+  async function pushImages(changes: Change[]) {
+    const names = [
+      ...new Set(
+        changes.flatMap((c) =>
+          c.deleted ? [] : local.imagesIn(c.kind, c.payload),
+        ),
+      ),
+    ];
+    if (names.length === 0) return;
+    for (const name of await remote.missingBlobs(names)) {
+      const data = await local.readImage(name);
+      if (data !== null) await remote.putBlob(name, data);
+    }
+  }
+
+  /** Pushes what changed here; gives how many changes the server refused. */
+  async function pushAll(): Promise<number> {
+    const { changed, gone } = await local.changes(state, sha256);
+    const all: Change[] = [
+      ...changed.map((d) => ({
+        id: d.id,
+        kind: d.kind,
+        base_rev: state.docs[d.id]?.rev ?? 0,
+        payload: d.payload,
+        deleted: false,
+      })),
+      ...gone.map((g) => ({
+        id: g.id,
+        kind: g.kind,
+        base_rev: state.docs[g.id]?.rev ?? 0,
+        payload: "",
+        deleted: true,
+      })),
+    ];
+    let refused = 0;
+    for (let i = 0; i < all.length; ) {
+      let bytes = 0;
+      const batch: Change[] = [];
+      while (
+        i < all.length &&
+        batch.length < PUSH_COUNT &&
+        (batch.length === 0 || bytes + all[i].payload.length < PUSH_BYTES)
+      ) {
+        bytes += all[i].payload.length;
+        batch.push(all[i++]);
+      }
+      await pushImages(batch);
+      const res = await remote.push(batch);
+      const byId = new Map(batch.map((c) => [c.id, c]));
+      for (const a of res.accepted) {
+        const c = byId.get(a.id);
+        if (!c) continue;
+        state.docs[a.id] = {
+          kind: c.kind,
+          rev: a.rev,
+          hash: c.deleted ? DELETED : await sha256(c.payload),
+        };
+        report.pushed++;
+      }
+      refused += res.conflicts.length;
+      await local.save(state);
+    }
+    return refused;
+  }
+
+  try {
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      await pullAll();
+      if ((await pushAll()) === 0) return report;
+    }
+    throw new SyncIncomplete();
+  } finally {
+    // A stop in the middle (no network, a failed write) keeps what was done, so the next round starts from there
+    await local.save(state);
+  }
+}
