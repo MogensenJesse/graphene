@@ -51,7 +51,7 @@ Not done, in this order of value:
    `LocalStore` that sees only that folder, with folder ids stored relative to the share's root. `shared` in `config.json` becomes
    `assistantAccess` with the old key still written. Needs a migration `002`, the mounts in `vaultStore.ts`, a Share dialog and an invites list.
 2. Version restore and the activity feed (both read `doc_revs` and `updated_by`).
-3. A real email provider for the sign-in codes (required before anyone but the owner signs in) and the keychain. The Android build
+3. A real email provider for the sign-in codes (Resend, set up 2026-12-01, see plan 04, A1) and the keychain. The Android build
    compiles `tauri-plugin-http` (it pulls in `ring`): checked on 2026-12-01, see plan 04, A5.
 
 Open questions 3 and 4 above are answered (Auth works with email codes and the Data API can call the atomic push; Object Storage was not needed); 1, 5, 6 and 7 stand.

@@ -35,8 +35,14 @@ counter against `recount`, and who may call the functions and read the tables.
 
 - Neon Auth: the trusted origin `http://tauri.localhost` (what the Windows and Android app pages use). Without it Neon Auth answers
   `INVALID_ORIGIN` to a request that carries an Origin header.
-- Neon Auth sends its codes through Neon's shared sender, which is for development only. Before anyone else signs in, set an email
-  provider (Neon console > Auth > Email provider, or `update_auth_email_provider`): it needs a sending domain and a key.
+- Neon Auth sends its codes through Resend's SMTP (set 2026-12-01 in the Neon console, Settings > Better Auth, Custom SMTP): host
+  `smtp.resend.com`, port 465, username `resend`, the Resend API key as the password (sending access, limited to the domain; it lives
+  only in the Neon console), sender `Graphene <noreply@graphene-mail.jessemogensen.be>`. The domain is verified at Resend with four records
+  at Versio (a DKIM TXT, and an MX, a TXT and a CNAME on the `send` and `rsend` names). The mail text is Neon's default (a custom SMTP only
+  changes the sender); its subject uses the Application Name (Settings > Better Auth > Project Info), and changing the text needs a Neon
+  Auth webhook that sends through Resend. **Do not sign in with made-up addresses any more:** they bounce and hurt the domain's sending
+  reputation. Use `delivered@resend.dev` (Resend's test inbox, nothing is delivered anywhere) and read the code from
+  `neon_auth.verification` (the value is the base64url SHA-256 of the six digits, then `:` and the tries).
 - The paid flag is `sync.profiles.tier`. While there are no payments it is set by hand:
   `update sync.profiles set tier = 'paid' where email = '<address>'`. The profile row appears when that person first signs in.
 

@@ -37,7 +37,7 @@ Answered by the owner on 2026-12-01.
 
 ## Phase A: before anyone but the owner signs in
 
-### A1. Real email for the sign-in codes (S)
+### A1. Real email for the sign-in codes (S) — steps 1 and 2 done 2026-12-01, 3 and 4 open
 Neon Auth's shared sender is for development only [C: `server/README.md`].
 1. Owner: make a Resend account and add a **sending subdomain** (for example `mail.<domain>`) in Resend, then copy the DNS records Resend
    shows into the domain's DNS at Versio (an MX and a TXT for SPF on the subdomain, a TXT for DKIM, and optionally a TXT `_dmarc`). Versio
@@ -50,6 +50,17 @@ Neon Auth's shared sender is for development only [C: `server/README.md`].
 3. Rewrite the mail text so it says what the code is for and that it can be ignored.
 4. Run the sign-in once from the release app with an address that is not a test account, and from the phone.
 Done when: a stranger's address receives a code within seconds and signs in. The `@graphene.test` accounts stop being needed.
+
+Status (2026-12-01): the domain `graphene-mail.jessemogensen.be` is verified at Resend (four records at Versio), Neon Auth sends through
+`smtp.resend.com:465` as `Graphene <noreply@graphene-mail.jessemogensen.be>`, the owner's test mail from the Neon console arrived, and a
+sign-in code requested through the real endpoint was delivered by Resend (to `delivered@resend.dev`). The code lives 5 minutes. Not done:
+- Step 3: with a custom SMTP the text stays Neon's default (subject "Your Sign-In Code - graphene", from the Application Name); only the
+  sender changes. A new text needs a Neon Auth webhook that sends through Resend itself, which fits with the Vercel `api/` function of
+  D6. For now set the Application Name to "Graphene".
+- Step 4: a sign-in from the release app with the owner's own address (the code arrives in a real inbox) and from the phone, and a look at
+  whether the mail lands in the inbox or in spam.
+- The sign-in rate limits Neon Auth applies are not known; the app already shows the "Too many tries" sentence for a 429.
+- From now on tests must not use `@graphene.test` addresses (they bounce and damage the domain's reputation): use `delivered@resend.dev`.
 
 ### A2. Session in the OS keychain (M)
 The session cookie lives in `localStorage` under `graphene.syncSession` [C: `src/lib/sync/account.ts`]. A cookie valid for 7 days that
