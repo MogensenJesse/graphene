@@ -121,7 +121,7 @@ The app is built for mouse and keyboard today, so these are real work, not polis
   Useful, but after the basics.
 - **Quick capture and widgets:** native Kotlin writing into an inbox note. Deferred.
 
-## Phone navigation (built 2026-11-26, except the `[...]` menu, a live search field and a Tasks "+"; see "Built")
+## Phone navigation (built 2026-11-26, except the `[...]` menu and a live search field; see "Built")
 
 The drawer is a desktop idea made to fit: on a phone the main actions (Notes | Tasks, Search, New note) are rows at the top of a panel
 that covers 61% of the screen, the header carries the title, a folder chip and three buttons, and the first screen at launch is a blank
@@ -257,7 +257,7 @@ keyboard), and #3 for good (Copy, folder and the other header buttons move into 
 
 **Order of work:** the editor first (done 2026-11-26: the keyboard resize, the toolbar above the keyboard with undo, redo and indent: audit #1 and
 #6, independent of the rest); then the list as home with the bottom bar, the Back model, the note header and the "+" button (done 2026-11-26,
-without a `[...]` menu); what is left is the list's `[...]` menu, the search field and a Tasks "+", and none of them blocks the rest.
+without a `[...]` menu); what is left is the list's `[...]` menu and the search field (the round "+" is on the Tasks tab too, 2026-12-01), and neither blocks the rest.
 
 ## Code changes outside the UI
 

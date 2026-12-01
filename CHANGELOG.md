@@ -2,22 +2,20 @@
 
 ## Unreleased
 
+### New
+- A "Tasks" list sits under My Day and Important, for the tasks you add without picking a list. You can drop tasks on it, and on a phone the round "+" now adds a task there
+
 ### Changed
-- Settings is tidier: each setting has its name and control on one line inside a card, and the dialog closes with a ✕ in its header instead of a Close button at the bottom
-- The theme hint in Settings no longer says "Windows"
-- On a phone, "Move to" in a note's "…" menu lists the folders in your own order, like the folder list on a computer, instead of A to Z
+- New folder and New list share one folder-plus button in the list heading; the "+" on a folder or group still adds inside it
+- Settings is tidier, and the vault name at the top of the sidebar no longer looks like a pressed button
+- On a phone, "Move to" lists your folders in your own order
 
 ### Fixes
-- A table wider than the note scrolls sideways instead of breaking its words in the middle
-- The folder list in a note's header opens from the button's right edge, so it no longer runs off a narrow window
-- On a phone, menus and their submenus (Color, Move to, Format) stay on the screen and above the navigation bar instead of running off the left edge or under it, and a menu taller than the room scrolls
-- On a phone, the font list in Settings stays open instead of closing as it opens, and the calendar opens at the first tap even with the keyboard up
-- On a phone, buttons, the rows of a task's details and the note's title are 44 px tall, and the small text is a little bigger
-- On a phone, every note has its "…" button from the start (it appeared only after a note had been opened), and the list no longer keeps the last opened note, list or folder lit after you go back, or a submenu's first row lit after you open it
-- On a phone, the "…" menu of a note opened while the keyboard is up stays open instead of vanishing as the keyboard hides, and Back cancels a rename or a new name being typed instead of leaving the app
-- On a phone, Settings no longer offers a Custom font (there is no list of fonts to pick from), and the phone app no longer carries the files for AI assistants, which only the computer uses
-- The notes on a phone are no longer included in Android's Google backup, so "uninstalling deletes them" is true
-- On a phone, after you open a note's editor or the Trash from the list, Back goes to the list and one more leaves the app; it took an extra press that did nothing
+- On a phone, a task's details have one back arrow, and it takes you back to the list you came from
+- On a phone, the keyboard no longer opens by itself on the Tasks tab, the Notes | Tasks bar comes back when you close the keyboard, and the navigation bar matches the app's colour
+- On a phone, menus stay on the screen, buttons are bigger and easier to hit, and Back and the "…" menu behave the way you expect
+- A wide table scrolls sideways instead of breaking its words, and the folder list in a note's header no longer runs off a narrow window
+- Notes on a phone are no longer copied to Google's backup
 
 ## v1.7.0
 
