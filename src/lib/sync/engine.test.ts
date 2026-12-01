@@ -448,3 +448,20 @@ test("random edits on three devices converge and lose no line", async () => {
 test("random edits, deletes and trash converge", async () => {
   for (let seed = 100; seed < 130; seed++) await randomRun(seed, true)();
 });
+
+test("a push over the storage limit stores nothing, keeps what was synced, and goes through when there is room", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  a.v.put("n1", { body: "first" });
+  await a.sync();
+  server.quota = (server.docs.get("n1")?.payload.length ?? 0) + 10;
+  a.v.put("n2", { body: "second ".repeat(40) });
+  await assert.rejects(a.sync(), /storage limit/);
+  assert.equal(server.docs.has("n2"), false);
+  assert.equal(a.v.state.docs.n2, undefined);
+  assert.ok(a.v.state.docs.n1);
+  server.quota = Number.POSITIVE_INFINITY;
+  await a.sync();
+  assert.equal(server.docs.get("n2")?.rev, 1);
+  assert.equal(a.v.docs.size, 2); // no conflict copy, nothing doubled
+});

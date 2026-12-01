@@ -1,6 +1,7 @@
 // src/lib/sync/fakeServer.ts
 // An in-memory server for the tests: the same rules as server/migrations/001_sync.sql (revision check, seq, kept old revisions,
 // tombstones). Not part of the app.
+import { ApiError } from "./neonApi";
 import type { Change, PushResult, Remote, RemoteDoc } from "./types";
 
 /** The server: the same rules as server/migrations/001_sync.sql (revision check, seq, kept old revisions, tombstones). */
@@ -14,6 +15,16 @@ export class FakeServer {
   /** Makes the next push land on the server but fail for the caller, like a lost answer. */
   loseNextAnswer = false;
   pageSize = 3;
+  /** The owner's storage limit in characters (the server's is in bytes): a push that would pass it stores nothing and fails with 413. */
+  quota = Number.POSITIVE_INFINITY;
+
+  private used() {
+    let n = 0;
+    for (const d of this.docs.values()) n += d.payload.length;
+    for (const p of this.revs.values()) n += p.length;
+    for (const b of this.blobs.values()) n += b.length;
+    return n;
+  }
 
   remote(): Remote {
     return {
@@ -30,6 +41,12 @@ export class FakeServer {
         this.beforePush?.();
         this.beforePush = undefined;
         const res: PushResult = { accepted: [], conflicts: [] };
+        const before = {
+          docs: new Map(this.docs),
+          revs: new Map(this.revs),
+          seq: this.seq,
+          used: this.used(),
+        };
         for (const c of changes) {
           const d = this.docs.get(c.id);
           if (!d || d.rev === c.base_rev) {
@@ -46,6 +63,12 @@ export class FakeServer {
             res.accepted.push({ id: c.id, rev, seq: this.seq });
           } else res.conflicts.push({ id: c.id });
         }
+        if (this.used() > before.used && this.used() > this.quota) {
+          this.docs = before.docs;
+          this.revs = before.revs;
+          this.seq = before.seq;
+          throw new ApiError("storage limit reached", 413, "PT413");
+        }
         if (this.loseNextAnswer) {
           this.loseNextAnswer = false;
           throw new Error("network");
@@ -60,7 +83,10 @@ export class FakeServer {
       },
       missingBlobs: async (names) => names.filter((n) => !this.blobs.has(n)),
       putBlob: async (n, data) => {
-        if (!this.blobs.has(n)) this.blobs.set(n, data);
+        if (this.blobs.has(n)) return;
+        if (this.used() + data.length > this.quota)
+          throw new ApiError("storage limit reached", 413, "PT413");
+        this.blobs.set(n, data);
       },
       getBlob: async (n) => this.blobs.get(n) ?? null,
     };

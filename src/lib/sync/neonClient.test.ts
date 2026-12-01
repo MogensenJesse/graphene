@@ -275,3 +275,24 @@ test("the remote for a scope sends the server's argument names and maps its answ
   await remote.putBlob("a.png", "QUJD");
   assert.equal(await remote.getBlob("a.png"), "QUJD");
 });
+
+test("the storage-limit refusal is recognised, and the profile and delete calls use the server's names", async () => {
+  const s = scripted(
+    reply({ code: "PT413", message: "storage limit reached" }, 413),
+    reply({ user_id: "u1", tier: "paid", used_bytes: 5, quota_bytes: 10 }),
+    reply("", 204),
+  );
+  const api = createApi(s.http, tokenOf().token, () => {});
+  const err = await api
+    .remote("s")
+    .push([])
+    .catch((e) => e);
+  assert.ok(err instanceof ApiError);
+  assert.equal(err.overQuota, true);
+  assert.equal((await api.ensureProfile()).quota_bytes, 10);
+  await api.deleteVault("scope-1");
+  assert.ok(s.calls[2].url.endsWith("/rpc/delete_vault"));
+  assert.deepEqual(JSON.parse(s.calls[2].init?.body ?? ""), {
+    p_scope: "scope-1",
+  });
+});

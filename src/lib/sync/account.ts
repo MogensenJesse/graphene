@@ -79,7 +79,12 @@ export async function leave(): Promise<void> {
   if (was) await signOut(http, was);
 }
 
-/** The account's plan, read from the server (a plan is changed there by hand). */
-export async function accountTier(): Promise<Tier> {
-  return (await api().ensureProfile()).tier;
+/** The account's plan and storage, read from the server (a plan is changed there by hand). */
+export async function accountInfo(): Promise<{
+  tier: Tier;
+  usedBytes: number;
+  quotaBytes: number;
+}> {
+  const p = await api().ensureProfile();
+  return { tier: p.tier, usedBytes: p.used_bytes, quotaBytes: p.quota_bytes };
 }

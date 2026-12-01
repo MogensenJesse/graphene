@@ -1,0 +1,191 @@
+-- server/tests/sync.test.sql
+-- Tests of the sync functions (migrations 001 and 002). Run it on a Neon BRANCH of the project, never on main by hand:
+--
+--   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql
+--
+-- (or paste the two statements into the Neon SQL editor of the branch). It makes users called `test-...`, signs in as them by setting the
+-- same `request.jwt.claims` the Data API sets, and removes them again at the end. It stops with an error that starts with FAILED at the
+-- first thing that is wrong, and ends with `all sync tests passed`.
+
+create function pg_temp.as_user(p_user text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    case when p_user is null then '{}'
+         else jsonb_build_object('sub', p_user, 'email', p_user || '@test.invalid')::text end, true);
+end $$;
+
+create function pg_temp.assert_ok(p_ok boolean, p_what text) returns void language plpgsql as $$
+begin
+  if not coalesce(p_ok, false) then
+    raise exception 'FAILED: %', p_what;
+  end if;
+end $$;
+
+-- Runs the statement and needs it to fail with exactly this SQLSTATE
+create function pg_temp.expect_error(p_state text, p_sql text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlstate = p_state then
+      return;
+    end if;
+    raise exception 'FAILED: expected % but got % (%) from: %', p_state, sqlstate, sqlerrm, left(p_sql, 120);
+  end;
+  raise exception 'FAILED: expected % but it worked: %', p_state, left(p_sql, 120);
+end $$;
+
+do $$
+declare
+  v_scope uuid;
+  v_q     uuid;
+  r       jsonb;
+  q       text;
+  i       integer;
+  v_fn    text;
+begin
+  delete from sync.scopes where owner_id like 'test-%';
+  delete from sync.profiles where user_id like 'test-%';
+
+  -- ── Signing in and the plan ─────────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user(null);
+  perform pg_temp.expect_error('PT401', 'select public.ensure_profile()');
+
+  perform pg_temp.as_user('test-free');
+  r := public.ensure_profile();
+  perform pg_temp.assert_ok(r ->> 'tier' = 'free' and (r ->> 'used_bytes')::bigint = 0 and (r ->> 'quota_bytes')::bigint = 262144000,
+                        'a new account is free, empty, with the 250 MB limit');
+  perform pg_temp.expect_error('PT402', 'select public.create_vault(''x'')');
+
+  perform pg_temp.as_user('test-paid');
+  perform public.ensure_profile();
+  perform pg_temp.as_user('test-other');
+  perform public.ensure_profile();
+  update sync.profiles set tier = 'paid' where user_id in ('test-paid', 'test-other');
+
+  -- ── Push, pull, conflicts ───────────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user('test-paid');
+  v_scope := public.create_vault('Notes');
+  r := public.push(v_scope, '[{"id":"a","kind":"note","base_rev":0,"payload":"one","deleted":false},
+                              {"id":"b","kind":"note","base_rev":0,"payload":"two","deleted":false}]');
+  perform pg_temp.assert_ok(jsonb_array_length(r -> 'accepted') = 2 and (r ->> 'head')::int = 2, 'two new docs are accepted with seq 1 and 2');
+  r := public.pull(v_scope, 0, 200);
+  perform pg_temp.assert_ok(jsonb_array_length(r -> 'docs') = 2 and not (r ->> 'more')::boolean, 'pull gives both docs');
+  r := public.pull(v_scope, 1, 200);
+  perform pg_temp.assert_ok(jsonb_array_length(r -> 'docs') = 1 and r -> 'docs' -> 0 ->> 'id' = 'b', 'pull gives only what is after the cursor');
+
+  r := public.push(v_scope, '[{"id":"a","kind":"note","base_rev":0,"payload":"stale","deleted":false}]');
+  perform pg_temp.assert_ok(jsonb_array_length(r -> 'accepted') = 0 and r -> 'conflicts' -> 0 ->> 'payload' = 'one',
+                        'a stale base_rev comes back as a conflict with the server copy');
+  r := public.push(v_scope, '[{"id":"a","kind":"note","base_rev":1,"payload":"one!","deleted":false}]');
+  perform pg_temp.assert_ok((r -> 'accepted' -> 0 ->> 'rev')::int = 2, 'the right base_rev is accepted as revision 2');
+  perform pg_temp.assert_ok(public.get_rev(v_scope, 'a', 1) = 'one' and public.get_rev(v_scope, 'a', 2) = 'one!'
+                        and public.get_rev(v_scope, 'a', 9) is null, 'get_rev gives an old and the current revision, and null for none');
+
+  -- all or nothing
+  perform pg_temp.expect_error('PT400', format('select public.push(%L, %L::jsonb)', v_scope,
+    '[{"id":"c","kind":"note","base_rev":0,"payload":"ok","deleted":false},{"id":"d","kind":"nope","base_rev":0,"payload":"x","deleted":false}]'));
+  perform pg_temp.assert_ok(not exists (select 1 from sync.docs where scope_id = v_scope and id = 'c')
+                        and (select seq from sync.scopes where id = v_scope) = 3, 'a push with one bad change stores nothing');
+
+  -- ── Who may call what ───────────────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user('test-other');
+  foreach q in array array[
+    format('select public.pull(%L)', v_scope),
+    format('select public.push(%L, %L::jsonb)', v_scope, '[]'),
+    format('select public.get_rev(%L, %L, 1)', v_scope, 'a'),
+    format('select public.missing_blobs(%L, %L::text[])', v_scope, '{x}'),
+    format('select public.put_blob(%L, %L, %L)', v_scope, 'x.png', 'AAAA'),
+    format('select public.get_blob(%L, %L)', v_scope, 'x.png'),
+    format('select public.delete_vault(%L)', v_scope)] loop
+    perform pg_temp.expect_error('PT403', q);
+  end loop;
+  perform pg_temp.assert_ok(jsonb_array_length(public.list_scopes()) = 0, 'a non-member sees no scopes');
+
+  -- ── Old revisions ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user('test-paid');
+  perform public.push(v_scope, '[{"id":"r","kind":"note","base_rev":0,"payload":"v0","deleted":false}]');
+  for i in 1..40 loop
+    perform public.push(v_scope, jsonb_build_array(jsonb_build_object('id', 'r', 'kind', 'note', 'base_rev', i,
+                                                                      'payload', 'v' || i, 'deleted', false)));
+  end loop;
+  perform pg_temp.assert_ok((select count(*) from sync.doc_revs where scope_id = v_scope and id = 'r') = 30, 'a doc keeps 30 old revisions');
+  perform pg_temp.assert_ok(public.get_rev(v_scope, 'r', 10) is null and public.get_rev(v_scope, 'r', 11) = 'v10', 'the oldest ones are the ones that go');
+
+  perform public.push(v_scope, jsonb_build_array(jsonb_build_object('id', 'big', 'kind', 'note', 'base_rev', 0,
+                                                                    'payload', repeat('y', 300000), 'deleted', false)));
+  for i in 1..10 loop
+    perform public.push(v_scope, jsonb_build_array(jsonb_build_object('id', 'big', 'kind', 'note', 'base_rev', i,
+                                                                      'payload', repeat('y', 300000) || i, 'deleted', false)));
+  end loop;
+  perform pg_temp.assert_ok((select count(*) from sync.doc_revs where scope_id = v_scope and id = 'big') = 5,
+                        'a big doc keeps its newest 5 revisions and no more than 1 MB beyond them');
+
+  -- a delete keeps only the last live revision
+  perform public.push(v_scope, jsonb_build_array(jsonb_build_object('id', 'r', 'kind', 'note', 'base_rev', 41,
+                                                                    'payload', '', 'deleted', true)));
+  perform pg_temp.assert_ok((select count(*) from sync.doc_revs where scope_id = v_scope and id = 'r') = 1
+                        and public.get_rev(v_scope, 'r', 41) = 'v40', 'a delete keeps just the last live revision');
+
+  -- ── Images and the push size ────────────────────────────────────────────────────────────────────────────────────────────
+  perform public.put_blob(v_scope, 'a.png', 'QUJD');
+  perform public.put_blob(v_scope, 'a.png', 'QUJD'); -- again: kept as it is, costs nothing
+  perform pg_temp.assert_ok(public.missing_blobs(v_scope, array['a.png', 'b.png']) = '["b.png"]'::jsonb and public.get_blob(v_scope, 'a.png') = 'QUJD',
+                        'an image is stored once and found again');
+  perform pg_temp.expect_error('PT400', format('select public.put_blob(%L, %L, %L)', v_scope, '../x', 'QUJD'));
+  perform pg_temp.expect_error('PT400', format('select public.push(%L, %L::jsonb)', v_scope,
+    (select jsonb_agg(jsonb_build_object('id', 'huge' || n, 'kind', 'note', 'base_rev', 0, 'payload', repeat('z', 6000000), 'deleted', false))
+       from generate_series(1, 3) n)::text));
+
+  -- ── The storage limit ───────────────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user('test-other');
+  v_q := public.create_vault('Q');
+  update sync.profiles set quota_bytes = 50000 where user_id = 'test-other';
+  perform public.push(v_q, jsonb_build_array(jsonb_build_object('id', 'q1', 'kind', 'note', 'base_rev', 0,
+                                                                'payload', repeat('a', 30000), 'deleted', false)));
+  perform pg_temp.assert_ok((public.ensure_profile() ->> 'used_bytes')::bigint = 30000, 'the account counts what is stored');
+  perform pg_temp.expect_error('PT413', format('select public.push(%L, %L::jsonb)', v_q,
+    jsonb_build_array(jsonb_build_object('id', 'q2', 'kind', 'note', 'base_rev', 0, 'payload', repeat('b', 30000), 'deleted', false))::text));
+  perform pg_temp.expect_error('PT413', format('select public.push(%L, %L::jsonb)', v_q,
+    jsonb_build_array(jsonb_build_object('id', 'q3', 'kind', 'note', 'base_rev', 0, 'payload', repeat('c', 5000), 'deleted', false),
+                      jsonb_build_object('id', 'q4', 'kind', 'note', 'base_rev', 0, 'payload', repeat('d', 20000), 'deleted', false))::text));
+  perform pg_temp.assert_ok(not exists (select 1 from sync.docs where scope_id = v_q and id in ('q2', 'q3', 'q4'))
+                        and (public.ensure_profile() ->> 'used_bytes')::bigint = 30000
+                        and (select seq from sync.scopes where id = v_q) = 1, 'a push over the limit stores nothing, not even its first change');
+  perform pg_temp.expect_error('PT413', format('select public.put_blob(%L, %L, %L)', v_q, 'big.png', repeat('A', 30000)));
+  perform public.put_blob(v_q, 'small.png', repeat('A', 100));
+  perform public.put_blob(v_q, 'small.png', repeat('A', 100));
+  perform pg_temp.assert_ok((public.ensure_profile() ->> 'used_bytes')::bigint = 30100, 'a small image fits and is counted once');
+  -- a change that frees space is never refused, even when the account is over its limit
+  update sync.profiles set quota_bytes = 20000 where user_id = 'test-other';
+  perform public.push(v_q, jsonb_build_array(jsonb_build_object('id', 'q1', 'kind', 'note', 'base_rev', 1, 'payload', '', 'deleted', true)));
+  -- and the server copy can be deleted whatever the plan
+  update sync.profiles set tier = 'free' where user_id = 'test-other';
+  perform public.delete_vault(v_q);
+  perform pg_temp.assert_ok((public.ensure_profile() ->> 'used_bytes')::bigint = 0
+                        and not exists (select 1 from sync.scopes where id = v_q)
+                        and not exists (select 1 from sync.blobs where scope_id = v_q), 'deleting a vault frees everything it held');
+
+  -- ── The counter matches the tables ──────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.assert_ok((select used_bytes from sync.profiles where user_id = 'test-paid') = sync.recount('test-paid')
+                        and (select used_bytes from sync.profiles where user_id = 'test-other') = sync.recount('test-other'),
+                        'used_bytes equals what is really stored');
+
+  -- ── Who may call the functions, and who may read the tables ─────────────────────────────────────────────────────────────
+  for v_fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname = 'public' and p.proname in ('ensure_profile', 'create_vault', 'delete_vault', 'list_scopes', 'pull', 'push',
+                                                            'get_rev', 'missing_blobs', 'put_blob', 'get_blob') loop
+    perform pg_temp.assert_ok(has_function_privilege('authenticated', v_fn, 'execute'), v_fn || ' can be called by a signed-in user');
+    perform pg_temp.assert_ok(not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = v_fn::regprocedure and a.grantee = 0),
+                          v_fn || ' is not open to PUBLIC');
+    perform pg_temp.assert_ok(not exists (select 1 from pg_roles where rolname = 'anonymous') or not has_function_privilege('anonymous', v_fn, 'execute'),
+                          v_fn || ' cannot be called without signing in');
+  end loop;
+  for v_fn in select unnest(array['sync.profiles', 'sync.scopes', 'sync.members', 'sync.docs', 'sync.doc_revs', 'sync.blobs']) loop
+    perform pg_temp.assert_ok(not has_table_privilege('authenticated', v_fn, 'select, insert, update, delete'), v_fn || ' is closed to signed-in users');
+  end loop;
+
+  delete from sync.scopes where owner_id like 'test-%';
+  delete from sync.profiles where user_id like 'test-%';
+  raise notice 'all sync tests passed';
+end $$;

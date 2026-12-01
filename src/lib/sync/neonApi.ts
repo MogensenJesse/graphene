@@ -16,6 +16,10 @@ export class ApiError extends Error {
   get needsPaidTier() {
     return this.status === 402;
   }
+  /** The owner's storage limit is reached (PT413): nothing of the push was stored. */
+  get overQuota() {
+    return this.status === 413;
+  }
 }
 
 export type Tier = "free" | "paid";
@@ -69,7 +73,17 @@ export function createApi(
   }
 
   return {
-    ensureProfile: () => rpc<{ user_id: string; tier: Tier }>("ensure_profile"),
+    ensureProfile: () =>
+      rpc<{
+        user_id: string;
+        tier: Tier;
+        /** What the account stores on the server, and what it may (bytes). */
+        used_bytes: number;
+        quota_bytes: number;
+      }>("ensure_profile"),
+    /** Removes a vault of the account from the server, with everything in it; the copies on the devices stay. */
+    deleteVault: (scope: string) =>
+      rpc<null>("delete_vault", { p_scope: scope }),
     createVault: (name: string) =>
       rpc<string>("create_vault", { p_name: name }),
     listScopes: () => rpc<ScopeInfo[]>("list_scopes"),

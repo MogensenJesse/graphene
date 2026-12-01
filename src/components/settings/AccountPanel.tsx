@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  accountTier,
+  accountInfo,
   getSession,
   leave,
   requestCode,
@@ -22,6 +22,9 @@ const sentence = (err: unknown) =>
     ? err.message
     : "Could not reach the sync service. Check your connection and try again.";
 
+const megabytes = (bytes: number) =>
+  `${(bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 })} MB`;
+
 // The account that syncing needs: a code mailed to an email address signs in, or makes the account the first time (no password).
 // What is synced is chosen per vault, in the Vaults section.
 function AccountPanel() {
@@ -32,15 +35,24 @@ function AccountPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tier, setTier] = useState<Tier | null>(null);
+  const [storage, setStorage] = useState<{
+    used: number;
+    quota: number;
+  } | null>(null);
 
   // The plan lives on the server and is changed there: look when the section opens
   const userId = session?.userId;
   useEffect(() => {
     setTier(null);
+    setStorage(null);
     if (!userId) return;
     let cancelled = false;
-    accountTier().then(
-      (t) => !cancelled && setTier(t),
+    accountInfo().then(
+      (info) => {
+        if (cancelled) return;
+        setTier(info.tier);
+        setStorage({ used: info.usedBytes, quota: info.quotaBytes });
+      },
       () => {}, // the sync's own status says what is wrong
     );
     return () => {
@@ -84,6 +96,14 @@ function AccountPanel() {
           <section className="settings__field">
             <h3 className="settings__label">Signed in</h3>
             <span className="settings__value">{session.email}</span>
+          </section>
+          <section className="settings__field">
+            <h3 className="settings__label">Storage</h3>
+            <span className="settings__value">
+              {storage
+                ? `${megabytes(storage.used)} of ${megabytes(storage.quota)}`
+                : "…"}
+            </span>
           </section>
           <section className="settings__field">
             <h3 className="settings__label">Plan</h3>
