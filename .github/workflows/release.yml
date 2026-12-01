@@ -113,10 +113,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-
+      # The runner already has the Android SDK ($ANDROID_HOME); it only lacks these versions
       - name: Install the Android platform, build tools and NDK
-        run: sdkmanager "platforms;android-37.0" "build-tools;$BUILD_TOOLS" "ndk;$NDK"
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;$BUILD_TOOLS" "ndk;$NDK"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
