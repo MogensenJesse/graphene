@@ -1,0 +1,116 @@
+// src/lib/sync/neonApi.ts
+// The server's functions (server/migrations/001_sync.sql) called over the Neon Data API (POST /rpc/<name> with the JWT), and the
+// `Remote` the sync engine uses, made from them for one scope.
+import { API_URL, type Http } from "./neonAuth";
+import type { Change, PushResult, Remote, RemoteDoc } from "./types";
+
+/** A refusal by the server. `code` is its SQLSTATE (PT402: not on the paid tier, PT403: not a member) or the Data API's own. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+  get needsPaidTier() {
+    return this.status === 402;
+  }
+}
+
+export type Tier = "free" | "paid";
+
+export interface ScopeInfo {
+  id: string;
+  kind: "vault" | "share";
+  name: string;
+  role: "owner" | "editor";
+  head: number;
+}
+
+const PAGE = 200;
+
+export function createApi(
+  http: Http,
+  token: () => Promise<string>,
+  forget: () => void,
+) {
+  async function rpc<T>(
+    name: string,
+    args: Record<string, unknown> = {},
+    retry = true,
+  ): Promise<T> {
+    const res = await http(`${API_URL}/rpc/${name}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await token()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(args),
+    });
+    // The first call after a long idle can be refused with 401 and works when repeated: get a new token and try once more
+    if (res.status === 401 && retry) {
+      forget();
+      return rpc(name, args, false);
+    }
+    const text = await res.text();
+    if (!res.ok) {
+      let body: { message?: string; code?: string } = {};
+      try {
+        body = JSON.parse(text);
+      } catch {}
+      throw new ApiError(
+        body.message ?? `The sync service answered ${res.status}`,
+        res.status,
+        body.code ?? "",
+      );
+    }
+    return (text ? JSON.parse(text) : null) as T;
+  }
+
+  return {
+    ensureProfile: () => rpc<{ user_id: string; tier: Tier }>("ensure_profile"),
+    createVault: (name: string) =>
+      rpc<string>("create_vault", { p_name: name }),
+    listScopes: () => rpc<ScopeInfo[]>("list_scopes"),
+
+    /** The engine's view of one scope. */
+    remote(scope: string): Remote {
+      return {
+        async pull(since) {
+          const r = await rpc<{ docs: RemoteDoc[]; more: boolean }>("pull", {
+            p_scope: scope,
+            p_since: since,
+            p_limit: PAGE,
+          });
+          return { docs: r.docs, more: r.more };
+        },
+        async push(changes: Change[]) {
+          return rpc<PushResult>("push", {
+            p_scope: scope,
+            p_changes: changes,
+          });
+        },
+        getRev: (id, rev) =>
+          rpc<string | null>("get_rev", {
+            p_scope: scope,
+            p_id: id,
+            p_rev: rev,
+          }),
+        missingBlobs: (names) =>
+          rpc<string[]>("missing_blobs", { p_scope: scope, p_names: names }),
+        async putBlob(name, base64) {
+          await rpc("put_blob", {
+            p_scope: scope,
+            p_name: name,
+            p_data: base64,
+          });
+        },
+        getBlob: (name) =>
+          rpc<string | null>("get_blob", { p_scope: scope, p_name: name }),
+      };
+    },
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;

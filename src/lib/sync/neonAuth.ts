@@ -1,0 +1,183 @@
+// src/lib/sync/neonAuth.ts
+// Signing in with an email code against Neon Auth (managed Better Auth), over a `fetch` that runs in Rust (tauri-plugin-http), so there
+// is no CORS and no Origin check, and the session cookie can be read. The cookie is the long-lived credential (7 days, renewed as it is
+// used); the token the Data API wants is a short JWT (15 minutes) that the cookie buys from /token.
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+
+export const AUTH_URL =
+  "https://ep-spring-fog-bgyq4f3j.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth";
+export const API_URL =
+  "https://ep-spring-fog-bgyq4f3j.apirest.c-9.eu-central-1.aws.neon.tech/neondb/rest/v1";
+
+export type Http = (
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+) => Promise<Response>;
+
+/** The app's `fetch`: the one that goes through Rust. */
+export const appHttp: Http = (url, init) => tauriFetch(url, init);
+
+/** What is kept between runs: the session cookie (`name=value`) and who it is for. */
+export interface Session {
+  cookie: string;
+  userId: string;
+  email: string;
+}
+
+/** A failure with a sentence the person can read. */
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    readonly status = 0,
+  ) {
+    super(message);
+  }
+}
+
+/** The session is not valid any more (expired, signed out elsewhere): sign in again. */
+export class SessionExpired extends AuthError {
+  constructor() {
+    super("You were signed out. Sign in again to keep syncing.", 401);
+  }
+}
+
+const COOKIE_NAME = "__Secure-neon-auth.session_token";
+
+/** The session cookie a response sets, as `name=value`, or null. */
+export function cookieFrom(res: Response): string | null {
+  const list = res.headers.getSetCookie?.() ?? [
+    res.headers.get("set-cookie") ?? "",
+  ];
+  for (const line of list) {
+    const m = new RegExp(`${COOKIE_NAME}=([^;,\\s]+)`).exec(line);
+    if (m) return `${COOKIE_NAME}=${m[1]}`;
+  }
+  return null;
+}
+
+// Better Auth refuses a request that has no Origin (it treats it as a script on someone else's page). This is the origin of the app's own
+// page, which the project lists as trusted (server/README.md).
+const ORIGIN = "http://tauri.localhost";
+const json = { "Content-Type": "application/json", Origin: ORIGIN };
+
+async function fail(res: Response, doing: string): Promise<never> {
+  let message = "";
+  try {
+    const body = (await res.json()) as { message?: unknown };
+    if (typeof body.message === "string") message = body.message;
+  } catch {}
+  if (res.status === 429)
+    throw new AuthError("Too many tries. Wait a minute and try again.", 429);
+  throw new AuthError(
+    message ? `${doing}: ${message}` : `${doing} (error ${res.status})`,
+    res.status,
+  );
+}
+
+/** Mails a six-digit code to `email` (a new address makes an account when the code is used). */
+export async function sendCode(http: Http, email: string): Promise<void> {
+  const res = await http(`${AUTH_URL}/email-otp/send-verification-otp`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ email, type: "sign-in" }),
+  });
+  if (!res.ok) await fail(res, "Could not send the code");
+}
+
+/** Signs in with the code from the mail. */
+export async function verifyCode(
+  http: Http,
+  email: string,
+  code: string,
+): Promise<Session> {
+  const res = await http(`${AUTH_URL}/sign-in/email-otp`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ email, otp: code.trim() }),
+  });
+  if (!res.ok) {
+    if (res.status === 400 || res.status === 401)
+      throw new AuthError("That code is wrong or has expired.", res.status);
+    await fail(res, "Could not sign in");
+  }
+  const cookie = cookieFrom(res);
+  const body = (await res.json()) as { user?: { id?: string; email?: string } };
+  if (!cookie || !body.user?.id)
+    throw new AuthError("The sign-in did not come back with a session.");
+  return { cookie, userId: body.user.id, email: body.user.email ?? email };
+}
+
+export async function signOut(http: Http, session: Session): Promise<void> {
+  try {
+    await http(`${AUTH_URL}/sign-out`, {
+      method: "POST",
+      headers: { ...json, Cookie: session.cookie },
+      body: "{}",
+    });
+  } catch {
+    // signing out here must work offline: the session is dropped on this device either way
+  }
+}
+
+/** The expiry of a JWT in ms since 1970, or 0 when it has none. */
+export function jwtExpiry(jwt: string): number {
+  try {
+    const part = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(part)) as { exp?: number };
+    return typeof exp === "number" ? exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+const SKEW_MS = 60_000;
+
+/**
+ * A function that gives a valid JWT: the last one while it has more than a minute left, else a new one from the cookie. A cookie
+ * the server renewed is handed to `onSession` so it is kept. `forget` drops the cached token (after a 401). A cookie the server
+ * does not accept throws `SessionExpired`.
+ */
+export function tokenSource(
+  http: Http,
+  getSession: () => Session | null,
+  onSession: (s: Session | null) => void,
+  now: () => number = Date.now,
+) {
+  let cached: { jwt: string; exp: number } | null = null;
+  let pending: Promise<string> | null = null;
+
+  async function fetchToken(): Promise<string> {
+    const session = getSession();
+    if (!session) throw new SessionExpired();
+    const res = await http(`${AUTH_URL}/token`, {
+      headers: { Cookie: session.cookie, Origin: ORIGIN },
+    });
+    if (res.status === 401) {
+      onSession(null);
+      throw new SessionExpired();
+    }
+    if (!res.ok) await fail(res, "Could not reach the sync service");
+    const renewed = cookieFrom(res);
+    if (renewed && renewed !== session.cookie)
+      onSession({ ...session, cookie: renewed });
+    const { token } = (await res.json()) as { token?: string };
+    if (!token) throw new AuthError("The sync service gave no token.");
+    cached = { jwt: token, exp: jwtExpiry(token) };
+    return token;
+  }
+
+  return {
+    token(): Promise<string> {
+      if (cached && cached.exp - SKEW_MS > now())
+        return Promise.resolve(cached.jwt);
+      // two calls at once share one request
+      pending ??= fetchToken().finally(() => {
+        pending = null;
+      });
+      return pending;
+    },
+    forget() {
+      cached = null;
+    },
+  };
+}
