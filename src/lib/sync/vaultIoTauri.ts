@@ -12,9 +12,10 @@ import {
   writeFile,
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
-import type { Folder } from "../../types";
+import type { Folder, Item } from "../../types";
 import { type AtomicFs, writeAtomic } from "../atomicWrite";
 import { ATTACH_DIR } from "../attachments";
+import { serializeItem } from "../fileFormat";
 import { itemFileName, itemFilePath } from "../itemPaths";
 import { joinPath, relativePath } from "../paths";
 import {
@@ -53,6 +54,8 @@ const asFolder = (f: { id: string; order?: number }): Folder => ({
 export function vaultIoTauri(vault: string): VaultIo {
   const imagePath = (name: string) => joinPath(vault, ATTACH_DIR, name);
   const statePath = joinPath(vault, STATE_DIR, STATE_FILE);
+  // The scan has each note's title and dates; the read gives only the text under the frontmatter. The engine wants the whole file.
+  let meta = new Map<string, Item>();
 
   return {
     async scan() {
@@ -67,6 +70,9 @@ export function vaultIoTauri(vault: string): VaultIo {
           continue;
         }
         const notes: NoteFile[] = [];
+        meta = new Map(
+          [...trash.items, ...live.items].map((item) => [item.id, item]),
+        );
         for (const item of live.items) {
           const f = live.files.get(item.id);
           if (f)
@@ -117,7 +123,12 @@ export function vaultIoTauri(vault: string): VaultIo {
           ]),
         ),
       );
-      return bodies;
+      const texts = new Map<string, string>();
+      for (const [id, body] of bodies) {
+        const item = meta.get(id);
+        if (item) texts.set(id, serializeItem({ ...item, body }));
+      }
+      return texts;
     },
 
     async saveNote(item, trashed, old) {

@@ -151,3 +151,25 @@ test("images: only plain names, bytes travel as base64", async () => {
   await io.writeImage("abcDEF1234.png", "QUJD");
   assert.deepEqual(calls.log, ["writeFile /v/attachments/abcDEF1234.png.tmp"]);
 });
+
+test("a read gives the whole file: the scan's title and dates, the text that was read", async () => {
+  store.live.items = [
+    {
+      ...item("a1", "My title", "Work"),
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+  ];
+  store.live.files = new Map([
+    ["a1", { path: "Work/my-title-a1.md", mtimeMs: 1, size: 10 }],
+  ]);
+  const io = vaultIoTauri(V);
+  const { notes } = await io.scan();
+  const text = (await io.readNotes(notes)).get("a1") ?? "";
+  const { parseNoteFile } = await import("../fileFormat");
+  const read = parseNoteFile(text);
+  assert.equal(read.id, "a1");
+  assert.equal(read.title, "My title");
+  assert.equal(read.folderId, "Work");
+  assert.equal(read.createdAt, "2026-01-01T00:00:00.000Z");
+  assert.equal(read.body, "text a1");
+});
