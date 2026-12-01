@@ -113,4 +113,8 @@ Status: **Fixed** and **Refactor** are done, with the commit; **Not reproduced**
   `_NoteEditor` and `_Touch`.
 - **Tooling:** `scripts/android-probe/` (see its README) has what was used: `cdp.mjs`, `popups.js`, `small-targets.js`, `snapshot.js`,
   `snapshot-diff.mjs`.
-- **Not verified on the real phone** when this was written: see "Final check" below if it has been filled in.
+- **Rust:** `cargo test` in `src-tauri`: 27 passed, 0 failed, 1 ignored (the new `is_safe_vault_path` cases among them).
+- **Not verified on the real phone.** Everything above ran on the emulator; the phone was not connected when the work ended. Before this is
+  released, install an `aarch64` debug build on it, open a throwaway vault, and run `popups.js` and `small-targets.js` on the note, the list,
+  the tasks, Settings and a menu with the keyboard up and down (the README of `scripts/android-probe` has the steps). The things most worth
+  looking at on it are the Back sequence from the list's "Edit" and the Trash (#16) and a "…" menu opened with the keyboard up (#17).
