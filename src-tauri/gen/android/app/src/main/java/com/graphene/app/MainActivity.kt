@@ -24,10 +24,12 @@ class MainActivity : TauriActivity() {
   private var barsDark: Boolean? = null
 
   private fun applyBars() {
-    // The scrims are enableEdgeToEdge()'s defaults, drawn behind a 3-button navigation bar only
+    // No scrims: the page paints behind both bars, so the navigation bar is the app's own colour. (enableEdgeToEdge()'s default scrim,
+    // drawn behind a 3-button bar, was a white or grey strip against the page; the system adds its own when contrast is enforced)
     val status = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT, this::barsAreDark)
-    val navigation = SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b), this::barsAreDark)
+    val navigation = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT, this::barsAreDark)
     enableEdgeToEdge(statusBarStyle = status, navigationBarStyle = navigation)
+    window.isNavigationBarContrastEnforced = false
   }
 
   private fun barsAreDark(resources: android.content.res.Resources): Boolean =

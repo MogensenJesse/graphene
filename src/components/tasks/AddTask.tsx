@@ -17,9 +17,13 @@ function AddTask({ placeholder, today, onAdd, focusSignal }: AddTaskProps) {
   const [text, setText] = useState("");
   const [due, setDue] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // What the signal was when this box appeared: a request from before (the box is made again each time the Tasks tab opens) is old news
+  const seen = useRef(focusSignal);
 
   useEffect(() => {
-    if (focusSignal > 0) input.current?.focus();
+    if (focusSignal === seen.current) return;
+    seen.current = focusSignal;
+    input.current?.focus();
   }, [focusSignal]);
 
   const submit = () => {

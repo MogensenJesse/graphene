@@ -7,6 +7,7 @@ import ErrorBoundary from "./components/ui/ErrorBoundary";
 import { applyCodeWrap } from "./lib/codeWrap";
 import { applyNoteWidth } from "./lib/columnWidth";
 import { applyFontPrefs } from "./lib/fontPrefs";
+import { watchKeyboard } from "./lib/keyboard";
 import { observeIpc, observeLongFrames, perfMark } from "./lib/perf";
 import { IS_ANDROID } from "./lib/platform";
 import { initScrollbars } from "./lib/scrollbars";
@@ -21,7 +22,10 @@ initTheme();
 applyFontPrefs();
 applyCodeWrap();
 applyNoteWidth();
-if (IS_ANDROID) document.documentElement.dataset.platform = "android";
+if (IS_ANDROID) {
+  document.documentElement.dataset.platform = "android";
+  watchKeyboard();
+}
 initScrollbars();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

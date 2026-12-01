@@ -12,9 +12,10 @@
     width: 100%;
   }
 
-  // Not while typing: the keyboard takes the room, and the editor has its own row of buttons there. (The language list of a code
-  // block is drawn outside the app, so its field is not found by the first rule.)
-  .app:has(textarea:focus, input:focus) &,
+  // Not while the keyboard is up (see lib/keyboard.ts: Back hides the keyboard and leaves the field focused, so `:focus` would keep
+  // the bar away until a tap): it takes the room, and the editor has its own row of buttons there. The language list of a code block
+  // is drawn outside the app.
+  :root[data-keyboard] &,
   :root:has(.code-language__dropdown) & {
     display: none;
   }
