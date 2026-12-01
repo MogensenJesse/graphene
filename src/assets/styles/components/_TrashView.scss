@@ -80,3 +80,16 @@
     color: var(--color-text-tertiary);
   }
 }
+
+// ── On a touch screen ────────────────────────────────────────────────────────
+
+@media (pointer: coarse) {
+  // Trash: "Delete forever" is red, and 20px from Restore, so a thumb does not hit the wrong one
+  .trash-view__row-main {
+    gap: 20px;
+
+    .btn--quiet {
+      color: var(--color-text-danger);
+    }
+  }
+}

@@ -1,7 +1,7 @@
 // src/assets/styles/components/_PhoneNav.scss
 // A phone (see App, `phone`): the sidebar is the list screen, the home of the app. It fills the body instead of floating beside the
-// note as a drawer, and the note, the editor, the Trash and the tasks are screens above it. Notes | Tasks is at the bottom (BottomBar)
-// and a round "+" starts a note (NewFab). All of it is behind classes that only a phone gets, so none of it reaches a computer.
+// note as a drawer, and the note, the editor, the Trash and the tasks are screens above it. Notes | Tasks is at the bottom (BottomBar,
+// _BottomBar.scss) and a round "+" starts a note (NewFab, _NewFab.scss). All of it is behind classes that only a phone gets, so none of it reaches a computer.
 @use '../base/variables' as v;
 
 .app__sidebar--screen {
@@ -56,7 +56,7 @@
 
 // The Undo bar of a delete: the list takes over after it, and the bar is above that
 .app--phone .toast {
-  z-index: calc(#{v.z('sidebar-float')} + 2);
+  z-index: v.z('sidebar-toast');
   bottom: 20px;
 }
 
@@ -71,51 +71,7 @@
   }
 }
 
-.bottom-bar {
-  flex-shrink: 0;
-  margin-top: 10px;
-  padding: 6px;
-  background: var(--surface-main);
-  border-radius: var(--radius-lg);
-
-  .segments {
-    width: 100%;
-  }
-
-  .segments__item {
-    flex: 1;
-    min-height: 44px;
-  }
-
-  // Not while typing: the keyboard takes the room, and the editor has its own row of buttons there. (The language list of a code
-  // block is drawn outside the app, so its field is not found by the first rule.)
-  .app:has(textarea:focus, input:focus) &,
-  :root:has(.code-language__dropdown) & {
-    display: none;
-  }
-}
-
 // Trash and Settings are at the end of the list's header (PhoneActions), as tall as the buttons beside them
 .app__sidebar--screen .sidebar__header-end .sidebar__trash {
-  height: 44px;
-}
-
-// The "+" is the one solid shape on the screen: the text colour as its fill, the panel colour for the sign (black with a white "+" in
-// the light theme, the other way round in the dark one)
-.new-fab {
-  position: absolute;
-  right: 18px;
-  bottom: 16px;
-  z-index: calc(#{v.z('sidebar-float')} + 1); // over the list, which is the sidebar's layer
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  color: var(--color-background-primary);
-  background: var(--color-text-primary);
-  border: none;
-  border-radius: 50%;
-  box-shadow: var(--shadow-popover);
-  cursor: pointer;
+  height: var(--touch);
 }

@@ -1,0 +1,23 @@
+// src/assets/styles/components/_NewFab.scss
+// The round "+" over the bottom right corner of a phone's list (see sidebar/NewFab.tsx)
+@use '../base/variables' as v;
+
+// The "+" is the one solid shape on the screen: the text colour as its fill, the panel colour for the sign (black with a white "+" in
+// the light theme, the other way round in the dark one)
+.new-fab {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  z-index: v.z('sidebar-fab');
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  color: var(--color-background-primary);
+  background: var(--color-text-primary);
+  border: none;
+  border-radius: 50%;
+  box-shadow: var(--shadow-popover);
+  cursor: pointer;
+}

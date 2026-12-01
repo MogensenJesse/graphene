@@ -1,7 +1,6 @@
-// src/components/ui/BottomBar.tsx
-import type { SidebarTab } from "../sidebar/Sidebar";
-import { TABS } from "../sidebar/Sidebar";
-import Segmented from "./Segmented";
+// src/components/sidebar/BottomBar.tsx
+import Segmented from "../ui/Segmented";
+import { type SidebarTab, TABS } from "./Sidebar";
 
 interface BottomBarProps {
   tab: SidebarTab;

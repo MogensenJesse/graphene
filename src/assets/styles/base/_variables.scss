@@ -44,6 +44,8 @@ $z: (
   'chrome': 10,         // the band of the vault picker and the error screen, over what they show
   'toast': 20,
   'sidebar-float': 30,  // the floating sidebar: above the note and its scrim, below dialogs
+  'sidebar-fab': 31,    // a phone's "+", over its list (which is the sidebar's layer)
+  'sidebar-toast': 32,  // a phone's Undo bar, over the list that takes over after a delete and over the "+"
   'dropdown': 200,      // the folder, language and list pickers
   'drop-overlay': 200,  // "Drop to import"
   'modal': 300,

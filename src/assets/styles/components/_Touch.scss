@@ -2,47 +2,16 @@
 // What changes for a finger (the Android app): bigger targets, and nothing that waits for a hover or a key. `pointer: coarse` means
 // the main input is a touch screen, so a laptop with a touch screen and a mouse keeps the desktop sizes. Loaded last, so its rules win.
 // The rows and buttons read the variables below with their desktop size as the fallback (the menu-item mixin, .item-row,
-// .folder-row, .sidebar__nav-item, .btn--sm).
-
-// The ends of the formatting row fade out where there is more of it to scroll to: the left one once it has moved, the right one
-// until its end. Driven by the row's own scroll position; a browser without scroll-driven animations shows no fade at all.
-@property --fade-start {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --fade-end {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes toolbar-edges {
-  0% {
-    --fade-start: 0px;
-    --fade-end: 28px;
-  }
-
-  4% {
-    --fade-start: 28px;
-  }
-
-  96% {
-    --fade-end: 28px;
-  }
-
-  100% {
-    --fade-end: 0px;
-  }
-}
+// .folder-row, .sidebar__nav-item, .btn--sm). What a component looks like on a touch screen beyond its size is in its own partial, under
+// the same query (the formatting row in _NoteEditor, the Settings screen in _Settings, the Trash in _TrashView).
 
 @media (pointer: coarse) {
   :root {
-    --row-menu: 44px;
-    --row-tree: 44px;
-    --row-nav: 44px;
-    --btn-sm: 44px;
+    --touch: 44px; // the least a finger can hit: every target below is this tall
+    --row-menu: var(--touch);
+    --row-tree: var(--touch);
+    --row-nav: var(--touch);
+    --btn-sm: var(--touch);
     // The small text of a computer (11px and 12px) is read at arm's length here: the facts of a task row, the counts, the small buttons
     --fs-xs: 12px;
     --fs-sm: 13px;
@@ -54,7 +23,7 @@
   .icon-btn--md,
   .icon-btn--lg,
   .icon-btn--tool {
-    --icon-btn-size: 44px;
+    --icon-btn-size: var(--touch);
   }
 
   // A long press opens a row's menu: it should not also select the row's text, or flash grey where it was pressed. The text of a
@@ -99,7 +68,7 @@
   }
 
   .app__sidebar-toggle {
-    top: calc((var(--bar-height) - 44px) / 2);
+    top: calc((var(--bar-height) - var(--touch)) / 2);
   }
 
   .item-header {
@@ -109,38 +78,38 @@
   // The note's title is a button that renames it: as tall as a finger, not as tall as its letters. The padding is what is left of 44px
   // after its line, and not a line-height of 44px: the system's font size scales a line-height in px, and not a height
   .item-header__title {
-    padding-block: calc((44px - 1lh) / 2);
+    padding-block: calc((var(--touch) - 1lh) / 2);
   }
 
   .item-header__title-input {
-    height: 44px;
+    height: var(--touch);
   }
 
   // Task details: the rows of the card (My Day, due date, list), the title and the step boxes are as tall as a finger. The title is
   // a box that grows with its text, so it takes the height as padding and the first line stays in the middle
   .task-detail__option,
   .task-detail__option-btn {
-    height: 44px;
+    height: var(--touch);
   }
 
   .task-detail__title {
     padding-block: 12px;
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   // The "Completed" line that folds the done tasks
   .tasks-pane__done-toggle {
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   .task-detail__step-title {
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   // The box to add a task (its field fills it, so a tap anywhere along it lands in it), a list's name (a button that renames it) and a
   // task's own button
   .add-task {
-    height: 44px;
+    height: var(--touch);
   }
 
   .add-task__input {
@@ -150,11 +119,11 @@
   .tasks-pane__title-btn {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   .tasks-pane__rename {
-    height: 44px;
+    height: var(--touch);
   }
 
   .task-row__main {
@@ -165,62 +134,12 @@
   // A dropdown: its button, its search field and its rows (a row's text is centred by padding, as the note's title above)
   .select,
   .select-pop__input {
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   .select-pop__option {
-    padding-block: calc((44px - 1lh) / 2);
-    contain-intrinsic-size: auto 44px;
-  }
-
-  // The formatting buttons stay in one row that scrolls sideways, instead of three rows that push the text down. The row is under
-  // the text, so with the keyboard up it sits right on top of it, within reach of the thumb that types
-  .markdown-toolbar {
-    order: 1;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 6px 0 4px;
-    border-bottom: none;
-    border-top: 0.5px solid var(--color-border-tertiary);
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 var(--fade-start),
-      #000 calc(100% - var(--fade-end)),
-      transparent
-    );
-    animation: toolbar-edges linear both;
-    animation-timeline: scroll(self inline);
-  }
-
-  .note-editor__body {
-    padding-bottom: 8px;
-  }
-
-  // A phone on its side with the keyboard up leaves 150px of window: while the text has the cursor, the title bar, the word count
-  // and the sidebar button give way, so the text and the formatting row have the room (Back closes the keyboard, and they return)
-  @media (max-height: 300px) {
-    .app:has(.note-editor__textarea:focus) {
-      .item-header,
-      .word-count,
-      .app__sidebar-toggle {
-        display: none;
-      }
-
-      .note-editor__body {
-        padding-top: 4px;
-        padding-bottom: 4px;
-      }
-
-      .markdown-toolbar {
-        padding: 2px 0;
-
-        .icon-btn--tool {
-          --icon-btn-size: 32px;
-        }
-      }
-    }
+    padding-block: calc((var(--touch) - 1lh) / 2);
+    contain-intrinsic-size: auto var(--touch);
   }
 
   // A checkbox is drawn 14-18px, but a tap counts within 44px of it: an invisible box around it that belongs to the input (the
@@ -231,7 +150,7 @@
     &::before {
       content: '';
       position: absolute;
-      inset: calc((100% - 44px) / 2);
+      inset: calc((100% - var(--touch)) / 2);
     }
   }
 
@@ -241,7 +160,7 @@
   }
 
   .segments__item {
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   // The header's "Edit" is a button with its word hidden in a narrow panel: as wide as the square icon buttons beside it
@@ -263,132 +182,6 @@
     .item-row,
     .task-list-row {
       padding-left: 6px;
-    }
-  }
-
-  // Settings is a screen of its own on a phone, not a dialog in the middle of one: a back arrow and the title, the sections as tabs
-  // across the top, the open section below (the status and gesture bars are the panel's padding). The way out is the arrow, as in
-  // every other screen, so the header's close button is not drawn. The page is one surface: the tabs are text with a line under
-  // the open one, and the cards sit on the page itself
-  .modal:has(> .settings) {
-    padding: 0;
-  }
-
-  .modal__panel.settings {
-    width: 100vw;
-    height: 100%;
-    border: none;
-    border-radius: 0;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-
-    .settings__layout {
-      flex-direction: column;
-    }
-
-    .settings__side {
-      width: auto;
-      padding-bottom: 0;
-      background: none;
-      border-right: none;
-      border-bottom: 0.5px solid var(--color-border-secondary);
-    }
-
-    .settings__head {
-      padding: 6px 8px 0;
-    }
-
-    .settings__back {
-      display: inline-flex;
-    }
-
-    .settings__title {
-      padding: 10px 10px 10px 4px;
-      font-size: var(--fs-title);
-    }
-
-    .settings__nav {
-      flex-direction: row;
-      gap: 0;
-      padding: 0 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
-
-      .sidebar__nav-item {
-        flex: 1 0 auto;
-        width: auto;
-        justify-content: center;
-        border-radius: 0;
-        background: none;
-        color: var(--color-text-tertiary);
-        border-bottom: 2px solid transparent;
-      }
-
-      .sidebar__nav-item--active {
-        color: var(--color-text-primary);
-        border-bottom-color: var(--color-text-primary);
-        background: none;
-      }
-    }
-
-    // Under the tabs now, so it must be allowed to shrink for the body to scroll instead of running off the screen
-    .settings__main {
-      min-height: 0;
-    }
-
-    // The tab that is open says which section it is
-    .settings__main > .modal__header {
-      display: none;
-    }
-
-    .modal__body {
-      // The bar's own height, and a margin above it (not max(): a 3-button bar is as tall as the margin, and the last card sat on it)
-      padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-    }
-
-    // The choices fill the width under their name, and are as tall as a finger
-    .settings__segments .segments__item {
-      min-height: 44px;
-    }
-
-    // A button beside a setting's name (Check for updates, View on GitHub) is as tall as a finger; a text link takes the room as
-    // padding, pulled back out of the row so the card keeps its height and the text its place at the right edge
-    .settings__field > .btn.settings__control {
-      min-height: 44px;
-    }
-
-    .settings__field > .btn--link.settings__control {
-      margin: -12px -16px -12px 0;
-      padding: 0 16px;
-    }
-
-    // A vault's Open and Delete are small text links on a computer: here as tall as a finger, with their own padding between them
-    // (the row's edge is pulled out by the same amount, so the text still lines up)
-    .settings__vault-actions {
-      gap: 0;
-      margin-right: -12px;
-
-      .btn {
-        min-height: 44px;
-        padding: 0 12px;
-      }
-    }
-
-    .settings__vault-name {
-      min-height: 40px;
-    }
-
-    // The links bring their own height, so the card needs less of its own
-    .settings__vault {
-      padding-block: 6px;
-    }
-  }
-
-  // Trash: "Delete forever" is red, and 20px from Restore, so a thumb does not hit the wrong one
-  .trash-view__row-main {
-    gap: 20px;
-
-    .btn--quiet {
-      color: var(--color-text-danger);
     }
   }
 }

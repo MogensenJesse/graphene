@@ -1,0 +1,21 @@
+// src/assets/styles/components/_BottomBar.scss
+// A phone's Notes | Tasks, at the bottom of the window (see sidebar/BottomBar.tsx)
+
+.bottom-bar {
+  flex-shrink: 0;
+  margin-top: 10px;
+  padding: 6px;
+  background: var(--surface-main);
+  border-radius: var(--radius-lg);
+
+  .segments {
+    width: 100%;
+  }
+
+  // Not while typing: the keyboard takes the room, and the editor has its own row of buttons there. (The language list of a code
+  // block is drawn outside the app, so its field is not found by the first rule.)
+  .app:has(textarea:focus, input:focus) &,
+  :root:has(.code-language__dropdown) & {
+    display: none;
+  }
+}

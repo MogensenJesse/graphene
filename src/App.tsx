@@ -25,11 +25,12 @@ import VaultUnavailable from "./components/dialogs/VaultUnavailable";
 import NoteDetail from "./components/note/NoteDetail";
 import NoteEditor from "./components/note/NoteEditor";
 import NotePending from "./components/note/NotePending";
+import BottomBar from "./components/sidebar/BottomBar";
+import NewFab from "./components/sidebar/NewFab";
 import Sidebar, { type SidebarTab } from "./components/sidebar/Sidebar";
 import TaskLists from "./components/sidebar/TaskLists";
 import { commitTaskFields } from "./components/tasks/TaskDetail";
 import TasksPane from "./components/tasks/TasksPane";
-import BottomBar from "./components/ui/BottomBar";
 import type { MenuEntry } from "./components/ui/ContextMenu";
 import ContextMenuProvider, {
   useContextMenu,
@@ -49,7 +50,6 @@ import {
   folderChoiceEntries,
   revealEntries,
 } from "./components/ui/menuEntries";
-import NewFab from "./components/ui/NewFab";
 import { newItemEntries } from "./components/ui/newKinds";
 import SidebarToggle from "./components/ui/SidebarToggle";
 import UndoToast from "./components/ui/UndoToast";
