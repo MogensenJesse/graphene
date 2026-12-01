@@ -37,7 +37,7 @@ Out of scope for now: the Play Store, automatic updates, background sync, a home
   WebView features the UI uses.
 - **Distribution:** sideloaded APK only, because this is the testing phase. No Play Store listing, and no in-app updater: each
   release is a new APK (for example attached to the GitHub release) that the tester installs over the old one.
-- **Sync:** none on the free tier. On the paid tier, only while the app is open.
+- **Sync:** none on the free tier. On the paid tier, only while the app is open. Built on 2026-12-01 (Settings, Account, then "Sync this vault"; "Add synced vault" downloads a server vault into a new vault); see document 03. The Android build of the HTTP plugin (`tauri-plugin-http`, which pulls in `ring`) has not been compiled yet.
 - **Shell:** Tauri 2 on Android, one codebase with the desktop app.
 
 ## Why Tauri 2

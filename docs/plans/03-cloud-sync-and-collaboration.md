@@ -1,6 +1,6 @@
 # Paid tier: accounts, sync and collaboration
 
-Status: plan, nothing built yet. Written 2026-11-21.
+Status: personal sync built (2026-12-01), sharing not built yet; see "What was built". Written 2026-11-21.
 
 Related plan: [02-android-app.md](02-android-app.md). The audit-fix plan that these plans used to point at is done and was removed from the tree; it is in commit `7df88a1` (`git show 7df88a1:docs/plans/01-audit-fixes.md`), and AGENTS.md keeps its startup numbers and open items.
 
@@ -19,6 +19,42 @@ Graphene has two tiers.
 The notes stay plain `.md` files on every device. The hosted side lives entirely on Neon (database, sign-in, file storage and a
 little server code). A sync engine on each device compares its files with Neon, merges changes, and uploads what is new. It only
 runs while the app is open.
+
+## What was built (2026-12-01)
+
+**Personal sync is built; sharing is not.** Four commits of server and engine, one of app UI. What the product owner decided for this
+build: sharing is in scope (not built yet, see below); a vault syncs only when switched on for it, and another device downloads it into
+a **new** local vault, never into one that already has notes; a clash on the same lines keeps the local text and saves the other as
+"<title> (conflict copy)", a delete beats an edit but the note goes to the Trash, tasks merge per field; the backend is a new Neon
+project with email-code sign-in and the paid flag set by hand.
+
+Where it differs from the plan above:
+
+- **No Neon Functions and no Object Storage.** All server logic is Postgres functions (`server/migrations/001_sync.sql`) called through
+  the Data API as `POST /rpc/<name>`, so the "push if the revision is X" check is one atomic function (open question 4: yes, it works).
+  Images are base64 rows in `sync.blobs` (8 MB each at most) instead of presigned object storage; revisit when the free plan's 1 GB is near.
+- **Order by `seq`, not a logical clock.** Each scope has a counter; a doc has a `rev`. Nothing reads a device's clock.
+- **Revisions are kept server-side** (`doc_revs`, newest 30 per doc): they are the base of the three-way merge and what a later
+  "restore version" would read (`get_rev`).
+- **Sync state is `<vault>/.graphene/sync.json`**, not a field in `config.json`: a vault syncs when the file is there, and its identity is the server's scope id.
+- **HTTP runs in Rust** (`tauri-plugin-http`), not in the WebView: no CORS, and the sign-in cookie can be kept. Neon Auth needs an
+  `Origin` header and a trusted origin (`http://tauri.localhost`).
+- **The paid check is in the database** (the owner's `tier`), so a changed client cannot skip it.
+- **Left out for now:** the device list, export and delete account, the OS keychain (the session is in `localStorage`), background
+  sync, deep links and OAuth sign-in.
+
+Not done, in this order of value:
+
+1. **Sharing** (roadmap step 3). Design as settled with the owner: a share is a scope of kind `share` with `members` (owner, editor);
+   invite by email address (the invitee must sign in with that address), the owner's plan gates the share, leaving or being removed keeps
+   a local copy. On a device a share is mounted as a folder (or a task list): the engine runs once per mount with its own state file and a
+   `LocalStore` that sees only that folder, with folder ids stored relative to the share's root. `shared` in `config.json` becomes
+   `assistantAccess` with the old key still written. Needs a migration `002`, the mounts in `vaultStore.ts`, a Share dialog and an invites list.
+2. Version restore and the activity feed (both read `doc_revs` and `updated_by`).
+3. A real email provider for the sign-in codes (required before anyone but the owner signs in), the keychain, and a check that the
+   Android build compiles `tauri-plugin-http` (it pulls in `ring`).
+
+Open questions 3 and 4 above are answered (Auth works with email codes and the Data API can call the atomic push; Object Storage was not needed); 1, 5, 6 and 7 stand.
 
 ## Decisions made
 
