@@ -4,6 +4,7 @@
 
 ### New
 - A "Tasks" list sits under My Day and Important, for the tasks you add without picking a list. You can drop tasks on it, and on a phone the round "+" now adds a task there
+- AI assistants can now create and rename folders, move notes, and make, rename and group task lists
 
 ### Changed
 - New folder and New list share one folder-plus button in the list heading; the "+" on a folder or group still adds inside it
