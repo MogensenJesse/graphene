@@ -1,8 +1,22 @@
 # Android app
 
-Status: plan, started 2026-11-26. The app runs on the Android emulator (API 37) with its own default vault, no window buttons and safe-area
-padding, and the soft keyboard works with the editor there (not yet tried on a phone). Touch: bigger targets, no tips or key hints, long-press menus (they already worked), a phone-sized header and the Back key (it closes the newest open menu, dialog or pane, and leaves the app when
-none is open), the app icon, the first round of audit fixes, the editor's keyboard fix (the page's window ends at the keyboard, a formatting row on top of it with undo, redo, indent and outdent) Settings as a full screen with the one private vault shown as a name and a warning that uninstalling deletes the notes, the phone navigation (a full-screen list as home, a bottom bar, Back from a screen to the list, a "+" for a new note; see "Phone navigation") a polish round (hover styles only where a mouse hovers, status-bar icons that follow the app's Theme, Edit opening without the keyboard) and dragging by touch (rest a finger on a row, then move it) are done; the list's `[...]` menu, a live search field, the real-phone test and the APK signing are still to do. A UI and UX audit of the emulator build (2026-11-26, 32 findings) is in `docs/audits/2026-11-26-android-ui-ux-audit.md`. Written 2026-11-21.
+Status: in progress, started 2026-11-26 (written 2026-11-21). The app runs on the Android emulator (API 37) and on a real phone (OnePlus,
+Android 16, audited 2026-11-27).
+
+Done:
+
+- The app itself: its own private vault (several, with a name each), no window buttons, safe-area padding, the app icon.
+- Touch: bigger targets (`--touch`, 44 px), no tips or key hints, long-press menus, "…" buttons at rest, popups placed inside what the page can
+  show, dragging by touch (rest a finger on a row, then move it), hover styles only where a mouse hovers.
+- The Back key: it closes the newest open menu, dialog, pane or screen, and leaves the app when none is open.
+- The soft keyboard: the page's window ends at the keyboard, with a formatting row on top of it (undo, redo, indent, outdent).
+- Settings as a full screen, with a warning that uninstalling deletes the notes.
+- Phone navigation: a full-screen list as home, a bottom bar, Back from a screen to the list, a "+" for a new note (see "Phone navigation").
+- Three audits in `docs/audits/`: the UI and UX of the emulator build (2026-11-26, 33 findings), the real phone (2026-11-27) and the code
+  (2026-11-27, 21 findings, mostly fixed).
+
+Still to do: the list's `[...]` menu, a live search field, signing the APK and a check of the release build's permissions, and the soft
+keyboard with other keyboards (the phone was tried with one).
 
 Related plan: [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md). The audit-fix plan that these plans used to point at is done and was removed from the tree; it is in commit `7df88a1` (`git show 7df88a1:docs/plans/01-audit-fixes.md`), and AGENTS.md keeps its startup numbers and open items.
 
@@ -30,8 +44,8 @@ Out of scope for now: the Play Store, automatic updates, background sync, a home
 
 - Tauri 2.0 went stable in October 2024; a mid-2026 write-up still calls mobile the less mature path, and the 2.12 release notes
   (September 2026) list Android crash and permission fixes [V]. So it works, but expect rough edges.
-- Reuse is high [M, from line counts]: about 2.6k of the 3.5k lines in `src/lib` are pure TypeScript and move over unchanged, and
-  roughly 80% of the React UI carries over once the touch changes below are made.
+- Reuse is high [C, counted 2026-11-27]: the app runs on the phone from the same code as the desktop, `src/lib` (69 files, 6.4k lines)
+  unchanged and the React UI with the touch changes below.
 - The repository is already partly ready [C]: `Cargo.toml` guards the updater, window-state and single-instance plugins with
   `cfg(not(any(target_os = "android", target_os = "ios")))`, and `lib.rs` has `#[cfg_attr(mobile, tauri::mobile_entry_point)]`.
 
@@ -77,7 +91,7 @@ Consequences:
 | deep-link | works [V] | needed later for sign-in, see document 03 |
 | updater | not available [V] | already `cfg`-guarded; hide `useUpdater`, `UpdateDialog` and the About "check for updates" on Android |
 | window-state, single-instance | not available [V] | already guarded |
-| `WindowControls`, `data-tauri-drag-region` | not applicable | do not render them on mobile |
+| `WindowControls`, `data-tauri-drag-region` | not applicable | `WindowControls` is not rendered on Android (done); the drag-region attribute is still in the markup, where it does nothing |
 | `getCurrentWindow().onFocusChanged` (used by `useVaultRefresh`, `useTasks`, `App`) | not meaningful | replace with the page `visibilitychange` event and the app lifecycle |
 | Settings > AI assistants | the MCP server is a desktop, stdio tool | hide that tab on Android |
 
@@ -91,8 +105,8 @@ The app is built for mouse and keyboard today, so these are real work, not polis
 - **Sidebar becomes a drawer.** It already floats over the note below 800 px [C]; add a swipe-in gesture and a visible menu button.
   On a phone this is replaced by "Phone navigation" below (a full-screen list instead of a drawer); the floating drawer stays for 600 to
   800 px.
-- **Right-click menus become long-press plus visible "..." buttons.** There are about 26 `onContextMenu` sites [C] and no hover
-  actions on note rows.
+- **Right-click menus become long-press plus visible "..." buttons.** There are 26 `onContextMenu` sites [C]; a long press opens the same
+  menu, and a row's "..." is drawn at rest on a touch screen (done).
 - **Drag and drop:** the menus have "Move to..." and "Move up / Move down" for notes, folders, tasks, lists and groups. **Touch dragging done
   2026-11-26** (audit #7): a finger that rests on a row for 400 ms picks it up, and one that lifts without moving gets the row's menu, so a
   long press still opens it. See "Round 6" in the audit for how it works and what was checked.
@@ -175,11 +189,12 @@ Back on the list leaves the app, as Back does today.
 The Tasks tab works the same way: its list screen shows Search, My Day, Important and the lists; a list opens as a screen (today's Tasks
 pane), and a task's details as one more screen above it, each with Back and the bottom bar.
 
-**Built (2026-11-26, in the working tree):** on a touch screen under 600 px (`PHONE_QUERY` in `App.tsx`; `pointer: coarse`, so a narrow
+**Built (2026-11-26, changed in the 2026-11-27 code audit):** on a touch screen under 600 px (`PHONE_QUERY` in `lib/platform.ts`; `pointer: coarse`, so a narrow
 desktop window keeps the drawer, and landscape, at 914 px, keeps the docked sidebar) the sidebar is the list screen: it fills the body
-(`app__sidebar--screen`), is where the app starts, and the note, the editor, the Trash, the tasks and a task's details are screens above it
-(`compactOpen` means "the list is showing"). Back goes from a screen to the list (`useBack(showList, phone && !compactOpen)`) and, on the
-list, leaves the app. Notes | Tasks is a bottom bar on the list and on every screen (`BottomBar`; each tab goes to that tab's list; hidden
+(`app__sidebar--screen`), is where the app starts, and the note, the editor, the Trash, the tasks and a task's details are screens above it.
+`usePhoneNav` holds the state (`navView` in `lib/phoneNav.ts` derives from it whether the list covers the screens or a screen is up). Back goes
+from a screen to the list (`useBack(showList, onScreen)`) and, on the list, leaves the app; the screens the list covers register no Back step
+(`BackCovered`), so Back never runs one the user cannot see. Notes | Tasks is a bottom bar on the list and on every screen (`BottomBar`; each tab goes to that tab's list; hidden
 while a field has the focus), the back arrow replaces the sidebar toggle, a round "+" (`NewFab`, black with a white plus in the light theme, the reverse in the dark one) starts a note, Trash and Settings are at the end of the
 list's header (`PhoneActions`; the sidebar footer draws nothing on a phone, except as the Trash drop zone while a note is dragged), Search is the one row left
 above the list (a field that opens the palette), and the note's folder chip is gone: "Move to" is in its "..." menu (the title has about 130 px
@@ -224,7 +239,7 @@ keyboard), and #3 for good (Copy, folder and the other header buttons move into 
 **What it needs:**
 
 - A phone layout mode in `App.tsx` (the `COMPACT_QUERY` / `floating` logic): the list screen is the `Sidebar` content at full width as the
-  main view, not an overlay, so `SidebarToggle`, the scrim and `compactOpen` are not used there; a note, the editor, the Trash and the
+  main view, not an overlay, so `SidebarToggle`, the scrim and the drawer state (`listShowing` in `usePhoneNav` now means "the list is showing") are not used the drawer way there; a note, the editor, the Trash and the
   Settings are screens above it.
 - A bottom bar component, a search field in the list (the palette stays for the other layouts), the "+" button, and a `[...]` menu of
   the list screen (Settings, Trash, Vaults, New code, New folder).
@@ -246,7 +261,8 @@ without a `[...]` menu); what is left is the list's `[...]` menu, the search fie
 
 ## Code changes outside the UI
 
-- Create the vault in app-private storage on first run; skip the vault picker and `allow_vault_folders` on mobile.
+- Create the vault in app-private storage on first run, with no vault picker (done). `allow_vault_folders` still runs on mobile: it allows the
+  app data folder and any vault path in `config.json` that `is_safe_vault_path` accepts (absolute, not the root, no `..`).
 - A platform adapter for the few desktop-only calls above (focus and lifecycle, updater, window controls).
 - The Rust `scan_vault` command (`src-tauri/src/vault_scan.rs`) works on Android unchanged: it uses plain paths in
   the private vault, so it avoids the SAF slowness entirely.
@@ -289,7 +305,8 @@ organisation account is exempt [V]. F-Droid is plausible because the repository 
 
 ## Risks
 
-- **Soft keyboard and the editor** (above): done on the emulator; still to try on a real phone (other keyboards, IME animation, split-screen).
+- **Soft keyboard and the editor** (above): done on the emulator and tried on a real phone; still to try with other keyboards, the IME
+  animation and split-screen.
 - **Tauri on Android is the less mature path.** Budget time for plugin and permission surprises, and keep the platform adapter thin.
 - **No background sync.** Changes only sync while the app is open (a deliberate choice for now).
 - **App-private storage** means uninstalling the app deletes the notes unless they were exported or synced. Say so in the UI.
