@@ -118,8 +118,8 @@ test("add, list, update, complete: tasks, steps, lists", () =>
     assert.deepEqual(
       overview.lists.map((l) => [l.name, l.open]),
       [
+        ["Tasks", 1], // the default list is first, as in the sidebar
         ["Home", 2],
-        ["Tasks", 1],
       ],
     );
 

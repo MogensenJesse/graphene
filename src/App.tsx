@@ -1182,9 +1182,17 @@ function MainApp({
         </div>
       )}
       <div className="app__body">
-        {/* A new note, straight away: on the list of notes, in the thumb's reach */}
-        {onList && !inTasks && !loadFailed && (
-          <NewFab label="New note" onClick={() => handleNew("note")} />
+        {/* A new note or a new task, straight away, in the thumb's reach. A task goes to the default list, not to the one opened last:
+            it is the one place a quick task is always found (a list is opened from its row) */}
+        {onList && !loadFailed && (
+          <NewFab
+            label={inTasks ? "New task" : "New note"}
+            onClick={() => {
+              closeFloating();
+              if (inTasks) handleSelectTaskView(DEFAULT_LIST_ID);
+              startNew("note");
+            }}
+          />
         )}
         <div
           className={`app__sidebar${compact ? " app__sidebar--float" : ""}${phone ? " app__sidebar--screen" : ""}${sidebarHidden ? " app__sidebar--hidden" : ""}`}

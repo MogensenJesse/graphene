@@ -53,7 +53,7 @@
     @include mixins.focus-ring;
   }
 
-  // The open vault's name; opens the list of vaults
+  // The open vault's name; opens the list of vaults. The chevron says it is a menu: no fill at rest, which read as a button that is on
   &__vault {
     display: flex;
     align-items: center;
@@ -65,7 +65,7 @@
     font-family: inherit;
     font-size: var(--fs-sm);
     color: var(--color-text-secondary);
-    background: var(--color-background-field);
+    background: none;
     border: none;
     border-radius: var(--border-radius-md);
     cursor: pointer;
@@ -143,6 +143,11 @@
     &--active,
     &--active:hover {
       color: var(--color-text-primary);
+    }
+
+    // A task is dragged over the default list's row (Tasks tab)
+    &--drag-over {
+      @include mixins.drop-over;
     }
 
     @media (hover: hover) {

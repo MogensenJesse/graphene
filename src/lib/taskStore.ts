@@ -531,17 +531,18 @@ export const compareGroupsManual = manualBy<TaskGroup>((g) => g.name);
 export const sortedGroups = (index: TaskIndex): TaskGroup[] =>
   index.groups.slice().sort(compareGroupsManual);
 
-/** The lists of one group (null: those outside any), in their order. */
+/** The lists of one group (null: those outside any), in their order. The default list is in none: it has its own row above the lists. */
 export const sortedLists = (
   index: TaskIndex,
   groupId: string | null,
 ): TaskList[] =>
   index.lists
-    .filter((l) => (l.groupId ?? null) === groupId)
+    .filter((l) => l.id !== DEFAULT_LIST_ID && (l.groupId ?? null) === groupId)
     .sort(compareListsManual);
 
-/** Every list as the sidebar shows them: the groups' lists first, then those outside any group. */
+/** Every list as the sidebar shows them: the default list, then the groups' lists, then those outside any group. */
 export const orderedLists = (index: TaskIndex): TaskList[] => [
+  ...index.lists.filter((l) => l.id === DEFAULT_LIST_ID),
   ...sortedGroups(index).flatMap((g) => sortedLists(index, g.id)),
   ...sortedLists(index, null),
 ];

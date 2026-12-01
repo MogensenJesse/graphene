@@ -72,7 +72,6 @@ import {
   GearIcon,
   KindIcon,
   NoteIcon,
-  PlusIcon,
   SearchIcon,
   SortIcon,
   TextCursorInputIcon,
@@ -896,7 +895,7 @@ function Sidebar({
                       onClick={() => setShowAddFolder((v) => !v)}
                       aria-label="New folder at the top level"
                     >
-                      <PlusIcon size={13} />
+                      <FolderPlusIcon size={13} />
                     </IconButton>
                   </Tooltip>
                 </div>

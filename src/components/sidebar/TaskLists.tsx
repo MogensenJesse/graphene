@@ -1,5 +1,5 @@
 // src/components/sidebar/TaskLists.tsx
-import { memo, useContext, useState } from "react";
+import { memo, type ReactNode, useContext, useState } from "react";
 import { useDragValue } from "../../hooks/useDragToFolder";
 import { useEscape } from "../../hooks/useEscape";
 import { taskDragOver } from "../../hooks/useTaskDrag";
@@ -10,6 +10,7 @@ import { perfRender } from "../../lib/perf";
 import { pointBelow } from "../../lib/popoverBounds";
 import { isFolderCollapsed, setFolderCollapsed } from "../../lib/prefs";
 import {
+  DEFAULT_LIST_ID,
   openCount,
   orderedLists,
   smartList,
@@ -25,6 +26,8 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   FolderPlusIcon,
+  HouseIcon,
+  ListIcon,
   PlusIcon,
   SearchIcon,
   StarIcon,
@@ -60,7 +63,7 @@ interface TaskListsProps {
   drag: DragStore;
 }
 
-/** The Tasks tab of the sidebar: My Day and Important, then the lists, some of them in groups. */
+/** The Tasks tab of the sidebar: My Day, Important and the default list, then the other lists, some of them in groups. */
 function TaskLists({
   api,
   selected,
@@ -94,6 +97,28 @@ function TaskLists({
     openCount(smartList(key, all, tasks, today).map((p) => p.task));
   const groups = sortedGroups(index);
   const ungrouped = sortedLists(index, null);
+  const home = index.lists.find((l) => l.id === DEFAULT_LIST_ID);
+
+  // A row above the lists: My Day, Important and the default list. Only a list is a drop target
+  const navRow = (
+    id: string,
+    icon: ReactNode,
+    label: string,
+    count: number,
+  ) => (
+    <button
+      key={id}
+      type="button"
+      className={`sidebar__nav-item${selected === id ? " sidebar__nav-item--active" : ""}${dragOverId === id ? " sidebar__nav-item--drag-over" : ""}`}
+      aria-current={selected === id ? "true" : undefined}
+      data-folder-drop-id={id === DEFAULT_LIST_ID ? id : undefined}
+      onClick={() => onSelect(id)}
+    >
+      {icon}
+      <span>{label}</span>
+      {count > 0 && <span className="sidebar__nav-count">{count}</span>}
+    </button>
+  );
 
   const finishAdd = (name: string) => {
     if (adding?.kind === "group") api.addGroup(name);
@@ -116,7 +141,7 @@ function TaskLists({
   const groupEntries = (group: TaskGroup): MenuEntry[] => [
     {
       label: "New list here",
-      icon: <PlusIcon size={14} />,
+      icon: <ListIcon size={14} />,
       onSelect: () => setAdding({ kind: "list", groupId: group.id }),
     },
     {
@@ -149,7 +174,7 @@ function TaskLists({
   const emptyEntries = (): MenuEntry[] => [
     {
       label: "New list",
-      icon: <PlusIcon size={14} />,
+      icon: <ListIcon size={14} />,
       onSelect: () => setAdding({ kind: "list" }),
     },
     {
@@ -355,26 +380,21 @@ function TaskLists({
             Ctrl+K
           </span>
         </button>
-        {(["my-day", "important"] as const).map((key) => {
-          const count = smartCount(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              className={`sidebar__nav-item${selected === key ? " sidebar__nav-item--active" : ""}`}
-              aria-current={selected === key ? "true" : undefined}
-              onClick={() => onSelect(key)}
-            >
-              {key === "my-day" ? (
-                <SunIcon size={16} />
-              ) : (
-                <StarIcon size={16} />
-              )}
-              <span>{key === "my-day" ? "My Day" : "Important"}</span>
-              {count > 0 && <span className="sidebar__nav-count">{count}</span>}
-            </button>
-          );
-        })}
+        {navRow(
+          "my-day",
+          <SunIcon size={16} />,
+          "My Day",
+          smartCount("my-day"),
+        )}
+        {navRow(
+          "important",
+          <StarIcon size={16} />,
+          "Important",
+          smartCount("important"),
+        )}
+        {/* The default list: where a task goes that is not added to a list. A task can be dropped on it, like on a list */}
+        {home &&
+          navRow(home.id, <HouseIcon size={16} />, home.name, countOf(home))}
       </nav>
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: right-click is a mouse shortcut; the buttons in the header do the same */}
@@ -387,22 +407,17 @@ function TaskLists({
         <div className="sidebar__folders-header">
           <span className="sidebar__folders-label">Lists</span>
           <div className="sidebar__folders-tools">
-            <Tooltip label="New group of lists">
+            {/* The same button as "New folder" on the Notes tab; two kinds of thing start here, so it opens a menu */}
+            <Tooltip label="New list or group">
               <IconButton
                 size="sm"
-                aria-label="New group of lists"
-                onClick={() => setAdding({ kind: "group" })}
+                aria-label="New list or group of lists"
+                aria-haspopup="menu"
+                onClick={(e) =>
+                  openAt(...pointBelow(e.currentTarget), emptyEntries())
+                }
               >
                 <FolderPlusIcon size={13} />
-              </IconButton>
-            </Tooltip>
-            <Tooltip label="New list">
-              <IconButton
-                size="sm"
-                aria-label="New list"
-                onClick={() => setAdding({ kind: "list" })}
-              >
-                <PlusIcon size={13} />
               </IconButton>
             </Tooltip>
           </div>

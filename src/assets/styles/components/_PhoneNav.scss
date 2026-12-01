@@ -11,6 +11,11 @@
   box-shadow: none;
   clip-path: none;
 
+  // The "+" floats over the bottom right corner: the end of the list scrolls clear of it (its 56px, 16px above the bar, and a gap)
+  .sidebar__folders {
+    padding-bottom: 88px;
+  }
+
   // The Notes | Tasks switch is the bottom bar, and New note and New code are the "+" (code notes are not something to start on a phone):
   // Sidebar draws none of them on a phone, and only Search stays above the list, as a field
   .sidebar__nav {
@@ -69,6 +74,11 @@
     width: 100%;
     border-left: none;
   }
+}
+
+// ...and they have their own way back, to the tasks. The corner's arrow goes to the list, and it sat on top of theirs and took the tap
+.app--phone:has(.tasks-pane__details:not(.tasks-pane__details--hidden)) .app__sidebar-toggle {
+  display: none;
 }
 
 // Trash and Settings are at the end of the list's header (PhoneActions), as tall as the buttons beside them

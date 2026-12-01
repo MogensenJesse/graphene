@@ -71,12 +71,15 @@ export function listEntries(
   actions: { rename: () => void; remove: () => void },
 ): MenuEntry[] {
   const groups = sortedGroups(api.index);
+  const rename: MenuEntry = {
+    label: "Rename",
+    icon: <TextCursorInputIcon size={14} />,
+    onSelect: actions.rename,
+  };
+  // The default list is pinned above the lists, with an icon and no colour: it has no place to move to and cannot be deleted
+  if (list.id === DEFAULT_LIST_ID) return [rename];
   return [
-    {
-      label: "Rename",
-      icon: <TextCursorInputIcon size={14} />,
-      onSelect: actions.rename,
-    },
+    rename,
     {
       label: "Color",
       icon: <ColorDot color={list.color} />,
@@ -121,17 +124,13 @@ export function listEntries(
           } satisfies MenuEntry,
         ]
       : []),
-    ...(list.id === DEFAULT_LIST_ID
-      ? []
-      : [
-          "separator" as const,
-          {
-            label: "Delete list",
-            icon: <TrashIcon size={14} />,
-            danger: true,
-            onSelect: actions.remove,
-          },
-        ]),
+    "separator",
+    {
+      label: "Delete list",
+      icon: <TrashIcon size={14} />,
+      danger: true,
+      onSelect: actions.remove,
+    },
   ];
 }
 

@@ -11,6 +11,7 @@ import {
   dueStatus,
   makeTask,
   openCount,
+  orderedLists,
   parseIndex,
   parseTasks,
   removeGroup,
@@ -258,9 +259,11 @@ test("lists and groups", () => {
     sortedLists(index, "g1").map((l) => l.id),
     ["l1"],
   );
+  // the default list is in none of the lists: it has its own row, and comes first in the whole order
+  assert.deepEqual(sortedLists(index, null), []);
   assert.deepEqual(
-    sortedLists(index, null).map((l) => l.id),
-    ["tasks"],
+    orderedLists(index).map((l) => l.id),
+    ["tasks", "l1"],
   );
 
   index = renameGroup(index, "g1", "Job");
@@ -275,6 +278,23 @@ test("lists and groups", () => {
   assert.deepEqual(
     removeList(index, "l1").lists.map((l) => l.id),
     ["tasks"],
+  );
+
+  // a vault saved when the default list could sit in a group: it is in no group's lists, and still first in the order
+  const filed = parseIndex({
+    groups: [{ id: "g1", name: "Work" }],
+    lists: [
+      { id: "l1", name: "Plans", groupId: "g1" },
+      { id: "tasks", name: "Tasks", groupId: "g1" },
+    ],
+  });
+  assert.deepEqual(
+    sortedLists(filed, "g1").map((l) => l.id),
+    ["l1"],
+  );
+  assert.deepEqual(
+    orderedLists(filed).map((l) => l.id),
+    ["tasks", "l1"],
   );
 });
 
@@ -291,13 +311,13 @@ test("lists, groups and tasks take ranks from placeNear", () => {
   const shown = sortedLists(index, null);
   assert.deepEqual(
     shown.map((l) => l.id),
-    ["a", "b", "c", "tasks"],
+    ["a", "b", "c"],
   );
   const ranks = placeNear(shown, "c", "a", false);
   const moved = withRanks(index.lists, ranks);
   assert.deepEqual(
     sortedLists({ groups: [], lists: moved }, null).map((l) => l.id),
-    ["c", "a", "b", "tasks"],
+    ["c", "a", "b"],
   );
 
   const tasks = ["x", "y", "z"].map((id, i) =>
