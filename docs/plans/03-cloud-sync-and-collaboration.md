@@ -2,7 +2,7 @@
 
 Status: personal sync built (2026-12-01), sharing not built yet; see "What was built". Written 2026-11-21.
 
-Related plan: [02-android-app.md](02-android-app.md). The audit-fix plan that these plans used to point at is done and was removed from the tree; it is in commit `7df88a1` (`git show 7df88a1:docs/plans/01-audit-fixes.md`), and AGENTS.md keeps its startup numbers and open items.
+Related plans: [02-android-app.md](02-android-app.md); the steps from here to production and sharing are in [04-sync-production-and-sharing.md](04-sync-production-and-sharing.md). The audit-fix plan that these plans used to point at is done and was removed from the tree; it is in commit `7df88a1` (`git show 7df88a1:docs/plans/01-audit-fixes.md`), and AGENTS.md keeps its startup numbers and open items.
 
 Evidence markers used below: **[V]** verified against a current source on 2026-11-20 or 2026-11-21 (URLs at the end), **[M]** from
 memory or my own estimate, **[C]** read in this repository.

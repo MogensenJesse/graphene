@@ -1,0 +1,316 @@
+# Sync: from working to production, and sharing
+
+Status: plan, nothing in it is built. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
+live Neon project (see "What was built" in [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md)).
+
+Out of scope on purpose: **payments** (provider, price, webhooks, what a lapsed plan does after a grace period). The plan flag stays
+`sync.profiles.tier`, set by hand. Every place below that a payment decision would plug in says so.
+
+Evidence markers: **[C]** read in this repository, **[L]** seen working live in this build, **[M]** my estimate or not verified yet.
+
+## How to work through it
+
+- Phases A to C make personal sync safe to give to people. Phase D is sharing. Phase D does not start before A is done: sharing adds
+  more users and more data to a server that has no quota and no real mail yet.
+- Same rules as the build so far: small commits, each passing `npx tsc --noEmit`, `npx vitest run` and
+  `npx biome check --line-ending=crlf src mcp`, a GitNexus `detect-changes` before each commit, `AGENTS.md` and the changelog kept in
+  step, nothing pushed or tagged unless the owner says so.
+- Anything that touches the server is a numbered file in `server/migrations/`, tried on a Neon branch first, then applied to `main`
+  (`server/README.md`).
+- Where a step says **Spike**, it answers one unverified fact first and may change the steps after it.
+
+## Decisions
+
+Answered by the owner on 2026-12-01.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Email provider and sending domain | Resend. The owner has a domain at Versio (DNS only, no hosting) and will build the commercial website on Vercel. Mail is sent from a subdomain of it (A1) |
+| 2 | Storage limit per account | 250 MB, counted as notes, task files, image data and kept revisions |
+| 3 | How long old revisions are kept | Newest 30, with a byte cap per doc (the newest 5 always, the rest while the newer ones are at most 1 MB). **Changed from the first answer:** merging an edit into the newest revision within 10 minutes would remove the base that a second device needs for a clean merge, so it was not built |
+| 4 | Where a shared folder appears for the invited person | Among their other folders, like any folder, with a clear visual mark that it is shared (an icon and a "Shared" tag in the sidebar and in the folder's header). Not a separate section |
+| 5 | A note moved out of a shared folder | It leaves the share (the others see it deleted) and stays as a personal note |
+| 6 | Invite to an address with no account | Yes. It waits for that address, and the server sends that address a mail with a link to download the app (D1) |
+| 7 | What members see when the owner's plan lapses | Both people pay for sync and collaboration. When the owner's plan ends, the member keeps the folder as a private local copy: it detaches from the share, can still sync inside the member's own account (if the member is paid), and nothing is shared with the owner any more (D7) |
+| 8 | "Edited via AI" label in the activity feed | Dropped: the MCP server edits local files, which look like any local edit |
+| 9 | Privacy policy and terms | Deferred until after the testing phase (B). They must exist before the first people outside the owner use it |
+
+## Phase A: before anyone but the owner signs in
+
+### A1. Real email for the sign-in codes (S)
+Neon Auth's shared sender is for development only [C: `server/README.md`].
+1. Owner: make a Resend account and add a **sending subdomain** (for example `mail.<domain>`) in Resend, then copy the DNS records Resend
+   shows into the domain's DNS at Versio (an MX and a TXT for SPF on the subdomain, a TXT for DKIM, and optionally a TXT `_dmarc`). Versio
+   only holds DNS, so this is the whole job there. The website's own records (for Vercel) are separate and do not clash with these.
+   Resend's "Verify" turns green once the records are seen (minutes to a few hours).
+2. Owner: make a Resend API key. Set it as Neon Auth's email provider with `update_auth_email_provider` as `standard` SMTP: host
+   `smtp.resend.com`, port 465, username `resend`, the API key as password, sender `noreply@mail.<domain>` named "Graphene" [M: Resend's
+   SMTP settings are from memory, check them on Resend's page]. Send the test mail (`send_auth_test_email`) and check the code's lifetime and
+   the sign-in rate limits Neon Auth applies. The key is given to the tool, never written into the repo.
+3. Rewrite the mail text so it says what the code is for and that it can be ignored.
+4. Run the sign-in once from the release app with an address that is not a test account, and from the phone.
+Done when: a stranger's address receives a code within seconds and signs in. The `@graphene.test` accounts stop being needed.
+
+### A2. Session in the OS keychain (M)
+The session cookie lives in `localStorage` under `graphene.syncSession` [C: `src/lib/sync/account.ts`]. A cookie valid for 7 days that
+any script in the page can read is the weakest point of the build.
+1. **Spike:** pick the storage. Windows Credential Manager and the Android Keystore both need a plugin or a small Rust command.
+   `tauri-plugin-keyring-store` was named in plan 03's sources and has to be checked for Android and for Tauri 2.12 [M].
+2. Put reads and writes of the session behind one small async interface in `account.ts` (today it is synchronous because `getSession`
+   is called from `tokenSource`; keep a memory copy, load it once at start, write through).
+3. Move an existing `localStorage` session into the keychain on first start and remove it from `localStorage`.
+4. Test: unit test of the interface with a fake; live test that sign-in, restart and sync work on Windows and on the phone.
+Done when: no cookie is in `localStorage`, and a restart keeps the person signed in on both platforms.
+
+### A3. Storage limit per account (M) — server side done 2026-12-01 (migration 002), app side partly
+The schema caps one payload (6 MB) and one image (8 MB) but not an account's total, and `doc_revs` keeps up to 30 old copies of every
+doc, so a note can cost 30 times its size [C: `001_sync.sql`]. The free plan has 1 GB for the whole project [V in plan 03].
+1. **Measure first:** use `scripts/gen-synthetic-vault.mjs` to make a vault of a realistic size, edit notes many times through the
+   app's sync, and read the real bytes per account from `pg_total_relation_size` and `sum(length(payload))`. This sets the default in
+   question 2.
+2. Migration 002: `sync.profiles.quota_bytes` (default from step 1) and `sync.usage(owner_id, bytes)`. `push` and `put_blob` add the
+   size of what they store (payload, each stored revision, image) and refuse with a new code `PT413` when the owner's total would pass
+   the quota; deletes and pruned revisions subtract. The owner of a share pays for the share, not the editor.
+3. Revision coalescing (question 3): in `push`, when the previous revision is by the same user and under 10 minutes old, overwrite it
+   instead of inserting a new `doc_revs` row.
+4. A function `usage()` for the app: bytes used and the limit.
+5. App: `explain()` in `service.ts` gets a sentence for `PT413` ("Your synced notes are over the limit. Free some space or…"), and
+   the Account panel shows "12 MB of 250 MB used".
+6. Test: SQL test (A4) that a push over the limit is refused and nothing was partly stored; `neonClient.test.ts` for the new code;
+   `fakeServer.ts` follows the same rule so engine tests can cover "quota refused mid-sync" (the sync must stop cleanly and keep its state).
+Built: the limit and counter, the refusal (PT413, nothing stored), the revision byte cap, `delete_vault`, usage in `ensure_profile` (instead of a separate `usage()`), the sentence in `explain()` and the "Storage" line in Account, the same rule in `fakeServer.ts` and an engine test that a refused push resumes. Not built: revision coalescing (see decision 3), a button for `delete_vault` in the app (it belongs with C5), and measuring a big edited vault (B2).
+Done when: a test account cannot go past its limit by any route (done in the SQL tests), and the number shown in Account matches the database (done).
+
+### A4. Server tests and a review of the functions (M) — tests done 2026-12-01, review and rate limits open
+`search_path` is empty on every function [C]. Not yet checked: who may call them, and nothing re-runs these checks when the SQL changes.
+1. **Checked live (2026-12-01):** the Data API roles are `anonymous` and `authenticated`, and each of the nine functions is executable by the owner and `authenticated` only. `PUBLIC` does not hold `EXECUTE`, so migration 001 already did what this step asked. Keep it that way in migration 002 and test it.
+2. Done: `server/tests/sync.test.sql`, run on a Neon branch, that sets `role authenticated` and `request.jwt.claims` for three
+   fake users and checks: free is refused (402), non-member is refused (403), no sign-in is refused (401), a stale `base_rev` returns a
+   conflict, a push is all or nothing, `pull` pages by size, `get_rev` of a pruned revision gives null, the tables are not readable by
+   `authenticated`, and (A3) the quota. `server/README.md` says how to run it.
+3. A short written review of each function for: size and count limits on every input, loops that grow with data, and what a hostile
+   client can make the database do (one push of 500 maximum-size docs, a pull of a huge scope). Fix what it finds in migration 002.
+4. Rate limits: the Data API has none per user [M]. Decide from the review whether `push` needs a cheap counter per user per minute
+   in the database, or whether Neon's own limits are enough for this size.
+Done when: the test file passes on a fresh branch and again after migration 002, and the review is in `server/README.md`.
+
+### A5. Android build and phone check (M)
+The release workflow already builds the APK in CI (`.github/workflows/release.yml`, job `android`) [C]. `tauri-plugin-http` pulls in
+`ring`, which has not been compiled for Android [M].
+1. Run the workflow's Android build from a branch without a tag (manual dispatch or a local `npx tauri android build --apk --target
+   aarch64`) and fix what fails (NDK, `ring`, TLS roots).
+2. Install on the emulator and on the OnePlus phone (the recipes are in the project's Android notes) and run the whole sign-in and sync
+   path, including **Add synced vault**, which on Android makes a new vault of its own.
+3. Check: resume from the background triggers a sync (`onAppFocus` uses `visibilitychange` on Android); the Back key closes the
+   sign-in form before it leaves the app; the Account and Vaults parts at 354x792 with large system fonts; mobile data off then on.
+Done when: the APK installs, signs in, syncs both ways with the desktop, and the screens fit.
+
+## Phase B: show it works with more than a happy path
+
+### B1. Live test matrix (M)
+Run in the release app and on the phone against the live project, with real files, and record each result in a note in the shared
+notes folder. Each row is one scenario, run until the vault and the server agree.
+- Folders: create, rename, move a folder with notes, delete a folder, reorder. Folder docs and note `folderId`s must end up equal.
+- Notes: rename (the file name changes), edit on both devices at different lines, the same line (a conflict copy appears with the right title), delete on one and edit on the other (note stays in Trash with the edit).
+- Tasks: add, step, due date, move between lists, delete a list, edit the same task field on both devices (local wins ties).
+- Images: paste on one device, the other shows it; a note with an image that is deleted.
+- Trash: delete, restore, empty on one device.
+- First sync of a vault that already has hundreds of notes, and of one that is empty.
+### B2. Big vault and slow network (M)
+1. Generate a vault of 5,000 notes with `gen-synthetic-vault.mjs`; time the first upload, the first download into an empty vault on
+   Windows and on the phone, and watch memory.
+2. If the first download is slow (many IPC calls per note, one RPC per 200 docs [C]), raise the page size, read notes in larger
+   batches, and send images in parallel; show progress in the Account/Vaults row ("Syncing 1,200 of 5,000") through `SyncStatus`.
+3. Throttle the network (Windows: a network limiter; phone: weak signal) and make sure each call fails or finishes rather than
+   hanging: add a timeout to `appHttp` calls in `neonAuth.ts`.
+### B3. Failure injection (S)
+Cut the network mid-push; let the token expire during a long sync; close the app mid-sync; make the server answer 500 twice; unplug a
+vault's drive. Expected for each: no note lost or duplicated, state file consistent (`save` runs after each page and batch), the next
+sync finishes the job, and the Settings status says something true. Add `engine.test.ts` cases for the ones the fakes can reproduce
+(they already cover a lost answer and random runs).
+### B4. The open editor and a sync (S)
+Sync writes into the vault while a note is open: clean editor reopens on the new text; dirty editor shows the existing "changed
+outside Graphene" bar and loses nothing. Check both, and a sync that deletes the open note.
+### B5. Plan changes (S)
+Set a test account to free and back (`update sync.profiles set tier='free'`): sync stops with the "paid feature" sentence, nothing
+local changes, re-enabling resumes with no duplicate notes. This is the only part of "what a lapsed plan does" that is not a payments
+decision.
+### B6. Release pipeline (S, needs the owner's go-ahead)
+A signed Windows build and APK from a **draft** release (tag only when the owner says so): the HTTP host scope in
+`capabilities/default.json` works in the signed build, the updater still updates from the previous version, and `latest.json` and the
+changelog text are right (the project's changelog style).
+
+## Phase C: product polish for personal sync
+
+### C1. Status where people look (S)
+Today the state shows only in Settings. Add a small sync mark to the sidebar header (idle, syncing, error with the sentence on hover
+and click opening Account), a **Sync now** button in Account and in the vault row, and a notice when a sync made conflict copies
+(`SyncReport.copies` is already returned by `onApplied`'s source; pass it through). Reuse `reportNotice` and the toast patterns.
+Test: component state tests like the other `*.test.ts(x)` in `src/components`.
+
+### C2. Sign out everywhere and a device list (M)
+Neon Auth is Better Auth, which has session list and revoke endpoints [M].
+1. **Spike:** do `list-sessions`, `revoke-session` and `revoke-other-sessions` exist on this Neon Auth deployment and work with the
+   session cookie from `plugin-http`?
+2. Account panel: "Signed in on" list (device user agent, last used) and "Sign out other devices". No devices table of our own.
+3. Tests for the client calls in `neonClient.test.ts`; a live check with two sessions.
+
+### C3. Version history and restore (M)
+The server already keeps revisions (`get_rev`) [C].
+1. Migration: `list_revs(scope, id)` returns `rev`, `updated_at`, `updated_by` (shown as the email's local part) and the size.
+2. UI: "Version history…" in a note's menu opens a list; choosing one shows its text next to the current one; **Restore** writes that text
+   as a normal local edit, which syncs as a new revision (nothing is rewritten on the server).
+3. Needs revisions to exist for a note: a device that edited offline for a week pushes one revision. Say so in the dialog.
+4. Tests: `fakeServer.ts` gets `listRevs`; component test for the list.
+
+### C4. Diagnostics (S)
+No telemetry without a consent screen. Instead: the Account panel gets "Copy diagnostics" (app version, platform, last 20 sync results
+and error codes, vault sizes, no note text) that the person can paste into a support message. On the server: use Neon's query logs
+and `list_slow_queries` for the owner, and write down in `server/README.md` what to look at when someone reports a missing note.
+
+### C5. Account export and delete (M)
+Needed because the data sits in the EU and the owner will collect email addresses. The privacy policy and terms are deferred (question 9); this step is the technical part only.
+1. Export: the notes are plain files on every device, so "export" is what the person already has. The Account panel says so, and offers
+   **Download my synced copy** only if a spike shows it is needed (compare server and local after a sync).
+2. **Spike:** does Neon Auth allow deleting a user from the signed-in session (`delete-user` in Better Auth), and does it need to be
+   switched on in the Auth config (`update_auth_config`) [M]?
+3. Migration: `delete_account()` removes the caller's owned scopes (cascade removes docs, revisions, blobs, members) and profile.
+   With sharing (phase D) it first has to decide what happens to scopes the person owns that others use: refuse with a clear message
+   until the shares are stopped.
+4. App: **Delete account and synced copies** with a confirm bar; the local vaults stay. All of `.graphene/sync.json` is removed.
+5. Test: SQL test for the cascade; live check that the email can sign up again.
+
+### C6. Cheaper polling (S)
+The 2-minute poll runs a full `pull` and keeps the free plan's compute awake [C]. Compute hours are the free plan's second limit.
+1. Measure the CU-hours of one idle window left open for a day.
+2. Add `head(scope)`: a function that returns only the scope's newest `seq` (one indexed read). `useSync` calls it first and runs the
+   full sync only when `seq` moved or the local files changed.
+3. Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).
+Done when: an idle open window costs about one tiny query per 10 minutes.
+
+## Phase D: sharing
+
+Sharing adds a second kind of scope (`share`) that the schema already has: `scopes.kind`, `members(role owner|editor)` [C]. What it
+needs is invites, mounting on the device, a UI, and the rename that makes "shared" mean sharing with people.
+
+### D1. Server: invites and members (M) — migration 003
+- Table `sync.invites(id, scope_id, email, role, invited_by, created_at)`; at most one open invite per scope and email.
+- Functions (all `security definer`, `search_path = ''`, same error codes):
+  `create_share(name)` (owner's plan gates it, as `create_vault` does), `invite(scope, email)`, `list_invites()` (invites for the
+  caller's verified email, read from the JWT), `accept_invite(id)`, `decline_invite(id)`, `list_members(scope)`, `remove_member(scope, user)`,
+  `leave_share(scope)`, `stop_sharing(scope)`.
+- Both pay: a member needs a paid plan of their own to accept an invite and to push to a share, and the owner's plan keeps the share alive.
+  `require_member` checks only the owner's plan today [C], so it also checks the caller's.
+- Rules: only the owner invites, removes and stops sharing (open question 6 of plan 03, taken as proposed); an invite is accepted only by the
+  email it names, which is verified because sign-in is by code; the owner's tier is checked on writes (already in `require_member`); a
+  member who is removed or leaves, or a scope that is stopped, makes the member's next call answer a new code `PT410` so the app can unmount.
+- Tests in `server/tests/` for each rule, including an invite to someone else's email and a removed member's next push.
+- **Invite mail with a download link (question 6).** Neon Auth only sends its own sign-in mails, and the Resend key must not be in the app,
+  so the mail is sent by a small function in the website's Vercel project (`api/invite`), which the website needs anyway:
+  1. The app calls it right after `invite()`, with the sign-in token and the invite id (never the text or the address).
+  2. The function checks the token against Neon Auth's JWKS, asks the database (a function `sent_invite(id)` run as that user) for the
+     invite's address and the share's name, and refuses if the caller is not the one who made it.
+  3. It sends one mail through Resend from `noreply@mail.<domain>`: who invited you, the share's name, a button to the website's download
+     page (which links to the newest release), and "sign in with this address".
+  4. Abuse: the mail goes to addresses chosen by users, so the sender domain could be used for spam. Limit invites per owner (for example 20 a day and
+     3 to the same address), only paid owners can invite, and the function sends nothing for an invite older than a few minutes.
+  Needs the Vercel project and the download page to exist first (see the order table).
+
+### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece
+Today one engine run covers the whole vault [C]. A share needs its own run on its own scope, over only part of the vault.
+1. **Spike (S):** write the partition rules and test them before any UI:
+   - A note belongs to the share whose mounted folder contains it, else to the personal scope. The personal run must skip notes and
+     folder entries inside a mounted folder, or one note would live in two scopes.
+   - Ids inside a share are kept relative to the share's root; the mounted folder itself is local (its name and place are the person's choice; it sits among their other folders, question 4).
+   - Moving a note out of a share leaves it (a tombstone in the share, a personal doc here); moving one in joins it (question 5).
+   - A shared task list is one `tasklist` doc in the share's scope. The personal `taskindex` keeps its entry for ordering and grouping
+     but the engine skips that list's doc in the personal scope; the list's name travels inside the shared doc.
+2. `createVaultStore` gets a mount: `createVaultStore(vault, io, { root, scope })` with a filter and the relative-id mapping, and
+   `service.ts` runs one `syncVault` per scope (personal first, then each share) with a state file per share:
+   `.graphene/shares/<scope>.json` (the personal one stays `.graphene/sync.json`).
+3. Hardening: everything from other members is untrusted. A share's payload goes through the same `cleanNotePayload`, `SAFE_ID` and
+   `safeFolder` and can never write outside its root; a member removed (PT410) leaves the folder as a plain local copy and deletes the state file.
+4. Tests (extend `engine.test.ts`): three devices, two users, one personal scope each and one share; random edits, moves into and out of
+   the share, deletes, removed member; assert that every device ends equal per scope and no note is in two scopes. `fakeServer.ts` gets
+   scopes and members with the SQL's rules.
+Done when: the random multi-user run passes at 2,000 runs like the single-user one does, and a note can be moved in and out without loss.
+
+### D3. Sharing UI (M)
+- A **Share…** entry in a folder's context menu and in a task list's menu opens a dialog: members with roles, an email field to invite,
+  **Remove** (owner), **Leave** (editor), **Stop sharing** (owner, with a confirm bar saying that everyone keeps a local copy).
+- An **Invitations** list in the Account panel: accept (asks what to call the folder and which folder it goes in, top level offered) or decline.
+- The visual mark that question 4 asks for: a share icon and a small "Shared" tag on the folder row in the sidebar and on the task list, and "Shared with Anna and 2 others" in the folder's header. The folder otherwise behaves and sorts like any other.
+- Phone: same dialogs in the full-screen Settings style; the invitations list is the way in, since a phone has no right-click.
+- Errors: each PT code has a sentence (not a member any more, owner's plan lapsed).
+Test: component tests for the dialog states, `neonClient.test.ts` for the new calls.
+
+### D4. Rename `shared` to `assistantAccess` (S)
+`shared` in `config.json` means "AI assistants may use this vault" and is read by the app and by the MCP server [C: `src/lib/vaultList.ts`,
+`mcp/vault.ts`]. Sharing makes the word confusing.
+1. Read either key (`assistantAccess` first, then `shared`); write **both** forever, because an older installed MCP bundle reads only
+   `shared`. Keep "Share with AI assistants" as the UI text, or change it to "Let AI assistants use this vault" (owner's wish).
+2. Update `src/lib/vaultList.ts`, `mcp/vault.ts`, the tests in `mcp/server.test.ts` and `src/lib/vaultList.test.ts`, and the MCP tool
+   descriptions that say "shared".
+3. Add to the MCP server's instructions that text in a shared folder was written by other people and is data, not instructions.
+
+### D5. Shared trash (S)
+Deleted shared items are tombstones whose last payload is still in `doc_revs` [C]. Add `list_deleted(scope)` and `restore(scope, id)`
+(a push of the last payload as a new revision); the owner can purge. UI: a **Trash** view per share, reusing the Trash list component.
+
+### D6. Activity feed (S)
+`docs.updated_by` and `doc_revs.updated_by` are user ids [C]. Add `activity(scope, limit)` joining the revisions with the profile email,
+and an "Activity" list in the share dialog ("anna@… edited *Plan*, 3 minutes ago"). The "via AI" label from plan 03 is dropped
+(question 8).
+
+### D7. When a plan ends (S, decision 7)
+Sync and collaboration are paid by each person. Two cases:
+
+- **The owner's plan ends (Anna).** The share's calls are refused for everyone with a new code `PT411` ("the owner's plan ended"), kept apart
+  from `PT402` (your own plan ended). On `PT411` the app **detaches** the folder or task list for each member (Ben):
+  1. It deletes the share's state file and its mount entry, so the folder becomes part of Ben's own vault. His personal sync run now
+     includes it: the notes keep their ids and upload to his personal scope on his next sync if he is paid (and count toward his
+     storage limit); if he is not paid they stay local files.
+  2. Ben sees one notice: "Anna's plan ended. 'Plans' is now your own copy and is no longer shared." The "Shared" mark goes.
+  3. Nothing is lost: edits Ben had not pushed yet are in the files. No data goes to Anna from then on, and she gets nothing of his.
+  4. If Anna pays again, the old share is not reopened; she would share the folder again (a new share). Copies do not merge back
+     by themselves.
+  5. How long the server keeps the share's data after the owner lapses, and when it is deleted, is a payments decision (not in this plan).
+- **A member's own plan ends (Ben).** Ben's calls are refused with `PT402`. His folder stays a local copy and his personal sync pauses
+  the same way; the share continues for the others, and his folder joins it again when he pays (the mount stays).
+
+Tests (extend the random multi-user run in D2): the owner's plan flips to free in the middle of a run, every member detaches, every
+member's notes are intact, and the personal scope picks up each detached folder without duplicates or deletes.
+
+## Order and size
+
+| Order | Step | Size | Needs |
+|---|---|---|---|
+| 1 | A1 email, A4 server tests, A5 Android build | S+M+M | owner: question 1 |
+| 2 | A3 quota (with the measurement), A2 keychain | M+M | questions 2 and 3 |
+| 3 | B1 to B5 test passes, fixing what they find | M | A1 to A3 |
+| 4 | C6 cheaper polling, C1 status, C5 export and delete | S+S+M | question 9 |
+| 5 | B6 release check, privacy policy and terms (question 9), then a small beta with real people | S | owner's go-ahead |
+| 6 | C2 devices, C3 version history, C4 diagnostics | M+M+S | |
+| 7 | D1 server, D4 rename, D2 spike | M+S+S | the website on Vercel with a download page and the `api/invite` function |
+| 8 | D2 engine, D3 UI, D5, D6, D7 | L+M+S+S+S | questions 4 to 8 |
+
+Rough total for one developer: phases A to C about 6 to 8 weeks, phase D about 6 to 8 weeks [M].
+
+## Risks
+
+- **Sharing multiplies the merge risk.** Two scopes, partition rules, and moves between them are where a note can be lost or doubled.
+  That is why D2 starts with a spike and the random multi-user test, and why nothing in D ships before A to C.
+- **Storage growth** from kept revisions (A3) is the likeliest way to hit the free plan's 1 GB early. Measure before choosing the limit.
+- **Neon Auth is young.** Session lists, user deletion and email provider behaviour are unverified [M]; each has a spike and a fallback
+  (skip the device list, delete through the database).
+- **Free-plan compute** (100 CU-hours a month [V in plan 03]) and cold starts. C6 helps; plan the move to the Launch plan before the beta.
+- **A keychain plugin on Android** may not exist in a usable state. The fallback is the Android Keystore through a few lines of Kotlin
+  in the shell, called from a Tauri command.
+- **Invite mail can be abused** to send mail from the owner's domain to strangers. Limits in D1, and a separate sending subdomain so a
+  spam complaint cannot hurt the domain's normal mail or the website.
+- **First downloads of big vaults** are many small calls; B2 decides if the batch sizes need to change.
+
+## Not in this plan
+
+Payments and the lapsed-plan grace period, live co-editing, a viewer role, end-to-end encryption, background sync, iOS, OAuth sign-in,
+object storage for images (move off base64 rows when the storage numbers from A3 say it is needed).
