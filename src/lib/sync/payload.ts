@@ -2,8 +2,9 @@
 // What a synced doc's `payload` text is, and its normal form. A note is JSON with the fields of an Item (plus whether it is in the
 // trash); the task docs are the very text of `.tasks/<list>.json` and `.tasks/index.json`; the folder list is JSON. The normal form
 // is what a device gets by reading a payload and writing it out again, which is what makes "did this change?" a text comparison.
-import type { Folder, Item } from "../../types";
+import type { Item } from "../../types";
 import { ownImagesIn } from "../attachments";
+import { parseNoteFile, serializeItem } from "../fileFormat";
 import {
   parseIndex,
   parseTasks,
@@ -93,24 +94,65 @@ export function payloadToItem(
   };
 }
 
-export const foldersJson = (folders: Folder[]): string =>
-  JSON.stringify({ v: 1, folders });
+/** A folder as a doc holds it: its id is its path, and its rank when it has one. Names and parents follow from the path. */
+export interface FolderEntry {
+  id: string;
+  order?: number;
+}
 
-function parseFolders(text: string): Folder[] {
+/** The folder list, sorted by id so that two devices with the same folders write the same text. */
+export const foldersJson = (folders: FolderEntry[]): string =>
+  JSON.stringify({
+    v: 1,
+    folders: [...folders]
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map((f) => ({
+        id: f.id,
+        ...(f.order !== undefined ? { order: f.order } : {}),
+      })),
+  });
+
+export function parseFolders(text: string): FolderEntry[] {
   const v: unknown = JSON.parse(text);
   const list =
     typeof v === "object" && v !== null
       ? (v as { folders?: unknown }).folders
       : undefined;
-  return Array.isArray(list)
-    ? list.filter(
-        (f): f is Folder =>
-          typeof f === "object" &&
-          f !== null &&
-          isStr((f as Folder).id) &&
-          isStr((f as Folder).name),
-      )
-    : [];
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((f): FolderEntry[] => {
+    if (typeof f !== "object" || f === null || !isStr((f as FolderEntry).id))
+      return [];
+    const order = (f as FolderEntry).order;
+    return [
+      {
+        id: (f as FolderEntry).id,
+        ...(typeof order === "number" && Number.isFinite(order)
+          ? { order }
+          : {}),
+      },
+    ];
+  });
+}
+
+const TIME = /^[0-9A-Za-z:.+ -]{0,40}$/;
+
+/**
+ * A note payload that is safe to turn into a file: the title is one line (a line break would add a frontmatter key of the sender's
+ * choosing) and the times are times. The text is the sender's own and stays as it is.
+ */
+export function cleanNotePayload(p: NotePayload): NotePayload {
+  return {
+    ...p,
+    title: p.title.replace(/\s*[\r\n]+\s*/g, " "),
+    createdAt: TIME.test(p.createdAt) ? p.createdAt : "",
+    updatedAt: TIME.test(p.updatedAt) ? p.updatedAt : "",
+  };
+}
+
+/** What a payload reads back as after it was written to a note file and read again (the file format trims and unquotes some fields). */
+function noteRoundTrip(p: NotePayload): string {
+  const { item, trashed } = payloadToItem("x", cleanNotePayload(p));
+  return itemToPayload(parseNoteFile(serializeItem(item)), trashed);
 }
 
 /** `payload` in its normal form: what a device writes and reads back. Text that does not parse is left as it is. */
@@ -119,7 +161,7 @@ export function normalizePayload(kind: DocKind, payload: string): string {
     switch (kind) {
       case "note": {
         const p = parseNotePayload(payload);
-        return p ? noteJson(p) : payload;
+        return p ? noteRoundTrip(p) : payload;
       }
       case "tasklist":
         return serializeTasks(parseTasks(JSON.parse(payload)));

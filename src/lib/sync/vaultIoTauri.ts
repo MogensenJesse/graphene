@@ -1,0 +1,189 @@
+// src/lib/sync/vaultIoTauri.ts
+// The app's disk side of the vault store: the note and folder writes are the ones the editor uses (lib/storage, so they queue with
+// the app's own writes and a scan is not trusted while one runs), the tasks go through the task file layer, and the sync state and
+// the images are plain files.
+import {
+  exists,
+  mkdir,
+  readFile,
+  readTextFile,
+  remove,
+  rename,
+  writeFile,
+  writeTextFile,
+} from "@tauri-apps/plugin-fs";
+import type { Folder } from "../../types";
+import { type AtomicFs, writeAtomic } from "../atomicWrite";
+import { ATTACH_DIR } from "../attachments";
+import { itemFileName, itemFilePath } from "../itemPaths";
+import { joinPath, relativePath } from "../paths";
+import {
+  createFolderDir,
+  deleteFolderDir,
+  loadTrash,
+  loadVault,
+  removeNoteFile,
+  saveItem,
+  saveTrashedItem,
+  writeFolderOrder,
+  writeState,
+} from "../storage";
+import { tauriTaskFs } from "../taskFsTauri";
+import { requireRoot } from "../vaultRoot";
+import { readBodies } from "../vaultScan";
+import { fromBase64, toBase64 } from "./base64";
+import type { NoteFile, VaultIo } from "./vaultStore";
+
+const STATE_DIR = ".graphene";
+const STATE_FILE = "sync.json";
+const TRASH = ".trash"; // where lib/storage keeps trashed notes
+const IMAGE_NAME = /^[\w-]{1,64}\.\w{1,8}$/;
+
+const tauriFs: AtomicFs = { writeText: writeTextFile, rename, remove };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const asFolder = (f: { id: string; order?: number }): Folder => ({
+  id: f.id,
+  name: f.id.slice(f.id.lastIndexOf("/") + 1),
+  parentId: null,
+  createdAt: "",
+  ...(f.order !== undefined ? { order: f.order } : {}),
+});
+
+export function vaultIoTauri(vault: string): VaultIo {
+  const imagePath = (name: string) => joinPath(vault, ATTACH_DIR, name);
+  const statePath = joinPath(vault, STATE_DIR, STATE_FILE);
+
+  return {
+    async scan() {
+      // A scan that overlapped one of the app's own writes can catch a file mid-rename: look again
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const before = writeState();
+        const live = await loadVault(vault);
+        const trash = await loadTrash(vault);
+        const after = writeState();
+        if (before.pending || after.pending || before.seq !== after.seq) {
+          await sleep(300);
+          continue;
+        }
+        const notes: NoteFile[] = [];
+        for (const item of live.items) {
+          const f = live.files.get(item.id);
+          if (f)
+            notes.push({
+              id: item.id,
+              title: item.title,
+              folderId: item.folderId,
+              path: f.path,
+              mtimeMs: f.mtimeMs,
+              size: f.size,
+              trashed: false,
+            });
+        }
+        const liveIds = new Set(notes.map((n) => n.id));
+        for (const item of trash.items) {
+          const f = trash.files.get(item.id);
+          // the scan hides a trashed note whose id is live; so do we
+          if (f && !liveIds.has(item.id))
+            notes.push({
+              id: item.id,
+              title: item.title,
+              folderId: item.folderId,
+              path: f.path,
+              mtimeMs: f.mtimeMs,
+              size: f.size,
+              trashed: true,
+            });
+        }
+        return {
+          notes,
+          folders: live.folders.map((f) => ({
+            id: f.id,
+            ...(f.order !== undefined ? { order: f.order } : {}),
+          })),
+        };
+      }
+      throw new Error("The vault is busy being written to; syncing again soon");
+    },
+
+    async readNotes(files) {
+      const { bodies } = await readBodies(
+        vault,
+        files.map((f) => f.id),
+        new Map(
+          files.map((f) => [
+            f.id,
+            { path: f.path, mtimeMs: f.mtimeMs, size: f.size },
+          ]),
+        ),
+      );
+      return bodies;
+    },
+
+    async saveNote(item, trashed, old) {
+      if (trashed) await saveTrashedItem(vault, item);
+      else await saveItem(vault, item);
+      const path = trashed
+        ? joinPath(vault, TRASH, itemFileName(item))
+        : itemFilePath(vault, item);
+      // A note that moved (title, folder, in or out of the trash) leaves its old file behind otherwise. Paths that differ only in
+      // case are one file on Windows: never remove that.
+      if (old && joinPath(vault, old.path).toLowerCase() !== path.toLowerCase())
+        await removeNoteFile(vault, old.path);
+      return {
+        id: item.id,
+        title: item.title,
+        folderId: item.folderId,
+        path: relativePath(vault, path),
+        mtimeMs: 0,
+        size: 0,
+        trashed,
+      };
+    },
+
+    removeNote: (old) => removeNoteFile(vault, old.path),
+
+    async saveFolders({ create, remove: drop, ranks }) {
+      for (const id of create) await createFolderDir(vault, asFolder({ id }));
+      for (const id of drop) await deleteFolderDir(vault, id);
+      await writeFolderOrder(vault, ranks.map(asFolder));
+    },
+
+    tasks: tauriTaskFs,
+
+    async readImage(name) {
+      if (!IMAGE_NAME.test(name)) return null;
+      try {
+        return toBase64(await readFile(imagePath(name)));
+      } catch {
+        return null;
+      }
+    },
+    async hasImage(name) {
+      return IMAGE_NAME.test(name) && (await exists(imagePath(name)));
+    },
+    async writeImage(name, base64) {
+      if (!IMAGE_NAME.test(name)) return;
+      await requireRoot(vault);
+      await mkdir(joinPath(vault, ATTACH_DIR), { recursive: true });
+      const tmp = `${imagePath(name)}.tmp`;
+      await writeFile(tmp, fromBase64(base64));
+      await rename(tmp, imagePath(name)); // a picture is never half there under its name
+    },
+
+    async readState() {
+      try {
+        return await readTextFile(statePath);
+      } catch {
+        if (await exists(statePath))
+          throw new Error("the sync state cannot be read");
+        return null;
+      }
+    },
+    async writeState(text) {
+      await requireRoot(vault);
+      await mkdir(joinPath(vault, STATE_DIR), { recursive: true });
+      await writeAtomic(tauriFs, statePath, text);
+    },
+  };
+}

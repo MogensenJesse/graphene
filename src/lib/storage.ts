@@ -287,6 +287,48 @@ export function emptyTrashFiles(
 }
 
 /**
+ * Writes a note straight into the trash, under the name `trashItemFile` gives a trashed note (sync: a note that is in the trash on
+ * another device arrives there, with its newest text). Replaces what is at that name.
+ */
+export function saveTrashedItem(vaultPath: string, item: Item): Promise<void> {
+  return tracked(async () => {
+    if (item.unloaded)
+      throw new Error(
+        `The text of "${item.title}" has not been read yet, so it was not saved`,
+      );
+    await requireRoot(vaultPath);
+    await mkdir(joinPath(vaultPath, TRASH_DIR), { recursive: true });
+    await writeAtomic(
+      tauriFs,
+      trashFilePath(vaultPath, item),
+      serializeItem(item),
+    );
+  });
+}
+
+/**
+ * Removes one note file, in the vault or in the trash, by its path inside the vault as the scan gives it (sync: the file a note had
+ * before it moved or was deleted elsewhere). Only a `.md` file inside the vault; one that is not there is already gone.
+ */
+export function removeNoteFile(
+  vaultPath: string,
+  relPath: string,
+): Promise<void> {
+  if (
+    !relPath.toLowerCase().endsWith(".md") ||
+    relPath.startsWith("/") ||
+    /(^|[\\/])\.\.([\\/]|$)/.test(relPath)
+  )
+    return Promise.reject(
+      new Error(`not a note file inside the vault: ${relPath}`),
+    );
+  return tracked(async () => {
+    const path = joinPath(vaultPath, relPath);
+    if (await exists(path)) await remove(path);
+  });
+}
+
+/**
  * The text of every .md in the vault and in .trash, to see which images are still linked. Other dot
  * folders are not part of the vault. Unlike the scan, this throws on anything it cannot read: not
  * knowing what is linked must end in deleting nothing. ponytail: links from non-.md files are not seen.
