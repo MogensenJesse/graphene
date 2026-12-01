@@ -94,7 +94,7 @@ Done when: a test account cannot go past its limit by any route (done in the SQL
    in the database, or whether Neon's own limits are enough for this size.
 Done when: the test file passes on a fresh branch and again after migration 002, and the review is in `server/README.md`.
 
-### A5. Android build and phone check (M)
+### A5. Android build and phone check (M) — build and emulator done 2026-12-01, phone and CI open
 The release workflow already builds the APK in CI (`.github/workflows/release.yml`, job `android`) [C]. `tauri-plugin-http` pulls in
 `ring`, which has not been compiled for Android [M].
 1. Run the workflow's Android build from a branch without a tag (manual dispatch or a local `npx tauri android build --apk --target
@@ -104,6 +104,19 @@ The release workflow already builds the APK in CI (`.github/workflows/release.ym
 3. Check: resume from the background triggers a sync (`onAppFocus` uses `visibilitychange` on Android); the Back key closes the
    sign-in form before it leaves the app; the Account and Vaults parts at 354x792 with large system fonts; mobile data off then on.
 Done when: the APK installs, signs in, syncs both ways with the desktop, and the screens fit.
+
+Result of the local check (2026-12-01, debug builds, the x86_64 emulator `Medium_Phone_API_37.0` at 411x914, a made-up account set to paid):
+- `npx tauri android build --debug --apk` compiles for `aarch64` (79 s with a warm cache) and for `x86_64`, with `tauri-plugin-http`, `ring` and
+  rustls; nothing needed fixing and the build changed no tracked file.
+- Everything below went through the HTTP plugin on Android: the code request, the sign-in, the token, the profile call (the Storage line
+  and the plan show), and the session survived a restart of the app.
+- **Sync this vault** uploaded a note with its title, dates and whole text. A second vault was synced, deleted on the phone and came back
+  through **Add synced vault** (a new vault folder, the same note id and text, a `sync.json` with the scope and cursor).
+- The Account and Vaults parts fit at 411 px with nothing cut off.
+- Not done: the CI release build (`--ci`, the signing), the OnePlus phone (354 px, large system fonts, Back, resume from the background,
+  mobile data off and on), a change made on another device arriving on the phone, and the sign-in form at a small size.
+- Seen, not changed: only the open vault syncs (`useSync` takes the open vault's path), so a second synced vault shows no status and
+  does not sync until it is opened; the Settings text does not say so.
 
 ## Phase B: show it works with more than a happy path
 
