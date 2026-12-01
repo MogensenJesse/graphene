@@ -5,21 +5,20 @@
 ## v1.8.0
 
 ### New
-- Graphene for Android: your notes and tasks on your phone, kept inside the app (download the APK from the release page). There is no sync yet, so uninstalling the app deletes your notes
-- A "Tasks" list sits under My Day and Important, for the tasks you add without picking a list. You can drop tasks on it, and on a phone the round "+" now adds a task there
-- AI assistants can now create and rename folders, move notes, and make, rename and group task lists
+- **Android app**: your notes and tasks on your phone, kept inside the app (APK on the release page). No sync yet, so uninstalling deletes them
+- **Tasks list** under My Day and Important, for tasks you add without picking a list. On a phone, the round **+** adds there
+- **AI assistants** can create folders, move notes and manage task lists
 
 ### Changed
-- New folder and New list share one folder-plus button in the list heading; the "+" on a folder or group still adds inside it
-- Settings is tidier, and the vault name at the top of the sidebar no longer looks like a pressed button
-- On a phone, "Move to" lists your folders in your own order
+- **One folder-plus button** for new folders and new lists
+- **Tidier Settings**, and the vault name no longer looks like a button
+- On a phone, **Move to** uses your own folder order
 
 ### Fixes
-- On a phone, a task's details have one back arrow, and it takes you back to the list you came from
-- On a phone, the keyboard no longer opens by itself on the Tasks tab, the Notes | Tasks bar comes back when you close the keyboard, and the navigation bar matches the app's colour
-- On a phone, menus stay on the screen, buttons are bigger and easier to hit, and Back and the "…" menu behave the way you expect
-- A wide table scrolls sideways instead of breaking its words, and the folder list in a note's header no longer runs off a narrow window
-- Notes on a phone are no longer copied to Google's backup
+- **Phone:** one back arrow in a task's details, no keyboard popping up on Tasks, a navigation bar in the app's colour
+- **Phone:** menus stay on screen and buttons are easier to hit
+- **Wide tables** scroll sideways, and a note's folder list fits a narrow window
+- **Phone notes** are no longer copied to Google's backup
 
 ## v1.7.0
 
