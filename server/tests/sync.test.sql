@@ -1,5 +1,5 @@
 -- server/tests/sync.test.sql
--- Tests of the sync functions (migrations 001 to 003). Run it on a Neon BRANCH of the project, never on main by hand:
+-- Tests of the sync functions (migrations 001 to 004). Run it on a Neon BRANCH of the project, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql
 --
@@ -74,6 +74,8 @@ begin
   perform pg_temp.assert_ok(jsonb_array_length(r -> 'docs') = 2 and not (r ->> 'more')::boolean, 'pull gives both docs');
   r := public.pull(v_scope, 1, 200);
   perform pg_temp.assert_ok(jsonb_array_length(r -> 'docs') = 1 and r -> 'docs' -> 0 ->> 'id' = 'b', 'pull gives only what is after the cursor');
+  perform pg_temp.assert_ok(public.head(v_scope) = 2 and public.head(v_scope) = (public.pull(v_scope, 0, 200) ->> 'head')::bigint,
+                        'head gives the newest seq, the one pull reports');
 
   r := public.push(v_scope, '[{"id":"a","kind":"note","base_rev":0,"payload":"stale","deleted":false}]');
   perform pg_temp.assert_ok(jsonb_array_length(r -> 'accepted') = 0 and r -> 'conflicts' -> 0 ->> 'id' = 'a'
@@ -81,6 +83,7 @@ begin
                         'a stale base_rev comes back as a conflict that names the doc and its revision, without its text');
   r := public.push(v_scope, '[{"id":"a","kind":"note","base_rev":1,"payload":"one!","deleted":false}]');
   perform pg_temp.assert_ok((r -> 'accepted' -> 0 ->> 'rev')::int = 2, 'the right base_rev is accepted as revision 2');
+  perform pg_temp.assert_ok(public.head(v_scope) = 3, 'head moves with a push that was accepted');
   perform pg_temp.assert_ok(public.get_rev(v_scope, 'a', 1) = 'one' and public.get_rev(v_scope, 'a', 2) = 'one!'
                         and public.get_rev(v_scope, 'a', 9) is null, 'get_rev gives an old and the current revision, and null for none');
 
@@ -104,8 +107,11 @@ begin
                                                                     'payload', 'x', 'deleted', false)));
 
   -- ── Who may call what ───────────────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user(null);
+  perform pg_temp.expect_error('PT401', format('select public.head(%L)', v_scope));
   perform pg_temp.as_user('test-other');
   foreach q in array array[
+    format('select public.head(%L)', v_scope),
     format('select public.pull(%L)', v_scope),
     format('select public.push(%L, %L::jsonb)', v_scope, '[]'),
     format('select public.get_rev(%L, %L, 1)', v_scope, 'a'),
@@ -212,6 +218,7 @@ begin
     jsonb_build_array(jsonb_build_object('id', 't1', 'kind', 'note', 'base_rev', 1, 'payload', 'back', 'deleted', false))::text));
   -- and the server copy can be deleted whatever the plan
   update sync.profiles set tier = 'free' where user_id = 'test-other';
+  perform pg_temp.expect_error('PT402', format('select public.head(%L)', v_q)); -- the plan check is the same as pull's
   perform public.delete_vault(v_q);
   perform pg_temp.assert_ok((public.ensure_profile() ->> 'used_bytes')::bigint = 0
                         and not exists (select 1 from sync.scopes where id = v_q)
@@ -235,7 +242,7 @@ begin
   -- ── Who may call the functions, and who may read the tables ─────────────────────────────────────────────────────────────
   for v_fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                where n.nspname = 'public' and p.proname in ('ensure_profile', 'create_vault', 'delete_vault', 'list_scopes', 'pull', 'push',
-                                                            'get_rev', 'missing_blobs', 'put_blob', 'get_blob') loop
+                                                            'get_rev', 'missing_blobs', 'put_blob', 'get_blob', 'head') loop
     perform pg_temp.assert_ok(has_function_privilege('authenticated', v_fn, 'execute'), v_fn || ' can be called by a signed-in user');
     perform pg_temp.assert_ok(not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = v_fn::regprocedure and a.grantee = 0),
                           v_fn || ' is not open to PUBLIC');

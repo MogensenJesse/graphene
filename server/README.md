@@ -8,8 +8,17 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 `migrations/NNN_name.sql`, applied in order to the project's database. Nothing runs them automatically: try a change on a Neon branch,
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
 functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `list_scopes`, `pull`, `push`, `get_rev`, `missing_blobs`,
-`put_blob`, `get_blob`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier. Only `authenticated`
-may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01) and 003 (2026-12-02).
+`put_blob`, `get_blob`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier. Only
+`authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02) and 004 (2026-12-02).
+
+## Cheaper polling (migration 004)
+
+`head(scope)` returns the vault's newest `seq` (the `seq` column of the scope's own row) after the same sign-in, membership and plan
+checks as `pull`. A window left open asks it instead of `pull` (see `syncVault`'s `quick` in `src/lib/sync/engine.ts`), and the app runs
+a full sync only when it differs from the cursor or something changed on the device. Tried on a branch (the `head` assertions of
+`tests/sync.test.sql`: the same number as `pull`'s `head`, moves with an accepted push, not moved by a refused one, PT401 / PT403 / PT402,
+callable by `authenticated` only), then applied to `main`, then checked live as the test account: `head` 25 to 33 ms against 49 ms for a
+`pull` that finds nothing, a vault that is not the caller's gives PT403. The compute hours of an idle window were not measured.
 
 ## Storage limit (migration 002)
 
@@ -93,7 +102,7 @@ Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothi
 Run it on a **branch**, never by hand on `main`: make a branch of the project, apply the migrations to it, then run the file with
 `psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql` or, as was done on 2026-12-01, through the Neon tools
 (`run_sql_transaction` with the three helper functions and the `do` block as separate statements; it passed on a branch and again on
-2026-12-02 for 003). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
+2026-12-02 for 003; for 004 only the `head` assertions were run, on a branch, as a cut-down copy of the file). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
 doc ids, non-members, revisions, images, the limit and the row cost, the push rate, the 20 vaults, `delete_vault`, the 4 MB window of
 `pull` in bytes, the counter against `recount`, and who may call the functions and read the tables. To call the functions by hand as a
 test user (a timing, say) use `run_sql_transaction` with `select set_config('request.jwt.claims', '{"sub":"test-x"}', true)` as its first
