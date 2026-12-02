@@ -32,12 +32,12 @@ Items the owner skipped are not listed.
   must exist before the first people outside you use the sync. [04 decisions; 03 Accounts]
 - **O3. The phone.** You attach the OnePlus and tell me; then I run wave 1 in one go (V14, V15, V18 and V19 need it). It did not show up
   on USB on 2026-12-02.
-- **O4. The website.** Made 2026-12-02: `website/` in this repo is a static page with a download link to the newest GitHub release, and
-  placeholder pages for the privacy policy and the terms, linked from the footer. It is the Vercel project `graphene-website`, live at
+- **O4. The website.** Made 2026-12-02, in its own folder `D:\graphene-website\` (its own git repository, no remote yet): a static page with a
+  download link to the newest GitHub release, and placeholder pages for the privacy policy and the terms, linked from the footer. It is the Vercel project `graphene-website`, live at
   https://graphene-website-mogensenjesses-projects.vercel.app, and the domain `graphene.jessemogensen.be` is added to it. **You add one DNS
   record at Versio:** a CNAME for `graphene` pointing to `5cb56c9b02ffdcff.vercel-dns-017.com` (Vercel then issues the certificate by
-  itself; `cname.vercel-dns.com` also works). The project is deployed by upload and is not connected to GitHub yet: connect it, with root
-  directory `website`, when the branch is pushed. The `api/invite` function comes with D1 and goes into the same project; it needs the
+  itself; `cname.vercel-dns.com` also works). The project is deployed by upload and is not connected to GitHub yet: connect it when the folder has a GitHub
+  repository (your call to create one). The `api/invite` function comes with D1 and goes into the same project; it needs the
   Resend key as an environment variable on Vercel, which you set there (never in chat or the repo). The same function carries the custom
   text of the sign-in code mail (A1 step 3). [04 D1, A1]
 - ~~**O5. Outlook spam.**~~ Seems fixed (owner, 2026-12-02). [04 A1]

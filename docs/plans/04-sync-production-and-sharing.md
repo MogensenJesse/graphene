@@ -398,7 +398,7 @@ needs is invites, mounting on the device, a UI, and the rename that makes "share
      page (which links to the newest release), and "sign in with this address".
   4. Abuse: the mail goes to addresses chosen by users, so the sender domain could be used for spam. Limit invites per owner (for example 20 a day and
      3 to the same address), only paid owners can invite, and the function sends nothing for an invite older than a few minutes.
-  The Vercel project (`graphene-website`) and a download page exist since 2026-12-02 (`website/`); `api/invite` goes into that project.
+  The Vercel project (`graphene-website`) and a download page exist since 2026-12-02 (`D:\graphene-website\`, its own folder); `api/invite` goes into that project.
 
 ### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece
 Today one engine run covers the whole vault [C]. A share needs its own run on its own scope, over only part of the vault.
