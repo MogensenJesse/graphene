@@ -14,6 +14,7 @@ import {
   sendCode,
   tokenSource,
   verifyCode,
+  withTimeout,
 } from "./neonAuth";
 
 const COOKIE = "__Secure-neon-auth.session_token";
@@ -308,4 +309,22 @@ test("the push-rate refusal is recognised", async () => {
   assert.ok(err instanceof ApiError);
   assert.equal(err.tooBusy, true);
   assert.equal(err.overQuota, false);
+});
+
+test("a call that never answers is cut off at the time limit, and one that answers is not", async () => {
+  const hang: Parameters<typeof withTimeout>[0] = (_url, init) =>
+    new Promise<Response>((_, reject) =>
+      init?.signal?.addEventListener("abort", () =>
+        reject(init.signal?.reason),
+      ),
+    );
+  await assert.rejects(
+    withTimeout(hang, 20)("https://example.test/slow"),
+    (err: Error) => err.name === "TimeoutError",
+  );
+  const quick: Parameters<typeof withTimeout>[0] = async () => reply("ok");
+  assert.equal(
+    await (await withTimeout(quick, 20)("https://x.test")).text(),
+    "ok",
+  );
 });

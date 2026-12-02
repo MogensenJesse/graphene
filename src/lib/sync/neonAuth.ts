@@ -14,8 +14,20 @@ export type Http = (
   init?: { method?: string; headers?: Record<string, string>; body?: string },
 ) => Promise<Response>;
 
+/**
+ * A `fetch` that cuts a call off when it has not finished (the answer and its body) after `ms`. A weak signal or a captive Wi-Fi can leave
+ * a call hanging, and a sync waits for its calls: without this the vault would say "syncing" until the app is restarted.
+ */
+export const withTimeout =
+  (fetcher: typeof tauriFetch, ms: number): Http =>
+  (url, init) =>
+    fetcher(url, { ...init, signal: AbortSignal.timeout(ms) });
+
+// Two minutes: a push is at most 3 MB and an image 8 MB, which a slow mobile connection still moves in that time
+const CALL_TIMEOUT_MS = 120_000;
+
 /** The app's `fetch`: the one that goes through Rust. */
-export const appHttp: Http = (url, init) => tauriFetch(url, init);
+export const appHttp: Http = withTimeout(tauriFetch, CALL_TIMEOUT_MS);
 
 /** What is kept between runs: the session cookie (`name=value`) and who it is for. */
 export interface Session {
