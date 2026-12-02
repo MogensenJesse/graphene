@@ -7,6 +7,7 @@ import { HexagonIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";
 import PhoneActions from "./PhoneActions";
 import type { SidebarTab } from "./Sidebar";
+import SyncMark from "./SyncMark";
 import VaultSwitcher from "./VaultSwitcher";
 
 interface SidebarHeaderProps {
@@ -23,7 +24,8 @@ interface SidebarHeaderProps {
   onOpenTrash: () => void;
 }
 
-// Brand on the left; on the right the "Update" pill (only while a new version exists) and the vault switcher (and, on a phone,
+// Brand on the left; on the right the "Update" pill (only while a new version exists), the sync mark (only while the open vault syncs)
+// and the vault switcher (and, on a phone,
 // Trash and Settings). The version number and the update check live in Settings > About. The strip also drags the window.
 function SidebarHeader({
   updateAvailable,
@@ -55,6 +57,9 @@ function SidebarHeader({
               Update
             </button>
           </Tooltip>
+        )}
+        {vaults.active && (
+          <SyncMark vaultPath={vaults.active} onOpenSettings={onOpenSettings} />
         )}
         <VaultSwitcher vaults={vaults} onOpenSettings={onOpenSettings} />
         {phone && (

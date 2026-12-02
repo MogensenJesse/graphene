@@ -188,6 +188,27 @@ test("a call during a sync asks for one more pass, not a second run", async () =
   assert.equal(h.pulls, 2); // the pass the second call asked for
 });
 
+test("the listeners get the report of a sync that wrote into the vault, and a kept pair of versions has a sentence", async () => {
+  const a = new FakeIo();
+  a.state = state();
+  h.ios.set("/a", a);
+  const b = new FakeIo();
+  b.note("b1");
+  b.state = state();
+  h.ios.set("/b", b);
+  const pulled: number[] = [];
+  const off = service.onApplied((_v, report) => pulled.push(report.pulled));
+  await service.syncVaultNow("/b");
+  await service.syncVaultNow("/a");
+  off();
+  assert.deepEqual(pulled, [1]);
+  assert.match(service.conflictCopies(1), /^A note was changed on two devices/);
+  assert.match(
+    service.conflictCopies(3),
+    /^3 notes were changed on two devices/,
+  );
+});
+
 test("each way a sync fails has a sentence", () => {
   assert.match(
     service.explain(new ApiError("x", 402, "PT402")),

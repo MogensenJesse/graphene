@@ -29,6 +29,43 @@
     -webkit-app-region: no-drag;
   }
 
+  // The sync mark: shown only while the open vault syncs. Quiet at rest, turning while it runs, red when it stopped
+  &__sync {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: var(--color-text-tertiary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+
+    &--syncing svg {
+      animation: spin 1.2s linear infinite;
+    }
+
+    &--syncing {
+      color: var(--color-text-info);
+    }
+
+    &--error {
+      color: var(--color-text-danger);
+      background: var(--color-background-danger);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-text-primary);
+      }
+    }
+
+    @include mixins.focus-ring;
+  }
+
   // Shown only while there is an update; a button, clickable inside the drag region
   &__update-pill {
     flex-shrink: 0;

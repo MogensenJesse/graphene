@@ -303,11 +303,23 @@ changelog text are right (the project's changelog style).
 
 ## Phase C: product polish for personal sync
 
-### C1. Status where people look (S)
+### C1. Status where people look (S) — done 2026-12-02, with two changes (below)
 Today the state shows only in Settings. Add a small sync mark to the sidebar header (idle, syncing, error with the sentence on hover
 and click opening Account), a **Sync now** button in Account and in the vault row, and a notice when a sync made conflict copies
 (`SyncReport.copies` is already returned by `onApplied`'s source; pass it through). Reuse `reportNotice` and the toast patterns.
 Test: component state tests like the other `*.test.ts(x)` in `src/components`.
+
+Result: `SyncMark` (`src/components/sidebar/SyncMark.tsx`) sits in the header beside the vault switcher while the open vault has a status:
+a still grey mark with "Synced at 14:54." (idle), a turning blue one with the sentence or the progress (syncing), a red one with the error
+sentence (stopped); the sentence is its tooltip and its accessible name, so colour is never the only message. `syncMark` and `clock`
+(`src/lib/sync/syncMark.ts`, pure, `syncMark.test.ts`) decide what it says. The notice for a clash is `conflictCopies` in `service.ts`,
+shown with `reportNotice` from `onApplied`, which now passes the `SyncReport` through `useSync` (a sync that merged two versions at the
+same lines says: both are kept, look for "(conflict copy)"). **Sync now** is a link under each synced vault in the Vaults section
+(for any synced vault, open or not, so a second vault can be synced by hand too).
+Two changes from the plan: the mark's click opens the Vaults section (where the sentence and Sync now are), or Account when this device is
+signed out, because Account says nothing about a vault's sync; and there is no Sync now in Account, which would have to pick a vault.
+Checked: tests for the label logic and the notice; a static render of the three states in both themes (headless Edge, not the app).
+Not seen in the running app, on the phone, or with a real conflict.
 
 ### C2. Sign out everywhere and a device list (M)
 Neon Auth is Better Auth, which has session list and revoke endpoints [M].

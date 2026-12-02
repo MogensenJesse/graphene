@@ -15,14 +15,13 @@ import {
   startSyncing,
   stopSyncing,
   subscribeStatus,
+  syncVaultNow,
 } from "../../lib/sync/service";
+import { clock } from "../../lib/sync/syncMark";
 import { pickVaultPath } from "../../lib/vault";
 import { addVault, type VaultEntry } from "../../lib/vaultList";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
-
-const clock = (at: number) =>
-  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 interface VaultSyncProps {
   vault: VaultEntry;
@@ -110,6 +109,13 @@ export function VaultSync({
         <p className="settings__error" role="alert">
           {message}
         </p>
+      )}
+      {scope !== null && session && status.state !== "syncing" && (
+        <div className="settings__row">
+          <Button variant="link" onClick={() => void syncVaultNow(vault.path)}>
+            Sync now
+          </Button>
+        </div>
       )}
     </div>
   );

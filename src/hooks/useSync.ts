@@ -5,6 +5,7 @@ import { rescanDue } from "../lib/rescanGate";
 import { getSession, subscribeSession } from "../lib/sync/account";
 import { POLL_MS, pollDelay } from "../lib/sync/pollDelay";
 import { onApplied, syncVaultNow } from "../lib/sync/service";
+import type { SyncReport } from "../lib/sync/types";
 import { pathKey } from "../lib/vaultList";
 import { useLatest, useStable } from "./useLatest";
 
@@ -17,7 +18,7 @@ interface SyncOptions {
   /** Changes whenever a note, folder or task did: a sync is asked for a moment after. */
   changeKey: unknown;
   /** What the sync wrote into the vault has to be read: the notes (rescan) and the tasks. */
-  onApplied: () => void;
+  onApplied: (report: SyncReport) => void;
 }
 
 /**
@@ -60,10 +61,10 @@ export function useSync({
       poll = setTimeout(tick, pollDelay(Date.now() - active.current));
     };
     poll = setTimeout(tick, POLL_MS);
-    const off = onApplied((vault) => {
+    const off = onApplied((vault, report) => {
       if (pathKey(vault) !== pathKey(vaultPath)) return;
       touch();
-      apply.current();
+      apply.current(report);
     });
     // Signing in is a reason to sync now: a device that started signed out shows "signed out" on the vault until something runs a sync
     const signedIn = subscribeSession(() => {

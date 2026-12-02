@@ -89,6 +89,7 @@ import {
   loadVault,
   writeState,
 } from "./lib/storage";
+import { conflictCopies } from "./lib/sync/service";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
 import { toggleTaskAt } from "./lib/tasks";
 import { isTextField } from "./lib/textMenu";
@@ -742,9 +743,10 @@ function MainApp({
   useSync({
     vaultPath,
     changeKey: syncKey,
-    onApplied: () => {
+    onApplied: (report) => {
       refreshVault().then(rereadTrash);
       tasksApi.reload();
+      if (report.copies > 0) reportNotice(conflictCopies(report.copies));
     },
   });
 

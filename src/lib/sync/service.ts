@@ -58,6 +58,12 @@ export const progressText = ({ phase, done, total }: SyncProgress) =>
     ? `Sending ${done.toLocaleString()} of ${total.toLocaleString()}…`
     : `Receiving ${Math.min(99, Math.round((done / Math.max(total, 1)) * 100))}%…`;
 
+/** What a sync says when a note changed on the same lines on two devices: both versions were kept (see `merge.ts`). */
+export const conflictCopies = (n: number) =>
+  n === 1
+    ? 'A note was changed on two devices at the same lines. Both versions are kept: look for the one ending in "(conflict copy)".'
+    : `${n} notes were changed on two devices at the same lines. Both versions are kept: look for the ones ending in "(conflict copy)".`;
+
 /** The sentence for a failure; what the person can do is in it. */
 export function explain(err: unknown): string {
   if (err instanceof ApiError) {

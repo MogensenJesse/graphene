@@ -67,6 +67,12 @@
   }
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes row-head-out {
   to {
     min-height: 0;

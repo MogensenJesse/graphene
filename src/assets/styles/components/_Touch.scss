@@ -159,6 +159,12 @@
     height: var(--btn-sm);
   }
 
+  // The sync mark beside it
+  .sidebar__sync {
+    width: var(--touch);
+    height: var(--touch);
+  }
+
   .segments__item {
     min-height: var(--touch);
   }
