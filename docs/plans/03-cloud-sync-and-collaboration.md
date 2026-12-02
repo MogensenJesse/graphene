@@ -54,7 +54,7 @@ Not done, in this order of value:
 3. ~~A real email provider for the sign-in codes (Resend, set up 2026-12-01, see plan 04, A1) and the keychain. The Android build
    compiles `tauri-plugin-http` (it pulls in `ring`): checked on 2026-12-01, see plan 04, A5.~~
 
-Open questions 3 and 4 above are answered (Auth works with email codes and the Data API can call the atomic push; Object Storage was not needed); 1, 5, 6 and 7 stand.
+Open questions 3 and 4 above are answered (Auth works with email codes and the Data API can call the atomic push; Object Storage was not needed).
 
 ## Decisions made
 
@@ -281,13 +281,11 @@ bring-your-own-storage sync.
 
 Remaining:
 
-1. **Payments:** which provider and what price? (Deferred; the flag is set by hand meanwhile.)
-2. **Neon free plan:** how many test users does it carry, and when do we move to Launch?
 3. **Unverified Neon facts:** Object Storage free limits and price; Neon Auth general availability.
 4. ~~**Data API:** can it call the atomic "push with expected revision" function? (The spike answers this.)~~ Yes, see "What was built".
-5. **All-Neon reading:** confirm that Neon is the hosted backend while devices keep plain local files. If paid users should drop
-   local files entirely, the MCP server and the free-tier path must be re-planned.
-6. **Removing people:** proposed that only the owner can remove an editor or stop sharing.
+5. ~~**All-Neon reading:** confirm that Neon is the hosted backend while devices keep plain local files. If paid users should drop
+   local files entirely, the MCP server and the free-tier path must be re-planned.~~ Settled by the owner 2026-12-02.
+6. ~~**Removing people:** proposed that only the owner can remove an editor or stop sharing.~~ Confirmed by the owner 2026-12-02.
 7. ~~**Lapsed paid tier:** proposed that members keep access for 30 days, then the shared folder becomes a local copy for each member.~~ Answered 2026-12-01, see decision 7 in plan 04 (the length of any grace period is a payments decision).
 
 Settled by the product owner (see the decision table): encryption level, free-plan start, delete-wins, no viewer role, Android 12 and

@@ -15,7 +15,7 @@ Done:
 - Three audits in `docs/audits/`: the UI and UX of the emulator build (2026-11-26, 33 findings), the real phone (2026-11-27) and the code
   (2026-11-27, 21 findings, mostly fixed).
 
-Still to do: the list's `[...]` menu, a live search field, a check of the release build's permissions, and the soft
+Still to do: a live search field, a check of the release build's permissions, and the soft
 keyboard with other keyboards (the phone was tried with one).
 
 Related plan: [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md). The audit-fix plan that these plans used to point at is done and was removed from the tree; it is in commit `7df88a1` (`git show 7df88a1:docs/plans/01-audit-fixes.md`), and AGENTS.md keeps its startup numbers and open items.
@@ -117,8 +117,6 @@ The app is built for mouse and keyboard today, so these are real work, not polis
   window-insets fix [V, single report], so treat this as the riskiest item. Also check that `execCommand`-based undo works in the
   Android WebView [M].~~
 - ~~**Targets and tooltips:** 44 px minimum touch targets; tooltips do not exist on touch, so labels must not depend on them.~~
-- **Share target** ("Save to Graphene" from other apps): via a community share-target plugin or a small Kotlin intent filter [V].
-  Useful, but after the basics.
 - **Quick capture and widgets:** native Kotlin writing into an inbox note. Deferred.
 
 ## Phone navigation (built 2026-11-26, except the `[...]` menu and a live search field; see "Built")
@@ -241,8 +239,8 @@ keyboard), and #3 for good (Copy, folder and the other header buttons move into 
 - ~~A phone layout mode in `App.tsx` (the `COMPACT_QUERY` / `floating` logic): the list screen is the `Sidebar` content at full width as the
   main view, not an overlay, so `SidebarToggle`, the scrim and the drawer state (`listShowing` in `usePhoneNav` now means "the list is showing") are not used the drawer way there; a note, the editor, the Trash and the
   Settings are screens above it.~~
-- ~~A bottom bar component~~, a search field in the list (the palette stays for the other layouts), ~~the "+" button~~, and a `[...]` menu of
-  the list screen (Settings, Trash, Vaults, New code, New folder).
+- ~~A bottom bar component~~, a search field in the list (the palette stays for the other layouts), ~~the "+" button~~; the `[...]` menu of the list screen is not
+  wanted (decided 2026-12-02).
 - ~~A note header for the phone: a back arrow in place of the toggle, the title, Edit or Done, and one `[...]` menu that holds `moreEntries`,
   Copy and the folder (the chip goes). `useBack` registers the note and editor screens, so Back goes note to list and list out of the app.~~
 - ~~The tasks screens: the Tasks pane and the details pane as full screens (the details pane already floats below 739 px).~~
@@ -250,8 +248,8 @@ keyboard), and #3 for good (Copy, folder and the other header buttons move into 
 
 **Still open:**
 
-- What "+" does on the Tasks list screen: add a task (to the last used list) or make a new list.
-- The exact contents of the list screen's `[...]` menu, (the vault switcher is the header chip's menu: decided and built with the vaults).
+- ~~What "+" does on the Tasks list screen: add a task (to the last used list) or make a new list.~~
+- ~~The exact contents of the list screen's `[...]` menu, (the vault switcher is the header chip's menu: decided and built with the vaults).~~ Both settled 2026-12-02: leave as it is.
 - ~~Whether the bottom bar hides while the keyboard is up (the editor needs the room; it probably must).~~
 - Swipe between the two tabs, or from the note edge for Back: after the basics.
 
@@ -299,7 +297,7 @@ These steps follow Tauri's Android documentation; the exact flags should be conf
 5. ~~Install on a test phone with `adb install -r graphene.apk`, or download the APK and allow "install unknown apps" for the browser.~~
 6. Keep the Android app id stable. Google's developer verification for sideloaded apps started in Brazil, Indonesia, Singapore and
    Thailand on 2026-09-30 and goes global in 2027, with a limited-distribution account for up to 20 devices [V]. Register the app id
-   before the testing circle grows.
+   before the testing circle grows. Deferred 2026-12-02: the testers can sideload it.
 
 When the Play Store comes later: a new personal developer account needs a closed test with 12 testers for 14 days, and an
 organisation account is exempt [V]. F-Droid is plausible because the repository is Apache-2.0 [M].
@@ -328,9 +326,8 @@ organisation account is exempt [V]. F-Droid is plausible because the repository 
 ## Open items
 
 1. ~~Single default vault on Android at first, or the multi-vault switcher too? Decided 2026-11-27: several private vaults ("Vaults on a phone").~~
-2. Do we want an SAF export or mirror folder before sync exists, or is a "share a .zip" export enough for testers?
-3. Which share-target approach (community plugin or a small Kotlin intent filter)?
+2. ~~Do we want an SAF export or mirror folder before sync exists, or is a "share a .zip" export enough for testers?~~ Decided 2026-12-02: a .zip, offered before a vault is deleted (plan 05, A6).
 4. ~~When to add the signed-APK CI job: decided and built 2026-12-01 (see "Build, sign and sideload", step 4).~~
-5. Whether the sideload developer-verification rules affect the tester group (check before widening it).
-6. Phone navigation: built (see "Phone navigation"). Still open: a "+" on the Tasks list screen, whether the list needs a `[...]` menu at
-   all, a live search field, swipes. The bottom bar hides while a field has the focus.
+5. Whether the sideload developer-verification rules affect the tester group (check before widening it). Deferred 2026-12-02: the testers can sideload it.
+6. Phone navigation: built (see "Phone navigation"). Still open: a live search field, swipes. The bottom bar hides while a field has the
+   focus. A "+" on the Tasks list screen and a `[...]` menu on the list are not wanted (decided 2026-12-02).

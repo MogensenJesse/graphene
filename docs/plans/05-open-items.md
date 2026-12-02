@@ -1,7 +1,8 @@
 # Open items: everything the plans, the audits and AGENTS.md leave open
 
-Status: written 2026-12-02, after plans 02 to 04 were struck through (`fcdf314`). Nothing in this file is built. It adds no design: each
-item says who does it, how big it is, what it needs, and where the detail is. When an item is done, strike it through, as in the other plans.
+Status: written 2026-12-02 and updated the same day with the owner's answers. Struck through means done or settled; the rest is open.
+Nothing in this file is built, except where an item says so. It adds no design: each item says who does it, how big it is, what it needs,
+and where the detail is. When an item is done, strike it through, as in the other plans.
 
 Sources: [02-android-app.md](02-android-app.md), [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md),
 [04-sync-production-and-sharing.md](04-sync-production-and-sharing.md), `docs/audits/`, the "Open items and reference numbers" bullet of
@@ -9,49 +10,38 @@ Sources: [02-android-app.md](02-android-app.md), [03-cloud-sync-and-collaboratio
 
 Who: **me** is Claude in a session. **you** is the owner: a decision, something on your own machine, or something only you have.
 Sizes as in plan 04: S up to a week, M 2 to 4 weeks, L 1 to 3 months (estimates). An item that sits in several places is listed once.
+Items the owner skipped are not listed.
 
 ## Order
 
 | Wave | What | Who | Needs |
 |---|---|---|---|
-| 1 | V1 to V9, V14, V15, V17, V20: checks of what is built, on the Windows debug build and the emulator | me | your own Graphene closed while I use the debug build (it shares the stored sign-in) |
-| 2 | V10 to V13, V16, V18, V19: the real phone, the CI build, an idle day | you and me | the phone on USB; a push (O1); a day |
-| 3 | Before anyone else signs in: O2 privacy policy and terms, B6 draft release, C5 account export and delete, A1 step 3 mail text | you and me | O1, O2 |
-| 4 | C2 devices, C3 version history, C4 diagnostics | me | |
-| 5 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website on Vercel (O6) |
+| 1 | **One go:** every V item and B6, the signed draft release | me | your heads-up that the phone is connected (O3); your own Graphene closed while I use the debug build (it shares the stored sign-in) |
+| 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), C5 account export and delete, A1 step 3 mail text | you and me | the website (O4) |
+| 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, A6 zip export | me | |
+| 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
 
 ## O. Only you can do these
 
-- **O1. Go-ahead for B6, the signed release** [S]. A signed Windows build and APK from a **draft** release. It means pushing the branch and
-  a tag; nothing has been pushed or tagged so far. V12 and V16 wait for it. [04 B6]
-- **O2. Privacy policy and terms** (decision 9). They must exist before the first people outside you use it. Also the data-processing
-  agreements with each processor (Neon, Resend, later Vercel). [04 decisions; 03 Accounts]
-- **O3. The OnePlus on USB.** It did not show up on 2026-12-02. V10, V11, V18 and V19 need it (the APK has to be rebuilt first, V1).
-- **O4. An idle window for a day** (C6 step 1): leave the dev build open on a synced vault for 24 hours; I then read Neon's compute use. [04 C6]
-- **O5. Outlook spam.** Mail from the sign-in domain landed in the junk folder of the new Outlook, in the inbox for Gmail. Watch a few more
-  mails over some days; if Outlook keeps filing them as junk, send me the message's `Authentication-Results` lines. DMARC is `p=none`
-  (monitoring) until then. [04 A1]
-- **O6. The website on Vercel** with a download page and the `api/invite` function. D1's invite mail needs it, and so does a custom text for
-  the sign-in code mail (A1 step 3, a Neon Auth webhook that sends through Resend). [04 D1, A1]
-- **O7. Ask Neon about the sign-in code.** A code can be guessed at about 4 % a day from one source (3 tries, about 9 codes a minute, 6
-  digits). Ask what can be set, before real users. [04 A4]
-- **O8. Product decisions** (each one blocks an item below):
-  - Export from the phone: a mirror folder through the Storage Access Framework, or "share a .zip"; and an export offered before a vault is
-    deleted. [02 open 2; audit #2 and Round 8]
-  - Share target ("Save to Graphene"): community plugin or a small Kotlin intent filter. [02 open 3]
-  - Whether Google's developer verification for sideloaded apps touches your testers, and register the app id before the circle grows.
-    [02 open 5 and build step 6]
-  - What "+" does on the Tasks list screen and whether the list needs a `[...]` menu at all. [02 open 6]
-  - Whether a touch screen should open an existing note without the keyboard (audit #23).
-  - The UI text of the AI-assistants flag after the rename: keep "Share with AI assistants" or "Let AI assistants use this vault". [04 D4]
-  - When to move Neon to the Launch plan; payments and the grace period stay outside these plans. [03 open 1 and 2]
-  - Confirm: Neon is the whole hosted backend while devices keep plain files (03 open 5), and only the owner removes members or stops
-    sharing (03 open 6, taken as proposed in D1).
+- ~~**O1. Go-ahead for B6, the signed release.**~~ Given 2026-12-02. It includes pushing the branch and the tag of the draft release;
+  nothing has been pushed or tagged so far. It runs in wave 1 (V16, V17). [04 B6]
+- **O2. Privacy policy and terms** (decision 9). I drafted both from these docs (2026-12-02), in `docs/legal/privacy-policy.md` and `docs/legal/terms.md`;
+  the top of each lists what only you can fill in or confirm (who the controller is, a contact address, the country, how long Neon keeps
+  history). They are drafts, not legal advice. You review them and put them on the live website; I add small links to them there (O4). They
+  must exist before the first people outside you use the sync. [04 decisions; 03 Accounts]
+- **O3. The phone.** You attach the OnePlus and tell me; then I run wave 1 in one go (V14, V15, V18 and V19 need it). It did not show up
+  on USB on 2026-12-02.
+- **O4. The website.** I make the download page (it links to the newest release), the `api/invite` function and small footer links to
+  the policies. Open: where it lives. The Vercel team shows no Graphene project and the GitHub account has no website repository, so tell
+  me which project it is, or I make a new Vercel project from a `website/` folder in this repo. The function needs the Resend key as an
+  environment variable on Vercel: you set it there, it never goes into chat or the repo. The same function carries the custom text of
+  the sign-in code mail (A1 step 3). [04 D1, A1]
+- ~~**O5. Outlook spam.**~~ Seems fixed (owner, 2026-12-02). [04 A1]
 
 ## V. Verify what is built
 
-Wave 1, me, on the Windows debug build and the emulator:
+All of these run in wave 1, with the Windows debug build, the emulator and, once it is connected, the phone.
 
 - **V1. Rebuild** the Windows debug exe and the APK. Both are older than C6 and C1, so nothing below was seen in them. [S]
 - **V2. C1 in the running app:** the ring in its three states, Sync now, and the clash notice with a real same-line conflict between two
@@ -62,97 +52,115 @@ Wave 1, me, on the Windows debug build and the emulator:
   ran. I delete the branch afterwards. [S]
 - **V6. B1 rows not run:** image paste through the UI; steps and due dates; moving a task between lists; the same task field edited on both
   devices; a note with a picture in a folder that is then renamed (the relinking); a note with a picture that is deleted; folder drag and
-  drop; what the other device shows for the over-6-MB picture. [M] [04 B1]
+  drop; what the other device shows for the over-6-MB picture; and that a folder a sync takes away leaves no empty directory in `.trash`
+  (F2). [M] [04 B1]
 - **V7. A throttled network** (a limiter on Windows, a weak signal on the phone) and the first download of a big vault on the phone. [S] [04 B2]
 - **V8. An unplugged drive** under a vault (`VaultLooksWiped`, the missing-folder bar). [S] [04 B3]
 - **V9. The session store:** a sync with the new credential storage, and a locked or broken store on a real device. [S] [04 A2]
-- **V14. A big, heavily edited vault against the 250 MB limit,** which also checks the 256-byte row cost and how fast kept revisions grow.
+- **V10. A big, heavily edited vault against the 250 MB limit,** which also checks the 256-byte row cost and how fast kept revisions grow.
   This sets whether the limit stays. [M] [04 A3, A4]
-- **V15. The lock order of `delete_vault`** against a push at the same time (reasoned, not tested). [S] [04 A4]
-- **V17. Plan 03's prerequisite refactors 3 to 13,** one by one against the code: strike through the ones that are built (many were built in
+- **V11. The lock order of `delete_vault`** against a push at the same time (reasoned, not tested). [S] [04 A4]
+- **V12. Plan 03's prerequisite refactors 3 to 13,** one by one against the code: strike through the ones that are built (many were built in
   another shape), turn the rest into real items. [S] [03]
-- **V20. The desktop app after the Android work:** the table change and the `IS_ANDROID` rules, a narrow desktop window, the AI-assistants
+- **V13. The desktop app after the Android work:** the table change and the `IS_ANDROID` rules, a narrow desktop window, the AI-assistants
   section with real MCP data (its card was seen with a stub). [S] [audits]
-
-Wave 2, with the phone, GitHub or time:
-
-- **V10. Sign-in with a non-test address on the Windows release app and on the OnePlus** (done on the emulator only). [S] [04 A1]
-- **V11. The OnePlus at 354 px with its real 90 % font:** the real Back and Home presses, mobile data off and on, a change from another
+- **V14. Sign-in with a non-test address on the Windows release app and on the OnePlus** (done on the emulator only). [S] [04 A1]
+- **V15. The OnePlus at 354 px with its real 90 % font:** the real Back and Home presses, mobile data off and on, a change from another
   device arriving, the sign-in form at a small size. [S] [04 A5]
-- **V12. The CI release build of the APK** (`--ci`, the signing) from a branch without a tag. The workflow only runs on GitHub, so it needs
-  a push (O1). [S] [04 A5; 02 build step 4]
-- **V13. Compute hours of an idle window,** from O4. [S] [04 C6]
-- **V16. B6 itself:** the HTTP host scope works in the signed build, the updater updates from the previous version, `latest.json` and the
+- **V16. The CI release build of the APK** (`--ci`, the signing) from the draft release (O1). [S] [04 A5; 02 build step 4]
+- **V17. B6 itself:** the HTTP host scope works in the signed build, the updater updates from the previous version, `latest.json` and the
   changelog text are right. [S] [04 B6]
 - **V18. The Android release build:** a look at its permissions, the soft keyboard with other keyboards, the IME animation, split-screen,
   and the whole verification checklist of plan 02 on a real device. [S] [02 "Still to do" and checklist]
 - **V19. The app icon on a real phone:** the Recents card and the Android 12 start screen show the Graphene logo. [S] [02 App icon]
+- **V20. Opening a note on a phone** shows it without the keyboard (decided 2026-12-02, audit #23); tapping the Edit icon opens the
+  editor with the keyboard up and the caret in the text. [S] [audit #23]
 
-## F. Found and left
+## F. Found, and what was decided
 
-Each one is seen and not fixed. Decide for each: fix, document as a limit, or leave.
-
-- **F1. Delete of a task list beats a task added offline to it,** and the task has no Trash. [04 B1]
-- **F2. Empty `.trash/<old folder>/` directories** on the device where a sync renames, moves or deletes a folder; trashed notes keep the
-  folder name they had when they were trashed. [04 B1]
-- **F3. A folder renamed differently on two devices** splits its notes between the two names (14 and 1 in the test). Nothing is lost or
-  copied. [04 B1]
-- **F4. Only the open vault syncs by itself;** another synced vault needs Sync now. Fine for now; a "sync all vaults" would change that. [04 A5]
+- ~~**F1. A delete of a task list beats a task added offline to it,** and the task has no Trash.~~ Accepted as a known limit
+  (2026-12-02). [04 B1]
+- ~~**F2. Empty `.trash/<old folder>/` directories** after a sync renames, moves or deletes a folder.~~ Fixed (`76cb9df`): a sync that takes
+  a folder away removes its empty copy in the trash, and one that holds something stays. Empty ones from older syncs stay (they are
+  harmless). A live look is part of V6. Trashed notes still keep the folder name they had when they were trashed. [04 B1]
+- **F3. A folder renamed differently on two devices** split its notes (14 and 1 in the test). Decided 2026-12-02: the later rename wins and
+  nothing is split. That needs P1 below, because a folder's id is its path today, so a rename is only many notes that each changed folder.
+- ~~**F4. Only the open vault syncs by itself.**~~ A vault you open syncs at once (`useSync` runs when the vault changes), then on focus,
+  5 seconds after a change and by poll; another synced vault waits for Sync now. Accepted (2026-12-02). [04 A5]
 - **F5. The session cookie reaches the page.** Stronger: do the sign-in and the token exchange in Rust so the page holds only the 15-minute
-  token; and set a content security policy (`csp` is `null`). Do both before sharing brings other people's notes into the page. [M] [04 A2]
-- **F6. The Neon free plan.** Compute suspends after 5 minutes without a query, so a 10-minute poll keeps it awake about half the time. The
-  move to Launch comes before a wider beta (O8). [04 C6, Risks]
-- **F7. Storage by design:** revision coalescing was not built (decision 3), and images are base64 rows. Revisit both only if V14 or the 1 GB
-  project limit says so (object storage then). [04 A3, Not in this plan]
-- **F8. `package.json` shows a line-ending-only change in the working tree** that did not come from these sessions. It is not committed:
-  discard it or commit it. Also keep `@tauri-apps/api` pinned with the Rust `tauri` crate (2.12.x): an `npm install` of a plugin bumped it
-  once and `tauri build` refused. [hand-over]
+  token; and set a content security policy (`csp` is `null`). Do both before sharing brings other people's notes into the page. Accepted
+  by the owner as planned. [M] [04 A2]
+- **F6. The Neon free plan.** Measured 2026-12-02: the first call after the compute had suspended took 1.3 s (the Data API refused it with
+  401 once; the app already retries) and the next ones 24 to 56 ms, so a person sees nothing of it. The free plan has 100 compute hours a
+  month and this compute is 0.25 CU, so it can be awake about 400 hours a month, not all 730. A window that polls every 2 minutes keeps it
+  awake all the time (it was up for 55 minutes straight when I looked). **Proposed, waiting for your yes:** poll every 10 minutes (30
+  after an hour without activity) instead of 2 and 10. A change made here still goes up after 5 seconds, and a device you come back to
+  syncs on focus; only a change from another device waits longer. It is two constants in `pollDelay.ts` and its test. [04 C6, Risks]
+- **F7. Storage, in plain words.** The server keeps up to 30 older versions of every note (they are what lets two devices merge, and what a
+  later "Version history" would show) and keeps pictures as text inside the database. Both use the free plan's 1 GB. Nothing to do now:
+  V10 shows how fast it grows, and only then would a version be merged away or pictures move to file storage. [04 A3, Not in this plan]
+- ~~**F8. `package.json` showed as modified.**~~ It was only Git's line-ending bookkeeping on Windows (the file is identical to the committed
+  one); `git add` cleared it. The Tauri version trap (`@tauri-apps/api` must stay on the same minor as the Rust crate) is now a note in
+  `AGENTS.md`, under "Gotchas".
 
-## Planned work (ids of plan 04)
+## Planned work (ids of plan 04, and P and A ids of this file)
+
+Wave 1:
+
+- **B6. Release pipeline** [S]: approved (O1); checks are V16 and V17.
 
 Before anyone else signs in:
 
-- **B6. Release pipeline** [S]: needs O1; checks are V12 and V16.
 - **C5. Account export and delete** [M], first of phase C, because a person must be able to leave before their address is collected.
-  Spike: can a user delete themselves in Neon Auth (`delete-user`) and does it need switching on. Then migration 005 `delete_account()` (D1 then becomes 006),
-  the app's "Delete account and synced copies" with a confirm bar, a button for `delete_vault` (not built yet), an SQL test for the cascade,
-  and a live check that the address can sign up again. [04 C5, A3]
-- **A1 step 3. The mail text of the sign-in code** [S]: needs O6. [04 A1]
+  Spike: can a user delete themselves in Neon Auth (`delete-user`) and does it need switching on. Then migration 005 `delete_account()`
+  (D1 then becomes 006), the app's "Delete account and synced copies" with a confirm bar, a button for `delete_vault` (not built yet),
+  an SQL test for the cascade, and a live check that the address can sign up again. [04 C5, A3]
+- **A1 step 3. The mail text of the sign-in code** [S]: needs O4. [04 A1]
 
-Phase C, after that:
+Wave 3:
 
 - **C2. Device list and "sign out other devices"** [M]. Spike first: do `list-sessions`, `revoke-session`, `revoke-other-sessions` exist on
   this Neon Auth and work with the cookie from `plugin-http`. [04 C2]
 - **C3. Version history and restore** [M]: migration `list_revs`, a "Version history..." dialog, Restore as a normal local edit. [04 C3]
 - **C4. Diagnostics** [S]: "Copy diagnostics" in Account, and a section in `server/README.md` on what to look at when someone reports a
   missing note. [04 C4]
+- **P1. Stable folder ids** [M], from F3 and plan 03's prerequisite 4. A folder gets an id of its own in the folder list, and a note
+  points to the id, so a rename is one change to one record and the later rename wins. On disk nothing changes (a folder is still a
+  directory). Sketch [M]: the id is kept in the sync state, and a rename is recognised when the notes of a vanished folder turn up
+  together under a new path. Spike first; extend the random multi-device test with two devices renaming the same folder, and do it
+  before D2, which needs the same ids.
+- **A6. Zip export** [M], decided 2026-12-02: a vault can be exported as a .zip (notes, tasks, pictures), and **Delete** on a vault offers
+  it first. On a phone the zip has to be handed to the share sheet or saved to Downloads, which needs a small piece on the Android side.
+  [02 open 2; audit #2 and Round 8]
 
 Phase D, sharing, after A to C and the website:
 
-- **D1. Invites and members** [M], migration 005 (006 if C5 is built first), plus the invite mail from the Vercel function. [04 D1]
-- **D4. Rename `shared` to `assistantAccess`** [S]: read either key, write both for good (an installed MCP bundle reads only `shared`). Not
-  started: the new name is nowhere in the code yet. [04 D4]
+- **D1. Invites and members** [M], migration 005 (006 if C5 is built first), plus the invite mail from the Vercel function (O4). [04 D1]
+- **D4. Rename `shared` to `assistantAccess`** [S]: read either key, write both for good (an installed MCP bundle reads only `shared`); the
+  UI text stays "Share with AI assistants". Not started: the new name is nowhere in the code yet. [04 D4]
 - **D2. Mounts** [L], the riskiest piece: the partition spike first, then one engine run per shared folder, with a random multi-user test
   at 2,000 runs. [04 D2]
 - **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
 
-Not planned at all: payments and the grace period, live co-editing, a viewer role, end-to-end encryption, background sync, iOS, OAuth
-sign-in, object storage for images, the Play Store (a new personal account needs a closed test of 12 testers for 14 days) and F-Droid.
+Deferred: Google's developer verification for sideloaded apps (the testers can sideload it, 02 open 5). Not planned at all: live
+co-editing, a viewer role, end-to-end encryption, background sync, iOS, OAuth sign-in, object storage for images, the Play Store (a new
+personal account needs a closed test of 12 testers for 14 days) and F-Droid.
 
 ## A. The Android app
 
-Product items; none blocks sync.
+Product items; none blocks sync. Decided 2026-12-02: the round "+" and the current menus look fine (no `[...]` menu on the list, no
+extra "+" on the Tasks list screen), a note opens without the keyboard (V20), and the share target is skipped.
 
-- **A1. The list's `[...]` menu** (Settings, Trash, Vaults, New code, New folder), if O8 says it is needed. [02 open 6]
+- **A1. Idea, undecided: drop the "..." buttons** and use right-click (long-press on a phone) only. Today a phone draws a "..." on every
+  row at rest, and it is the only visible sign that a row has a menu; a mouse already has right-click, and there the "..." only shows on
+  hover. My lean: drop it on the desktop, keep it on touch.
 - **A2. A search field in the list that filters in place** (it opens the palette now). [02]
-- **A3. "+" on the Tasks list screen.** Plan 02 contradicts itself (the round "+" is on the Tasks tab since 2026-12-01, and an open item
-  still asks for it): look at the app, then fix the wording or the screen. [02]
-- **A4. Swipes:** between the two tabs, from the note edge for Back. [02]
-- **A5. Share target and quick capture/widgets** (deferred). [02]
-- **A6. Export** (O8): a mirror folder or a .zip; an export before a vault is deleted. [02, audits]
-- **A7. Vaults:** order by hand, an icon or colour, moving a note between vaults. [audit Round 8]
-- **A8. A monochrome layer** for the themed icons of Android 13 and later. [02 App icon]
-- **A9. Small things from the audits:**
+- **A3. Swipes:** between the two tabs, from the note edge for Back. [02]
+- **A4. Quick capture and widgets** (deferred). [02]
+- **A5. Vaults:** order by hand, an icon or colour, moving a note between vaults. [audit Round 8]
+- **A6.** is the zip export, listed under Planned work.
+- **A7. A monochrome layer** for the themed icons of Android 13 and later. [02 App icon]
+- **A8. Small things from the audits:**
   - the status-bar icons do not follow the app's Theme setting (#33);
   - a tapped toolbar button keeps its hover look until the next tap (#20);
   - the "+" overlaps the Trash drop zone while a note is held;
@@ -160,7 +168,7 @@ Product items; none blocks sync.
   - moving a task to another list by drag (the menu's "Move to list" does it);
   - a drag with a pen on a tablet, and landscape;
   - the `FORTIFY: pthread_mutex_lock` abort in the crash log when Back leaves the app (in every exit, not investigated).
-- **A10. The code audit's leftovers:** the recommendations of #21, the one flag shared by the drawer and the list screen when the window
+- **A9. The code audit's leftovers:** the recommendations of #21, the one flag shared by the drawer and the list screen when the window
   rotates across 600 px, the shell leftovers of #12. Details in `docs/audits/2026-11-27-android-code-audit.md`, "Left alone, and why",
   "Recommendations" and "To check".
 
@@ -185,6 +193,6 @@ From `AGENTS.md`, "Open items and reference numbers".
 
 Small commits that each pass `npx tsc --noEmit`, `npx vitest run` and `npx biome check --line-ending=crlf src mcp`; a GitNexus
 `detect-changes` before each commit; `AGENTS.md` and the plans kept in step; a server change is a numbered migration tried on a Neon branch
-first; tests sign in only as `delivered@resend.dev`; nothing is pushed or tagged unless you say so; the Resend key never goes into chat or
-the repo; and while I use the Windows debug build your own Graphene must be closed, because every Graphene build on the PC shares one
-stored sign-in.
+first; tests sign in only as `delivered@resend.dev`; nothing is pushed or tagged except what you approved (O1); the Resend key never goes
+into chat or the repo; and while I use the Windows debug build your own Graphene must be closed, because every Graphene build on the PC
+shares one stored sign-in.

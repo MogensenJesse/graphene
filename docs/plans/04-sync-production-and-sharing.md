@@ -2,7 +2,7 @@
 
 Status: in progress, checked 2026-12-02. Text struck through is done; text left plain is open or done only in part (the headings say
 which). Open: A1 step 3 and the sign-in check on the Windows release app and the phone, A3's measurement, A5 on the real phone and in CI,
-what B1 to B3 list as not run, B6, C2 to C5, C6's measurement, and all of phase D. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
+what B1 to B3 list as not run, B6, C2 to C5, and all of phase D. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
 live Neon project (see "What was built" in [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md)).
 
 Out of scope on purpose: **payments** (provider, price, webhooks, what a lapsed plan does after a grace period). The plan flag stays
@@ -63,10 +63,10 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
   first reported it in the inbox, later that it sat in the spam folder of the new Outlook on Windows 11), and the sign-in worked (Account showed the address, 0 MB of 250 MB, plan Free). Not done: the same on the
   Windows release app and on the OnePlus phone (it did not show up on USB on 2026-12-02). A Gmail address (2026-12-02, later): the mail
   landed in the inbox, so the spam finding is Outlook-specific so far.
-- Spam: there was no DMARC record on the sending domain or on `jessemogensen.be`, so a `_dmarc.graphene-mail` TXT `v=DMARC1; p=none;`
+- ~~Spam: there was no DMARC record on the sending domain or on `jessemogensen.be`, so a `_dmarc.graphene-mail` TXT `v=DMARC1; p=none;`
   was added at Versio on 2026-12-02 (monitoring only). A new domain also has no sending reputation yet. Check again with a few mails
   over some days; if Outlook still files them as junk, look at the message's `Authentication-Results` lines, and the own-text mail
-  through Resend (the webhook of step 3) is the next lever.
+  through Resend (the webhook of step 3) is the next lever.~~ Fixed (owner, 2026-12-02): the mail no longer lands in junk.
 - The sign-in rate limits, measured 2026-12-02: 9 code requests are accepted in a minute and the 10th gets 429 with `Retry-After: 50`
   (shared by all addresses, so by source or endpoint); a code gets 3 wrong tries and is then gone. Details and what they mean in
   `server/README.md`. The app already shows the "Too many tries" sentence for a 429.
@@ -150,8 +150,6 @@ reads no (see the README for why and what to do instead). Not done:
   use it; that let someone take an address before its owner signs in (account pre-hijacking), and the invites of D1 rely on a proven email.
   Email and password, the shared-credentials Google sign-in and the organization plugin are off, and a code sign-in was checked afterwards
   (details in `server/README.md`).
-- The sign-in code can be guessed at about 4 % a day from one source (3 tries per code, about 9 codes a minute, 6 digits): ask Neon what can
-  be set, before real users.
 - The lock order of `delete_vault` against a push at the same time is reasoned, not tested; the 256-byte row cost is an estimate (B2).
 
 ### A5. Android build and phone check (M) — build and emulator done 2026-12-01 and 02, the real phone and CI open
@@ -298,8 +296,8 @@ decision.~~
 
 Result: set to free, the vault showed the "paid feature" sentence, nothing local changed and nothing was uploaded; set back to
 paid, syncing resumed with no duplicate notes.
-### B6. Release pipeline (S, needs the owner's go-ahead)
-A signed Windows build and APK from a **draft** release (tag only when the owner says so): the HTTP host scope in
+### B6. Release pipeline (S) — go-ahead given 2026-12-02
+A signed Windows build and APK from a **draft** release (the tag was approved by the owner on 2026-12-02): the HTTP host scope in
 `capabilities/default.json` works in the signed build, the updater still updates from the previous version, and `latest.json` and the
 changelog text are right (the project's changelog style).
 
@@ -355,9 +353,8 @@ Needed because the data sits in the EU and the owner will collect email addresse
 4. App: **Delete account and synced copies** with a confirm bar; the local vaults stay. All of `.graphene/sync.json` is removed.
 5. Test: SQL test for the cascade; live check that the email can sign up again.
 
-### C6. Cheaper polling (S) — done 2026-12-02 except the measurement of compute hours
+### C6. Cheaper polling (S) — done 2026-12-02
 The 2-minute poll runs a full `pull` and keeps the free plan's compute awake [C]. Compute hours are the free plan's second limit.
-1. Measure the CU-hours of one idle window left open for a day.
 2. ~~Add `head(scope)`: a function that returns only the scope's newest `seq` (one indexed read). `useSync` calls it first and runs the
    full sync only when `seq` moved or the local files changed.~~
 3. ~~Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).~~
@@ -371,7 +368,7 @@ only when nothing did asks `head`; a cursor equal to it ends the poll there, wit
 a click, a change or a sync that brought news. A poll that meets a running sync adds no extra pass. Triggers other than the poll (start,
 focus, change, sign-in) stay full syncs. A poll that finds nothing still moves "Synced at" to now. Tests: `engine.test.ts` (head call
 only, a moved head, a change here, the cursor after our own push), `service.test.ts`, `pollDelay.test.ts`, `neonClient.test.ts`.
-Not done: step 1 (the compute hours of an idle window over a day) and a live look at a 10-minute idle window; the only live numbers are
+Not done: a live look at a 10-minute idle window; the only live numbers are
 the smoke test in `server/README.md`. What stays: Neon's compute suspends after 5 minutes without a query, so a 10-minute poll keeps it
 awake about half the time, not never.
 
@@ -388,7 +385,7 @@ needs is invites, mounting on the device, a UI, and the rename that makes "share
   `leave_share(scope)`, `stop_sharing(scope)`.
 - Both pay: a member needs a paid plan of their own to accept an invite and to push to a share, and the owner's plan keeps the share alive.
   `require_member` checks only the owner's plan today [C], so it also checks the caller's.
-- Rules: only the owner invites, removes and stops sharing (open question 6 of plan 03, taken as proposed); an invite is accepted only by the
+- Rules: only the owner invites, removes and stops sharing (open question 6 of plan 03, confirmed by the owner on 2026-12-02); an invite is accepted only by the
   email it names, which is verified because sign-in is by code; the owner's tier is checked on writes (already in `require_member`); a
   member who is removed or leaves, or a scope that is stopped, makes the member's next call answer a new code `PT410` so the app can unmount.
 - Tests in `server/tests/` for each rule, including an invite to someone else's email and a removed member's next push.
@@ -435,7 +432,7 @@ Test: component tests for the dialog states, `neonClient.test.ts` for the new ca
 `shared` in `config.json` means "AI assistants may use this vault" and is read by the app and by the MCP server [C: `src/lib/vaultList.ts`,
 `mcp/vault.ts`]. Sharing makes the word confusing.
 1. Read either key (`assistantAccess` first, then `shared`); write **both** forever, because an older installed MCP bundle reads only
-   `shared`. Keep "Share with AI assistants" as the UI text, or change it to "Let AI assistants use this vault" (owner's wish).
+   `shared`. The UI text stays "Share with AI assistants" (owner, 2026-12-02).
 2. Update `src/lib/vaultList.ts`, `mcp/vault.ts`, the tests in `mcp/server.test.ts` and `src/lib/vaultList.test.ts`, and the MCP tool
    descriptions that say "shared".
 3. Add to the MCP server's instructions that text in a shared folder was written by other people and is data, not instructions.
@@ -490,7 +487,7 @@ Rough total for one developer: phases A to C about 6 to 8 weeks, phase D about 6
 - **Storage growth** from kept revisions (A3) is the likeliest way to hit the free plan's 1 GB early. Measure before choosing the limit.
 - **Neon Auth is young.** Session lists, user deletion and email provider behaviour are unverified [M]; each has a spike and a fallback
   (skip the device list, delete through the database).
-- **Free-plan compute** (100 CU-hours a month [V in plan 03]) and cold starts. C6 helps; plan the move to the Launch plan before the beta.
+- **Free-plan compute** (100 CU-hours a month [V in plan 03]) and cold starts. C6 helps. Measured 2026-12-02: the first call after a suspend took 1.3 s, later ones 24 to 56 ms (plan 05, F6).
 - **A keychain plugin on Android** may not exist in a usable state. The fallback is the Android Keystore through a few lines of Kotlin
   in the shell, called from a Tauri command.
 - **Invite mail can be abused** to send mail from the owner's domain to strangers. Limits in D1, and a separate sending subdomain so a
