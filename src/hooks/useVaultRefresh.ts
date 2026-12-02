@@ -75,9 +75,12 @@ interface VaultRefreshOptions {
  * The editor copies its note when it opens, so one with unsaved typing keeps its own text, and when the file on disk is not what
  * Graphene last saved the person is asked which one to keep (`onConflict`); a clean one is reopened on what is on disk. A note whose
  * write failed keeps its text too, until a write lands. The scan lists every note (one call), and only the notes whose file is new or
- * changed since the last scan (path, time or size) are read; the others keep their object and their text.
+ * changed since the last scan (path, time or size) are read; the others keep their object and their text. The promise ends when the
+ * rescan has (a rescan that was already running ends it at once).
  */
-export function useVaultRefresh(options: VaultRefreshOptions): () => void {
+export function useVaultRefresh(
+  options: VaultRefreshOptions,
+): () => Promise<void> {
   const latest = useLatest(options);
   const refreshing = useRef(false);
   const lastRefresh = useRef(Date.now());
@@ -90,7 +93,7 @@ export function useVaultRefresh(options: VaultRefreshOptions): () => void {
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
           const before = writeState();
-          // Trash is left out: it only changes through our own actions (an outside change shows after a restart)
+          // Trash is left out: it changes through our own actions and through a sync (useItems `rereadTrash`); another program's change shows after a restart
           const scanned = await rescanVault(
             latest.current.vaultPath,
             latest.current.files,
@@ -232,7 +235,7 @@ export function useVaultRefresh(options: VaultRefreshOptions): () => void {
     };
   }, [latest]);
 
-  return useCallback(() => void refreshNow.current(), []);
+  return useCallback(() => refreshNow.current(), []);
 }
 
 /** A rescan failed: whether that is because the vault folder is not there (as `requireRoot` finds it, which looks at the disk after a failed scan). */

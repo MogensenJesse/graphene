@@ -15,6 +15,7 @@ import {
   sweepUnusedImages,
   trashItemFile,
   type VaultLoad,
+  writeState,
 } from "../lib/storage";
 import { type FileStamp, readBodies } from "../lib/vaultScan";
 import { createWriteQueue } from "../lib/writeQueue";
@@ -72,21 +73,45 @@ export function useItems(vaultPath: string) {
     [files, setItems],
   );
 
-  /** Lists the trash when its view opens (once), without the texts (`unloaded`); the notes trashed since the start stay, with theirs. */
-  const loadTrashList = useCallback((): Promise<void> => {
-    trashRead.current ??= (async () => {
+  // Reads the .trash folder, without the texts (`unloaded`), into the list: the notes trashed since the start stay, with theirs, as long as
+  // their file is still there. A read that a trash, restore or delete of ours ran during is made once more, as a rescan is (useVaultRefresh)
+  const readTrash = useCallback(async (): Promise<void> => {
+    for (let attempt = 0; ; attempt++) {
       await settled(); // a trash or restore that is still running must land before the folder is read
+      const before = writeState();
       const { items: onDisk, files: stamps } = await loadTrash(vaultPath);
+      const after = writeState();
+      if (
+        attempt === 0 &&
+        (before.pending || after.pending || before.seq !== after.seq)
+      )
+        continue;
+      trashFiles.clear();
       for (const [id, stamp] of stamps) trashFiles.set(id, stamp);
       const live = new Set(itemsRef.current.map((i) => i.id));
       setTrashed((prev) => mergeTrash(prev, onDisk, live));
       setTrashLoaded(true);
-    })().catch((err) => {
+      return;
+    }
+  }, [vaultPath, settled, itemsRef, setTrashed, trashFiles]);
+
+  /** Lists the trash when its view opens (once). */
+  const loadTrashList = useCallback((): Promise<void> => {
+    trashRead.current ??= readTrash().catch((err) => {
       trashRead.current = null;
       reportError("Could not read the trash", err);
     });
     return trashRead.current;
-  }, [vaultPath, settled, itemsRef, setTrashed, trashFiles]);
+  }, [readTrash]);
+
+  /** A sync wrote into .trash (a note trashed, restored or emptied on another device): the list and the count are read again. */
+  const rereadTrash = useCallback(
+    () =>
+      void readTrash().catch((err) =>
+        reportError("Could not read the trash", err),
+      ),
+    [readTrash],
+  );
 
   /** Reads the text of a trashed note that is not loaded yet (a restore writes it back, a delete for good needs its pictures). Rejects when it cannot be read. */
   const loadTrashBody = useCallback(
@@ -400,6 +425,7 @@ export function useItems(vaultPath: string) {
     /** The background load of the texts is still running. */
     indexing,
     loadTrashList,
+    rereadTrash,
     trashLoaded,
     /** What the sidebar shows next to the trash: the notes in it, counted from the scan until the Trash view has listed them. */
     trashCount: trashLoaded ? trashed.length : trashBase + trashed.length,

@@ -222,10 +222,12 @@ task lists and 4 trashed notes; after every step both vault folders were compare
   left out, the note that uses it still goes up, and the Vaults row says "One picture is over 6 MB and is not synced; the notes that
   use it are." until a sync does something else (`MAX_IMAGE` in `engine.ts` mirrors the server's 8,000,000 characters). The other
   device has no picture to draw (not looked at there); the original keeps it.
-- **Found, not fixed:** the trash is read once when the view opens and a sync writes into `.trash` behind its back, so on the other
-  device the Trash button's count, the list and the confirm text of Empty trash ("Delete 5 notes ...") are stale until the app is
-  restarted (a restart showed the right 5). Nothing was lost: Empty trash left a restored live note alone. The fix is to read the
-  trash again after a sync that wrote into the vault (`onApplied`, `useItems`).
+- **Found, then fixed (same day):** the trash was read once when the view opened and a sync writes into `.trash` behind its back, so
+  on the other device the Trash button's count, the list and the confirm text of Empty trash ("Delete 5 notes ...") were stale until
+  the app was restarted (a restart showed the right 5). Nothing was lost: Empty trash left a restored live note alone. Now a sync that
+  wrote into the vault makes the app read the trash again after the rescan of the live notes (`rereadTrash` in `useItems`, called
+  from `onApplied`; `mergeTrash` drops a note whose file is gone, a test in `mergeScan.test.ts`). The count is exact from then on
+  (the list is loaded, even if the Trash view was never opened). Checked by typecheck and tests only; not yet seen on two devices.
 - Seen, left: a folder that a sync renames, moves or deletes leaves an empty `.trash/<old folder>/` directory on the receiving device
   (`deleteFolderDir` keeps what is left of a folder in the trash); trashed notes keep the folder name they had when they were trashed.
 ### B2. Big vault and slow network (M) — done 2026-12-02 except the throttled network

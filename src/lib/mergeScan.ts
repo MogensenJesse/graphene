@@ -141,17 +141,19 @@ export function stampsAfter(
 }
 
 /**
- * The trash as it is on disk plus the notes trashed since the vault was opened (`known`, which have their text loaded and win),
- * without a note whose id is live again (a restored note whose trash copy is not gone yet).
+ * The trash as it is on disk plus the notes trashed since the vault was opened (`known`, which have their text loaded and win), without
+ * a note whose id is live again (a restored note whose trash copy is not gone yet). A known note whose file is gone (emptied or restored
+ * on another device, then synced) leaves the list.
  */
 export function mergeTrash(
   known: Item[],
   onDisk: Item[],
   live: ReadonlySet<string>,
 ): Item[] {
+  const there = new Set(onDisk.map((item) => item.id));
   const have = new Set(known.map((item) => item.id));
   return [
-    ...known,
+    ...known.filter((item) => there.has(item.id) && !live.has(item.id)),
     ...onDisk.filter((item) => !have.has(item.id) && !live.has(item.id)),
   ];
 }

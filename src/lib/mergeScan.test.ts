@@ -292,4 +292,16 @@ test("the trash is what is on disk plus what was trashed since, minus notes that
   );
   assert.equal(out[0], since[0]); // the one in memory wins
   assert.deepEqual(mergeTrash([], [], none), []);
+
+  // A sync emptied one note from the trash and restored another: both files are gone (or the restored one is live), so both leave the list
+  const before = [item("kept"), item("emptied"), item("restored")];
+  assert.deepEqual(
+    mergeTrash(
+      before,
+      [item("kept"), item("restored")],
+      new Set(["restored"]),
+    ).map((i) => i.id),
+    ["kept"],
+  );
+  assert.deepEqual(mergeTrash(before, [], none), []);
 });

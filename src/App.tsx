@@ -160,6 +160,7 @@ function MainApp({
     loadBodies,
     indexing,
     loadTrashList,
+    rereadTrash,
     trashLoaded,
     trashCount,
   } = useItems(vaultPath);
@@ -731,7 +732,8 @@ function MainApp({
   });
 
   // A vault that syncs is brought up to date at start, on coming back to the window and a few seconds after a change; what the
-  // sync wrote into the vault is read in the same way as a change made outside Graphene
+  // sync wrote into the vault is read in the same way as a change made outside Graphene. The trash is read after the notes, since
+  // a note the sync moved into it is still in the list of live notes until the rescan has landed
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new key whenever a note, folder or task changed
   const syncKey = useMemo(
     () => ({}),
@@ -741,7 +743,7 @@ function MainApp({
     vaultPath,
     changeKey: syncKey,
     onApplied: () => {
-      refreshVault();
+      refreshVault().then(rereadTrash);
       tasksApi.reload();
     },
   });
