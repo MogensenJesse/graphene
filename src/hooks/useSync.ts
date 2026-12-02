@@ -23,7 +23,7 @@ interface SyncOptions {
 
 /**
  * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, a few seconds after a change,
- * when this device signs in, and by a poll while the window is open: every two minutes, every ten after an hour in which nothing was
+ * when this device signs in, and by a poll while the window is open: every ten minutes, every thirty after an hour in which nothing was
  * done here (`pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server it is one small `head`
  * call. Everything stops while the window is hidden (Android: the page is paused too).
  * A vault that does not sync, or a device that is signed out, makes each call a quick read of one small file.

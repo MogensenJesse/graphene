@@ -357,14 +357,14 @@ Needed because the data sits in the EU and the owner will collect email addresse
 The 2-minute poll runs a full `pull` and keeps the free plan's compute awake [C]. Compute hours are the free plan's second limit.
 2. ~~Add `head(scope)`: a function that returns only the scope's newest `seq` (one indexed read). `useSync` calls it first and runs the
    full sync only when `seq` moved or the local files changed.~~
-3. ~~Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).~~
+3. ~~Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).~~ Changed 2026-12-02 to 10 and 30 minutes (the owner's yes, plan 05 F6): a 2-minute poll kept the compute awake all the time.
 Done when: an idle open window costs about one tiny query per 10 minutes.
 
 Result: migration 004 (`server/migrations/004_head.sql`, `public.head(scope)`, tried on a branch and applied to `main`, see `server/README.md`).
 `syncVault(..., { quick: true })` first asks the vault what changed here (the stamp-based scan a full sync does anyway, no server call), and
 only when nothing did asks `head`; a cursor equal to it ends the poll there, with a zero report. A change here is sent without asking
 `head` at all, and a cursor that is behind makes a full sync, so a failed sync is retried by the next poll too. `useSync` polls with
-`syncVaultNow(vault, true)` on `pollDelay` (`src/lib/sync/pollDelay.ts`): 2 minutes, and 10 minutes once an hour has passed without a key,
+`syncVaultNow(vault, true)` on `pollDelay` (`src/lib/sync/pollDelay.ts`): 2 minutes, and 10 minutes once an hour has passed (since 2026-12-02: 10 and 30 minutes) without a key,
 a click, a change or a sync that brought news. A poll that meets a running sync adds no extra pass. Triggers other than the poll (start,
 focus, change, sign-in) stay full syncs. A poll that finds nothing still moves "Synced at" to now. Tests: `engine.test.ts` (head call
 only, a moved head, a change here, the cursor after our own push), `service.test.ts`, `pollDelay.test.ts`, `neonClient.test.ts`.

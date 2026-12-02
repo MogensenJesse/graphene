@@ -46,7 +46,7 @@ All of these run in wave 1, with the Windows debug build, the emulator and, once
 - **V1. Rebuild** the Windows debug exe and the APK. Both are older than C6 and C1, so nothing below was seen in them. [S]
 - **V2. C1 in the running app:** the ring in its three states, Sync now, and the clash notice with a real same-line conflict between two
   devices; later on the phone. [S] [04 C1]
-- **V3. C6 live:** a 10-minute idle poll that makes one `head` call and nothing else. [S] [04 C6]
+- **V3. C6 live:** an idle poll (every 10 minutes now) that makes one `head` call and nothing else. [S] [04 C6]
 - **V4. The progress line on a 5k vault** ("Sending 1,200 of 5,510...", "Receiving 40%..."); only the fakes ran it. [S] [04 B2]
 - **V5. The whole `server/tests/sync.test.sql`** on a fresh Neon branch with migration 004; only a cut-down copy with the head assertions
   ran. I delete the branch afterwards. [S]
