@@ -227,7 +227,11 @@ task lists and 4 trashed notes; after every step both vault folders were compare
   the app was restarted (a restart showed the right 5). Nothing was lost: Empty trash left a restored live note alone. Now a sync that
   wrote into the vault makes the app read the trash again after the rescan of the live notes (`rereadTrash` in `useItems`, called
   from `onApplied`; `mergeTrash` drops a note whose file is gone, a test in `mergeScan.test.ts`). The count is exact from then on
-  (the list is loaded, even if the Trash view was never opened). Checked by typecheck and tests only; not yet seen on two devices.
+  (the list is loaded, even if the Trash view was never opened). Seen on two devices (the fixed Windows debug build receiving, the emulator
+  sending, 6 notes): 3 notes trashed on the phone and the Trash button said "3 notes" after a sync with the Trash view never opened
+  (it said 0 before the fix); one restored on the phone and the open Trash view on Windows went to 2 notes while the note came back
+  to the list; the other two deleted for good on the phone and the open view went to 1 note and then to "Trash is empty", with the
+  files gone from `.trash`. Once the Windows sync ran before the phone's change had gone up and the next round brought it.
 - Seen, left: a folder that a sync renames, moves or deletes leaves an empty `.trash/<old folder>/` directory on the receiving device
   (`deleteFolderDir` keeps what is left of a folder in the trash); trashed notes keep the folder name they had when they were trashed.
 ### B2. Big vault and slow network (M) — done 2026-12-02 except the throttled network
