@@ -4,7 +4,6 @@ import { getSession } from "../../lib/sync/account";
 import { getStatus, subscribeStatus } from "../../lib/sync/service";
 import { syncMark } from "../../lib/sync/syncMark";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
-import { RefreshIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";
 
 interface SyncMarkProps {
@@ -13,8 +12,9 @@ interface SyncMarkProps {
   onOpenSettings: OpenSettings;
 }
 
-// A small mark in the header while the open vault syncs: still (idle), turning (syncing) or red (stopped), the sentence on hover. A click
-// goes where the sentence and "Sync now" are: the Vaults section, or Account when this device is signed out.
+// A small ring in the header while the open vault syncs: a quiet one at rest (idle), a blue arc turning round it (syncing), a red one
+// (stopped), the sentence on hover. A click goes where the sentence and "Sync now" are: the Vaults section, or Account when this device
+// is signed out. The arc is 40% of the ring (pathLength 100), drawn from twelve o'clock.
 function SyncMark({ vaultPath, onOpenSettings }: SyncMarkProps) {
   const status = useSyncExternalStore(subscribeStatus, () =>
     getStatus(vaultPath),
@@ -29,7 +29,17 @@ function SyncMark({ vaultPath, onOpenSettings }: SyncMarkProps) {
         aria-label={mark.label}
         onClick={() => onOpenSettings(getSession() ? "vaults" : "account")}
       >
-        <RefreshIcon size={13} />
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+          <circle className="sidebar__sync-track" cx="8" cy="8" r="6" />
+          <circle
+            className="sidebar__sync-arc"
+            cx="8"
+            cy="8"
+            r="6"
+            pathLength="100"
+            transform="rotate(-90 8 8)"
+          />
+        </svg>
       </button>
     </Tooltip>
   );

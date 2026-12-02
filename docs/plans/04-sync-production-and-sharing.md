@@ -310,8 +310,8 @@ and click opening Account), a **Sync now** button in Account and in the vault ro
 Test: component state tests like the other `*.test.ts(x)` in `src/components`.
 
 Result: `SyncMark` (`src/components/sidebar/SyncMark.tsx`) sits in the header beside the vault switcher while the open vault has a status:
-a still grey mark with "Synced at 14:54." (idle), a turning blue one with the sentence or the progress (syncing), a red one with the error
-sentence (stopped); the sentence is its tooltip and its accessible name, so colour is never the only message. `syncMark` and `clock`
+a still grey ring with "Synced at 14:54." (idle), a blue arc turning round a grey ring with the sentence or the progress (syncing, the
+look of the owner's reference image), a red ring with the error sentence (stopped); the sentence is its tooltip and its accessible name, so colour is never the only message. `syncMark` and `clock`
 (`src/lib/sync/syncMark.ts`, pure, `syncMark.test.ts`) decide what it says. The notice for a clash is `conflictCopies` in `service.ts`,
 shown with `reportNotice` from `onApplied`, which now passes the `SyncReport` through `useSync` (a sync that merged two versions at the
 same lines says: both are kept, look for "(conflict copy)"). **Sync now** is a link under each synced vault in the Vaults section

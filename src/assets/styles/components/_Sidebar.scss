@@ -29,7 +29,7 @@
     -webkit-app-region: no-drag;
   }
 
-  // The sync mark: shown only while the open vault syncs. Quiet at rest, turning while it runs, red when it stopped
+  // The sync mark: shown only while the open vault syncs. A quiet ring at rest, a blue arc turning round it while it runs, red when it stopped
   &__sync {
     display: inline-flex;
     flex-shrink: 0;
@@ -44,17 +44,50 @@
     border-radius: var(--radius-pill);
     cursor: pointer;
 
-    &--syncing svg {
-      animation: spin 1.2s linear infinite;
+    svg {
+      display: block;
+    }
+
+    // The ring at rest; the arc only while it syncs
+    &-track,
+    &-arc {
+      fill: none;
+      stroke-width: 2;
+    }
+
+    &-track {
+      stroke: currentColor;
+      opacity: 0.7;
+    }
+
+    &-arc {
+      stroke: var(--color-text-info);
+      stroke-dasharray: 40 60;
+      stroke-linecap: round;
+      opacity: 0;
     }
 
     &--syncing {
-      color: var(--color-text-info);
+      svg {
+        animation: spin 0.9s linear infinite;
+      }
+
+      .sidebar__sync-track {
+        opacity: 0.35;
+      }
+
+      .sidebar__sync-arc {
+        opacity: 1;
+      }
     }
 
     &--error {
       color: var(--color-text-danger);
       background: var(--color-background-danger);
+
+      .sidebar__sync-track {
+        opacity: 1;
+      }
     }
 
     @media (hover: hover) {
