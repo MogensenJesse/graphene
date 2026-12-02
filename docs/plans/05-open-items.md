@@ -28,15 +28,18 @@ Items the owner skipped are not listed.
   nothing has been pushed or tagged so far. It runs in wave 1 (V16, V17). [04 B6]
 - **O2. Privacy policy and terms** (decision 9). I drafted both from these docs (2026-12-02), in `docs/legal/privacy-policy.md` and `docs/legal/terms.md`;
   the top of each lists what only you can fill in or confirm (who the controller is, a contact address, the country, how long Neon keeps
-  history). They are drafts, not legal advice. You review them and put them on the live website; I add small links to them there (O4). They
+  history). They are drafts, not legal advice. You review them and put them on the website (O4: its pages for them exist as placeholders, linked from the footer). They
   must exist before the first people outside you use the sync. [04 decisions; 03 Accounts]
 - **O3. The phone.** You attach the OnePlus and tell me; then I run wave 1 in one go (V14, V15, V18 and V19 need it). It did not show up
   on USB on 2026-12-02.
-- **O4. The website.** I make the download page (it links to the newest release), the `api/invite` function and small footer links to
-  the policies. Open: where it lives. The Vercel team shows no Graphene project and the GitHub account has no website repository, so tell
-  me which project it is, or I make a new Vercel project from a `website/` folder in this repo. The function needs the Resend key as an
-  environment variable on Vercel: you set it there, it never goes into chat or the repo. The same function carries the custom text of
-  the sign-in code mail (A1 step 3). [04 D1, A1]
+- **O4. The website.** Made 2026-12-02: `website/` in this repo is a static page with a download link to the newest GitHub release, and
+  placeholder pages for the privacy policy and the terms, linked from the footer. It is the Vercel project `graphene-website`, live at
+  https://graphene-website-mogensenjesses-projects.vercel.app, and the domain `graphene.jessemogensen.be` is added to it. **You add one DNS
+  record at Versio:** a CNAME for `graphene` pointing to `5cb56c9b02ffdcff.vercel-dns-017.com` (Vercel then issues the certificate by
+  itself; `cname.vercel-dns.com` also works). The project is deployed by upload and is not connected to GitHub yet: connect it, with root
+  directory `website`, when the branch is pushed. The `api/invite` function comes with D1 and goes into the same project; it needs the
+  Resend key as an environment variable on Vercel, which you set there (never in chat or the repo). The same function carries the custom
+  text of the sign-in code mail (A1 step 3). [04 D1, A1]
 - ~~**O5. Outlook spam.**~~ Seems fixed (owner, 2026-12-02). [04 A1]
 
 ## V. Verify what is built
@@ -75,6 +78,10 @@ All of these run in wave 1, with the Windows debug build, the emulator and, once
 - **V19. The app icon on a real phone:** the Recents card and the Android 12 start screen show the Graphene logo. [S] [02 App icon]
 - **V20. Opening a note on a phone** shows it without the keyboard (decided 2026-12-02, audit #23); tapping the Edit icon opens the
   editor with the keyboard up and the caret in the text. [S] [audit #23]
+- **V21. The "..." change (A1):** on the desktop the rows of notes, folders, lists and groups draw no "...", right-click and the menu key
+  still open the menu, and a touch screen still shows it. [S]
+- **V22. The website** after the DNS record (O4): `graphene.jessemogensen.be` loads with a certificate, the Download link goes to the
+  newest release, and the footer links work. [S]
 
 ## F. Found, and what was decided
 
@@ -93,12 +100,16 @@ All of these run in wave 1, with the Windows debug build, the emulator and, once
 - **F6. The Neon free plan.** Measured 2026-12-02: the first call after the compute had suspended took 1.3 s (the Data API refused it with
   401 once; the app already retries) and the next ones 24 to 56 ms, so a person sees nothing of it. The free plan has 100 compute hours a
   month and this compute is 0.25 CU, so it can be awake about 400 hours a month, not all 730. A window that polls every 2 minutes keeps it
-  awake all the time (it was up for 55 minutes straight when I looked). **Proposed, waiting for your yes:** poll every 10 minutes (30
-  after an hour without activity) instead of 2 and 10. A change made here still goes up after 5 seconds, and a device you come back to
-  syncs on focus; only a change from another device waits longer. It is two constants in `pollDelay.ts` and its test. [04 C6, Risks]
-- **F7. Storage, in plain words.** The server keeps up to 30 older versions of every note (they are what lets two devices merge, and what a
-  later "Version history" would show) and keeps pictures as text inside the database. Both use the free plan's 1 GB. Nothing to do now:
-  V10 shows how fast it grows, and only then would a version be merged away or pictures move to file storage. [04 A3, Not in this plan]
+  awake all the time (it was up for 55 minutes straight when I looked). **Done (`2274137`, the owner's yes):** the poll is
+  every 10 minutes (30 after an hour without activity) instead of 2 and 10. A change made here still goes up after 5 seconds, and a device
+  you come back to syncs on focus; only a change from another device waits longer. [04 C6, Risks]
+- **F7. Storage, in plain words.** The server keeps up to 30 older versions of every note (at least the 5 newest; fewer of a big note). A
+  device remembers only a fingerprint and the version number of each note it last synced, not its text. When two devices changed the same
+  note, the sync asks the server for the version this device started from and merges both edits against it (`get_rev`); without it, two
+  edits at different lines of one note would become a "conflict copy" instead of merging. A device that was offline for long needs an
+  older version, hence so many. They also feed a later "Version history". Pictures are kept as text inside the database. Both use the
+  free plan's 1 GB. Nothing to do now: V10 shows how fast it grows. If it grows too fast, a device could keep the text it last synced
+  itself (more local state) and the server could keep only a few versions, or pictures could move to file storage. [04 A3, Not in this plan]
 - ~~**F8. `package.json` showed as modified.**~~ It was only Git's line-ending bookkeeping on Windows (the file is identical to the committed
   one); `git add` cleared it. The Tauri version trap (`@tauri-apps/api` must stay on the same minor as the Rust crate) is now a note in
   `AGENTS.md`, under "Gotchas".
@@ -151,9 +162,9 @@ personal account needs a closed test of 12 testers for 14 days) and F-Droid.
 Product items; none blocks sync. Decided 2026-12-02: the round "+" and the current menus look fine (no `[...]` menu on the list, no
 extra "+" on the Tasks list screen), a note opens without the keyboard (V20), and the share target is skipped.
 
-- **A1. Idea, undecided: drop the "..." buttons** and use right-click (long-press on a phone) only. Today a phone draws a "..." on every
-  row at rest, and it is the only visible sign that a row has a menu; a mouse already has right-click, and there the "..." only shows on
-  hover. My lean: drop it on the desktop, keep it on touch.
+- ~~**A1. Drop the "..." buttons on the desktop.**~~ Done 2026-12-02 (`19ce185`): the rows of notes, folders, task lists and groups draw the
+  "..." on a touch screen only (there it is the only sign that a row has a menu); a mouse has right-click and the menu key. The "More
+  actions" button in a note's header stays. A look in the running app is V21.
 - **A2. A search field in the list that filters in place** (it opens the palette now). [02]
 - **A3. Swipes:** between the two tabs, from the note edge for Back. [02]
 - **A4. Quick capture and widgets** (deferred). [02]
