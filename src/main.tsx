@@ -11,6 +11,7 @@ import { watchKeyboard } from "./lib/keyboard";
 import { observeIpc, observeLongFrames, perfMark } from "./lib/perf";
 import { IS_ANDROID } from "./lib/platform";
 import { initScrollbars } from "./lib/scrollbars";
+import { loadSession } from "./lib/sync/account";
 import { initTheme } from "./lib/theme";
 
 perfMark("main");
@@ -28,10 +29,13 @@ if (IS_ANDROID) {
 }
 initScrollbars();
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </React.StrictMode>,
+// The sync session comes from the credential store: read it first, so a sync at start knows whether this device is signed in
+void loadSession().then(() =>
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </React.StrictMode>,
+  ),
 );

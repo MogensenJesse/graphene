@@ -68,7 +68,7 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
 - The sign-in rate limits Neon Auth applies are not known; the app already shows the "Too many tries" sentence for a 429.
 - From now on tests must not use `@graphene.test` addresses (they bounce and damage the domain's reputation): use `delivered@resend.dev`.
 
-### A2. Session in the OS keychain (M) — spike and Rust commands done 2026-12-02, steps 2 to 4 open
+### A2. Session in the OS keychain (M) — done 2026-12-02
 The session cookie lives in `localStorage` under `graphene.syncSession` [C: `src/lib/sync/account.ts`]. A cookie valid for 7 days that
 any script in the page can read is the weakest point of the build.
 1. **Spike:** pick the storage. Windows Credential Manager and the Android Keystore both need a plugin or a small Rust command.
@@ -86,8 +86,16 @@ Ed25519, Argon2), one author, six months old, so it was not used. `src-tauri/src
 Tauri already sets up the ndk-context the Android one needs, so there is no Kotlin change. Checked: a unit test on the real Windows store
 (`cargo test --lib session_store`, a session of 600 bytes); on the emulator the entry sits as ciphertext in `shared_prefs/keyring-default.xml`,
 no file in the app data holds the plain text, it survives a restart and clears. Other platforms answer an error and the page keeps its
-copy. Open: steps 2 to 4 (the async interface in `account.ts`, moving an old `localStorage` session over, the live test of sign-in,
-restart and sync on both platforms).
+copy.
+
+Steps 2 to 4, done 2026-12-02: `loadSession` in `account.ts` reads the store once and `main.tsx` waits for it before the first render; an old
+`localStorage` session is moved into the store and the key emptied (and stays in `localStorage` if the store cannot take it); writes go to the
+store one at a time in order; without a store the page keeps using `localStorage`. `account.test.ts` has 5 tests (loaded, moved, move
+failed, no store, sign-out). Live, with a debug build: on Windows an old session in the profile was moved at the first start and still worked,
+sign-out removed the Credential Manager entry, a real sign-in through `delivered@resend.dev` created it with `localStorage` empty, and a
+restart stayed signed in; on the Android emulator the same sign-in, restart and a reload-triggered move all worked, with the session only as
+ciphertext in `keyring-default.xml`. Not tried: sync itself with the new storage (the sync reads the session through `getSession` as before),
+and a locked or broken store on a real device.
 
 What this does and does not protect: a script in the page can still call `session_get`, and any process of the same Windows user can
 read the Credential Manager. So it keeps the 7-day cookie out of the WebView's profile files and out of copies and backups of them, not
