@@ -65,7 +65,9 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
   was added at Versio on 2026-12-02 (monitoring only). A new domain also has no sending reputation yet. Check again with a few mails
   over some days; if Outlook still files them as junk, look at the message's `Authentication-Results` lines, and the own-text mail
   through Resend (the webhook of step 3) is the next lever.
-- The sign-in rate limits Neon Auth applies are not known; the app already shows the "Too many tries" sentence for a 429.
+- The sign-in rate limits, measured 2026-12-02: 9 code requests are accepted in a minute and the 10th gets 429 with `Retry-After: 50`
+  (shared by all addresses, so by source or endpoint); a code gets 3 wrong tries and is then gone. Details and what they mean in
+  `server/README.md`. The app already shows the "Too many tries" sentence for a 429.
 - From now on tests must not use `@graphene.test` addresses (they bounce and damage the domain's reputation): use `delivered@resend.dev`.
 
 ### A2. Session in the OS keychain (M) — done 2026-12-02
@@ -119,10 +121,10 @@ doc, so a note can cost 30 times its size [C: `001_sync.sql`]. The free plan has
    the Account panel shows "12 MB of 250 MB used".
 6. Test: SQL test (A4) that a push over the limit is refused and nothing was partly stored; `neonClient.test.ts` for the new code;
    `fakeServer.ts` follows the same rule so engine tests can cover "quota refused mid-sync" (the sync must stop cleanly and keep its state).
-Built: the limit and counter, the refusal (PT413, nothing stored), the revision byte cap, `delete_vault`, usage in `ensure_profile` (instead of a separate `usage()`), the sentence in `explain()` and the "Storage" line in Account, the same rule in `fakeServer.ts` and an engine test that a refused push resumes. Not built: revision coalescing (see decision 3), a button for `delete_vault` in the app (it belongs with C5), and measuring a big edited vault (B2).
+Built: the limit and counter, the refusal (PT413, nothing stored), the revision byte cap, `delete_vault`, usage in `ensure_profile` (instead of a separate `usage()`), the sentence in `explain()` and the "Storage" line in Account, the same rule in `fakeServer.ts` and an engine test that a refused push resumes. Later (003, A4): a row also costs 256 bytes in the limit, and the delete of a doc is never refused for space. Not built: revision coalescing (see decision 3), a button for `delete_vault` in the app (it belongs with C5), and measuring a big edited vault (B2).
 Done when: a test account cannot go past its limit by any route (done in the SQL tests), and the number shown in Account matches the database (done).
 
-### A4. Server tests and a review of the functions (M) — tests done 2026-12-01, review and rate limits open
+### A4. Server tests and a review of the functions (M) — done 2026-12-02 (migration 003); one owner decision open (below)
 `search_path` is empty on every function [C]. Not yet checked: who may call them, and nothing re-runs these checks when the SQL changes.
 1. **Checked live (2026-12-01):** the Data API roles are `anonymous` and `authenticated`, and each of the nine functions is executable by the owner and `authenticated` only. `PUBLIC` does not hold `EXECUTE`, so migration 001 already did what this step asked. Keep it that way in migration 002 and test it.
 2. Done: `server/tests/sync.test.sql`, run on a Neon branch, that sets `role authenticated` and `request.jwt.claims` for three
@@ -134,6 +136,21 @@ Done when: a test account cannot go past its limit by any route (done in the SQL
 4. Rate limits: the Data API has none per user [M]. Decide from the review whether `push` needs a cheap counter per user per minute
    in the database, or whether Neon's own limits are enough for this size.
 Done when: the test file passes on a fresh branch and again after migration 002, and the review is in `server/README.md`.
+
+Result (2026-12-02): the review is in `server/README.md` ("Review of the functions") and its fixes are migration `003_hardening.sql`, applied
+to a branch (the whole test file passes) and then to `main`: a row costs 256 bytes in the limit, doc ids `[A-Za-z0-9_-]{1,64}`, one change
+per doc in a push, conflicts come back as `{ id, rev, seq }`, `pull` counts its window in bytes (210 ms to 9 ms on 59 MB), 20 vaults per
+account, 5000 image names per question, and 120 pushes and 100 MB a minute per owner (PT429, with a sentence in `explain()`). It also
+found that the delete of a doc would have been refused at the limit once rows cost something, and that `delete_vault` could lose a
+concurrent push's bytes from `used_bytes`; both are fixed and the first is tested. Rate limits, decided: pushes yes (per owner, above),
+reads no (see the README for why and what to do instead). Not done:
+- **Owner decision: Neon Auth settings.** Email and password sign-up is on, without verification, and the app does not use it; that lets
+  someone take an address before its owner signs in (account pre-hijacking), and the invites of D1 rely on a proven email. Turn off email and
+  password, the shared-credentials Google sign-in and the organization plugin, then check that a code sign-in still works. Not changed: it is
+  the project's sign-in setup.
+- The sign-in code can be guessed at about 4 % a day from one source (3 tries per code, about 9 codes a minute, 6 digits): ask Neon what can
+  be set, before real users.
+- The lock order of `delete_vault` against a push at the same time is reasoned, not tested; the 256-byte row cost is an estimate (B2).
 
 ### A5. Android build and phone check (M) — build and emulator done 2026-12-01, phone and CI open
 The release workflow already builds the APK in CI (`.github/workflows/release.yml`, job `android`) [C]. `tauri-plugin-http` pulls in
@@ -247,7 +264,7 @@ Done when: an idle open window costs about one tiny query per 10 minutes.
 Sharing adds a second kind of scope (`share`) that the schema already has: `scopes.kind`, `members(role owner|editor)` [C]. What it
 needs is invites, mounting on the device, a UI, and the rename that makes "shared" mean sharing with people.
 
-### D1. Server: invites and members (M) — migration 003
+### D1. Server: invites and members (M) — migration 004 (003 is the hardening of A4)
 - Table `sync.invites(id, scope_id, email, role, invited_by, created_at)`; at most one open invite per scope and email.
 - Functions (all `security definer`, `search_path = ''`, same error codes):
   `create_share(name)` (owner's plan gates it, as `create_vault` does), `invite(scope, email)`, `list_invites()` (invites for the

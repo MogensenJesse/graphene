@@ -117,6 +117,10 @@ test("each way a sync fails has a sentence", () => {
     service.explain(new ApiError("x", 413, "PT413")),
     /storage limit/,
   );
+  assert.match(
+    service.explain(new ApiError("x", 429, "PT429")),
+    /paused for a minute/,
+  );
   assert.match(service.explain(new Error("boom")), /Could not reach/);
 });
 

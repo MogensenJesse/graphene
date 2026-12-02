@@ -9,7 +9,7 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
 functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `list_scopes`, `pull`, `push`, `get_rev`, `missing_blobs`,
 `put_blob`, `get_blob`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier. Only `authenticated`
-may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01).
+may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01) and 003 (2026-12-02).
 
 ## Storage limit (migration 002)
 
@@ -20,16 +20,82 @@ returns `used_bytes` and `quota_bytes` for the Account panel. `delete_vault` (ow
 all it holds. Old revisions are kept as the newest 30 of a doc, the newest 5 always, and beyond those only while the revisions newer than
 them are at most 1 MB; a delete keeps only the last live revision. They are not thinned by age or merged into one, because the merge of two
 devices starts from the revision the other device last saw. `used_bytes` is kept by the functions; `sync.recount(owner)` counts it from the
-tables and the tests compare the two.
+tables and the tests compare the two. Since 003 every doc, kept revision and image also costs `sync.row_overhead()` (256 bytes) on top of its
+text, so empty rows are not free, and the delete of a doc is never refused for space (it keeps the last live text as a revision, one row more,
+and an account at its limit must still be able to delete).
+
+## Limits against abuse (migration 003)
+
+| Limit | Value | Refusal |
+|---|---|---|
+| Doc id | `[A-Za-z0-9_-]{1,64}` (what the app makes) | PT400 |
+| One push | at most 500 changes, 16 MB, each doc once, payload 6 MB | PT400 |
+| Pushes per owner | 120 and 100 MB per minute (a window of one minute that starts at the first push after the last one ended) | PT429, `explain()` says syncing pauses for a minute |
+| Synced vaults per account | 20 (the profile row is locked while they are counted) | PT400 |
+| Image names in one `missing_blobs` | 5000 | PT400 |
+| `pull` | 200 docs by default, at most 500, and about 4 MB of text (one doc is always sent) | |
+
+A conflict now comes back as `{ id, rev, seq }`: the app pulls the server copy itself (the engine only counts conflicts), and 500
+conflicts used to send back up to 3 GB. `pull` counts its 4 MB window with `octet_length`, which does not unpack a stored text:
+on 120 docs of 0.5 MB (59 MB stored) it went from 210 ms to 9 ms with the same answer. `delete_vault` takes the same locks as a push, in the
+same order (the vault, then the owner's profile row); before, a push to another vault of the same owner could commit between its recount and
+its update and its bytes were lost from `used_bytes`. The rate counters (`push_window`, `push_count`, `push_bytes`) are on `profiles`, per owner.
+
+## Review of the functions (plan 04, A4, 2026-12-02)
+
+Who can call them: nobody without a sign-in (PT401), nobody who is not a member of the scope (PT403), and nothing for a scope whose owner is not on
+the paid tier (PT402), all before any work. So the caller to think about is a signed-in, paying account that sends the worst thing it can.
+
+| Function | What a hostile caller could make it do | Now |
+|---|---|---|
+| `ensure_profile` | one upsert on its own row | fine (accounts come from Neon Auth, see below) |
+| `create_vault` | any number of vaults | 20 per account |
+| `list_scopes` | grows with the vaults | bounded by that |
+| `pull` | look at 500 docs of 6 MB (3 GB) and unpack all of them to send 4 MB | bytes, not characters: no unpacking of what is not sent |
+| `push` | 500 changes of 6 MB; the same doc twice; ids of 200 characters of anything; free empty rows; whole docs sent back as conflicts; any number of pushes | all of those closed (table above) |
+| `get_rev`, `get_blob` | read one row of at most 6 or 8 MB | fine |
+| `missing_blobs` | any number of names, one lookup each | 5000 |
+| `put_blob` | an 8 MB image per call, free per row | row cost; an existing name returns before any lock |
+| `delete_vault` | delete up to 250 MB in one statement; raced with pushes | the lock order above |
+
+Not changed, and why:
+- **Reads have no rate limit** (`pull`, `get_rev`, `get_blob`). A paying account that loops on `pull` costs Neon data transfer, which the
+  free plan limits [M, check the amount in the console]. A counter on a read path means a write per read and a hot row; the callers are paying,
+  named accounts, so the remedy is `update sync.profiles set tier = 'free' where email = '...'` and watching the project's consumption in the
+  Neon console. Revisit when real payments arrive.
+- **A refused push is not counted**, because the refusal rolls the counter back with the rest. It costs at most one push of work (16 MB).
+- **The row cost of 256 bytes is an estimate** (row header, key and the two indexes), to be checked on a big vault with
+  `pg_total_relation_size` (plan 04, B2).
+- **The counters are per owner.** When sharing comes (D1) a member's pushes use the owner's allowance; decide then whether it should be per caller.
+- Not tested: the `delete_vault` lock order against a push at the same time (the SQL tests run in one transaction). The Data API's own cap
+  on a request body is not known [M]; the functions cap a push at 16 MB themselves.
+
+Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothing is delivered):
+- **Code requests:** 9 in 11 seconds were accepted, the 10th got 429 with `Retry-After: 50`. Another address was refused straight after, so the
+  limit is on the source or on the endpoint as a whole (one source cannot tell which). If it is the endpoint as a whole, anyone can stop new
+  sign-ins for a minute at a time; a device that is signed in (7 days) is not affected.
+- **Wrong codes:** three wrong tries lock the code (403 `TOO_MANY_ATTEMPTS`, then it is gone and a try says invalid). With about 9 codes
+  a minute and 3 tries each, one source makes about 27 guesses a minute at a six-digit code: about 4 % a day against one known address, and
+  more with more sources. Fine in the testing phase (a free account has nothing on the server); before real users ask Neon whether the code
+  length, the tries or the rate can be set, or sign-in needs another check.
+- **Password sign-up is on.** `get_neon_auth_config` shows `email_password` enabled with sign-up allowed and no email verification, and the
+  app only uses the email code. Someone could sign up with another person's address and their own password; when that person later signs in
+  with a code Neon Auth finds the account that already has their address, so the first person can sign in with the password and reach the
+  notes. Not exercised (it would make an account on the live project). Fix: turn email and password off (`update_auth_email_and_password`),
+  and the unused Google (shared credentials) and organization plugins too; then sign in once with a code to check that the code flow does not
+  need it. This is an owner decision: it changes how the project signs people in. Sharing (D1) also depends on the email being proven.
 
 ## Tests
 
 `tests/sync.test.sql` runs the functions as made-up users (it sets the same `request.jwt.claims` the Data API sets) and removes what it made.
 Run it on a **branch**, never by hand on `main`: make a branch of the project, apply the migrations to it, then run the file with
 `psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql` or, as was done on 2026-12-01, through the Neon tools
-(`run_sql_transaction` with the three helper functions and the `do` block as separate statements). It stops at the first error that starts
-with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes, non-members, revisions, images, the limit, `delete_vault`, the
-counter against `recount`, and who may call the functions and read the tables.
+(`run_sql_transaction` with the three helper functions and the `do` block as separate statements; it passed on a branch and again on
+2026-12-02 for 003). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
+doc ids, non-members, revisions, images, the limit and the row cost, the push rate, the 20 vaults, `delete_vault`, the 4 MB window of
+`pull` in bytes, the counter against `recount`, and who may call the functions and read the tables. To call the functions by hand as a
+test user (a timing, say) use `run_sql_transaction` with `select set_config('request.jwt.claims', '{"sub":"test-x"}', true)` as its first
+statement; setting it from inside a function in a single `run_sql` call gave PT401.
 
 ## Settings that are not in a file
 

@@ -20,6 +20,10 @@ export class ApiError extends Error {
   get overQuota() {
     return this.status === 413;
   }
+  /** Too many pushes or too many bytes in the last minute (PT429): nothing of the push was stored, and the next sync goes on. */
+  get tooBusy() {
+    return this.status === 429;
+  }
 }
 
 export type Tier = "free" | "paid";

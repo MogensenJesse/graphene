@@ -53,6 +53,8 @@ export function explain(err: unknown): string {
       return "Sync is a paid feature, and this account is on the free plan.";
     if (err.overQuota)
       return "Your synced notes are over the storage limit, so nothing new was sent. Nothing is lost here: delete what you no longer need and it syncs again.";
+    if (err.tooBusy)
+      return "A lot of changes were sent in a short time, so syncing is paused for a minute. It goes on by itself.";
     if (err.status === 403)
       return "This account no longer has access to this synced vault.";
     return `The sync service refused: ${err.message}`;

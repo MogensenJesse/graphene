@@ -296,3 +296,16 @@ test("the storage-limit refusal is recognised, and the profile and delete calls 
     p_scope: "scope-1",
   });
 });
+
+test("the push-rate refusal is recognised", async () => {
+  const s = scripted(
+    reply({ code: "PT429", message: "too many changes" }, 429),
+  );
+  const err = await createApi(s.http, tokenOf().token, () => {})
+    .remote("s")
+    .push([])
+    .catch((e) => e);
+  assert.ok(err instanceof ApiError);
+  assert.equal(err.tooBusy, true);
+  assert.equal(err.overQuota, false);
+});

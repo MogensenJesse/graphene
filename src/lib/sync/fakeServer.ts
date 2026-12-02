@@ -1,6 +1,6 @@
 // src/lib/sync/fakeServer.ts
-// An in-memory server for the tests: the same rules as server/migrations/001_sync.sql (revision check, seq, kept old revisions,
-// tombstones). Not part of the app.
+// An in-memory server for the tests: the same rules as server/migrations (revision check, seq, kept old revisions, tombstones, doc ids,
+// the storage limit). It counts characters and not rows, and has no rate limit. Not part of the app.
 import { ApiError } from "./neonApi";
 import type { Change, PushResult, Remote, RemoteDoc } from "./types";
 
@@ -41,6 +41,13 @@ export class FakeServer {
         this.beforePush?.();
         this.beforePush = undefined;
         const res: PushResult = { accepted: [], conflicts: [] };
+        // What the server refuses outright (migration 003): a bad doc id, and the same doc twice in one push
+        const seen = new Set<string>();
+        for (const c of changes) {
+          if (seen.has(c.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(c.id))
+            throw new ApiError("bad change", 400, "PT400");
+          seen.add(c.id);
+        }
         const before = {
           docs: new Map(this.docs),
           revs: new Map(this.revs),
