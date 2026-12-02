@@ -106,4 +106,6 @@ export interface SyncReport {
   merged: number;
   /** Notes made from a clash on the same lines. */
   copies: number;
+  /** Pictures left out because they are over what the server takes: the notes that use them still went up. */
+  skippedImages: number;
 }

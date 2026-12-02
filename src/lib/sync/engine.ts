@@ -21,6 +21,9 @@ import type {
 const DELETED = "";
 
 const MAX_ROUNDS = 5;
+// What the server takes for one picture, in base64 characters (server/migrations/003_hardening.sql). A bigger one is left out: sending it
+// would only be refused, and a refusal stopped every other change of the vault too
+const MAX_IMAGE = 8_000_000;
 const PUSH_COUNT = 100;
 const PUSH_BYTES = 3_000_000;
 
@@ -50,7 +53,14 @@ export async function syncVault(
   { remote, local, newId }: SyncDeps,
   state: SyncState,
 ): Promise<SyncReport> {
-  const report: SyncReport = { pulled: 0, pushed: 0, merged: 0, copies: 0 };
+  const report: SyncReport = {
+    pulled: 0,
+    pushed: 0,
+    merged: 0,
+    copies: 0,
+    skippedImages: 0,
+  };
+  const tooBig = new Set<string>();
 
   const known = (kind: DocKind, rev: number, payload: string) =>
     sha256(local.normalize(kind, payload)).then((hash) => ({
@@ -149,7 +159,11 @@ export async function syncVault(
     if (names.length === 0) return;
     for (const name of await remote.missingBlobs(names)) {
       const data = await local.readImage(name);
-      if (data !== null) await remote.putBlob(name, data);
+      if (data === null) continue;
+      if (data.length > MAX_IMAGE) {
+        tooBig.add(name);
+        report.skippedImages = tooBig.size;
+      } else await remote.putBlob(name, data);
     }
   }
 

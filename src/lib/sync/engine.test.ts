@@ -140,6 +140,7 @@ test("a vault goes up from one device and comes down on another, paged", async (
     pushed: 0,
     merged: 0,
     copies: 0,
+    skippedImages: 0,
   });
   assert.equal((await b.sync()).pushed, 0);
 });
@@ -639,7 +640,13 @@ test("a first upload does not come back down, and the vault is not read again fo
   assert.equal((await syncVault(counting, a.v.state)).pushed, 250);
   assert.equal(a.v.state.cursor, 250);
   const again = await syncVault(counting, a.v.state);
-  assert.deepEqual(again, { pulled: 0, pushed: 0, merged: 0, copies: 0 });
+  assert.deepEqual(again, {
+    pulled: 0,
+    pushed: 0,
+    merged: 0,
+    copies: 0,
+    skippedImages: 0,
+  });
   assert.equal(sent, 0);
 });
 
@@ -675,4 +682,27 @@ test("a change another device got in between our batches is still pulled", async
   assert.equal(r.pulled, 1); // b's note; its own two are known
   assert.equal(a.v.note("other").body, "from b");
   assert.equal(a.v.state.cursor, 3);
+});
+
+test("a picture over the server's limit is left out, and the notes of the vault still sync", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  a.v.put("big", { body: "![](attachments/BigImage01.png)" });
+  a.v.put("small", { body: "![](attachments/SmallImg01.png)" });
+  a.v.put("other", { body: "text" });
+  a.v.images.set("BigImage01.png", "x".repeat(8_000_001));
+  a.v.images.set("SmallImg01.png", "QUJD");
+  const r = await a.sync();
+  assert.equal(r.pushed, 3); // the note that uses the big picture went up too
+  assert.equal(r.skippedImages, 1);
+  assert.equal(server.docs.size, 3);
+  assert.ok(server.blobs.has("SmallImg01.png"));
+  assert.ok(!server.blobs.has("BigImage01.png"));
+  // it is not sent again, and an edit of another note is not held back by it
+  a.v.edit("other", (p) => ({ ...p, body: "changed" }));
+  a.v.edit("big", (p) => ({ ...p, body: `${p.body} edited` }));
+  const again = await a.sync();
+  assert.equal(again.pushed, 2);
+  assert.equal(again.skippedImages, 1);
+  assert.equal(server.docs.get("other")?.rev, 2);
 });

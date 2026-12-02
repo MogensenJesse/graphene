@@ -93,6 +93,9 @@ export function VaultSync({ vault, missing, onOpenAccount }: VaultSyncProps) {
       {scope !== null && status.state === "idle" && status.at !== null && (
         <p className="settings__muted">Synced at {clock(status.at)}.</p>
       )}
+      {scope !== null && status.state === "idle" && status.message && (
+        <p className="settings__muted">{status.message}</p>
+      )}
       {message && (
         <p className="settings__error" role="alert">
           {message}

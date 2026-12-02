@@ -96,6 +96,33 @@ test("a sync uploads, records the time, and only a sync that wrote into the vaul
   off();
 });
 
+test("a picture over the limit is named in the status, which stays idle", async () => {
+  const vault = new FakeIo();
+  vault.note("a1", { body: "![](attachments/BigImage01.png)" });
+  vault.images.set("BigImage01.png", "x".repeat(8_000_001));
+  vault.state = state();
+  h.ios.set("/a", vault);
+  const report = await service.syncVaultNow("/a");
+  assert.equal(report?.skippedImages, 1);
+  assert.equal(service.getStatus("/a").state, "idle");
+  assert.match(
+    service.getStatus("/a").message ?? "",
+    /One picture is over 6 MB/,
+  );
+  assert.match(service.tooBigImages(3), /3 pictures are over 6 MB/);
+  // a sync that finds nothing to do leaves the note where it is
+  await service.syncVaultNow("/a");
+  assert.match(
+    service.getStatus("/a").message ?? "",
+    /One picture is over 6 MB/,
+  );
+  // the next sync that does something else clears it
+  vault.images.clear();
+  vault.note("a1", { body: "no picture" });
+  await service.syncVaultNow("/a");
+  assert.equal(service.getStatus("/a").message, null);
+});
+
 test("a call during a sync asks for one more pass, not a second run", async () => {
   const vault = new FakeIo();
   vault.state = state();

@@ -16,7 +16,7 @@ export interface SyncStatus {
   state: "idle" | "syncing" | "error";
   /** When the last sync finished well (ms since 1970), or null. */
   at: number | null;
-  /** The sentence for the person when `state` is "error". */
+  /** The sentence for the person when `state` is "error" (or a note beside "idle": what was left out). */
   message: string | null;
 }
 
@@ -45,6 +45,12 @@ export const onApplied = (listener: Applied) => {
   appliedListeners.add(listener);
   return () => void appliedListeners.delete(listener);
 };
+
+/** What a finished sync says when it left pictures out (see MAX_IMAGE in engine.ts). */
+export const tooBigImages = (n: number) =>
+  n === 1
+    ? "One picture is over 6 MB and is not synced; the notes that use it are."
+    : `${n} pictures are over 6 MB and are not synced; the notes that use them are.`;
 
 /** The sentence for a failure; what the person can do is in it. */
 export function explain(err: unknown): string {
@@ -120,7 +126,20 @@ async function once(vault: string): Promise<SyncReport | null> {
       },
       state,
     );
-    setStatus(vault, { state: "idle", at: Date.now(), message: null });
+    // The note about left-out pictures stays through syncs that do nothing (the one that sent the note is followed by one that
+    // finds nothing to send), and goes with the next sync that does something
+    const quiet =
+      report.pulled + report.pushed + report.merged + report.copies === 0;
+    setStatus(vault, {
+      state: "idle",
+      at: Date.now(),
+      message:
+        report.skippedImages > 0
+          ? tooBigImages(report.skippedImages)
+          : quiet && before.state === "idle"
+            ? before.message
+            : null,
+    });
     if (report.pulled + report.merged + report.copies > 0)
       for (const listener of appliedListeners) listener(vault, report);
     return report;
