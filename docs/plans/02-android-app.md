@@ -89,11 +89,11 @@ Consequences:
 | dialog, clipboard-manager, opener | work [V] | keep; do not rely on a folder picker |
 | fs | works with access limited to the app folders [V] | scope it to the app-data directory, which is where the vault lives |
 | deep-link | works [V] | needed later for sign-in, see document 03 |
-| updater | not available [V] | already `cfg`-guarded; hide `useUpdater`, `UpdateDialog` and the About "check for updates" on Android |
-| window-state, single-instance | not available [V] | already guarded |
-| `WindowControls`, `data-tauri-drag-region` | not applicable | `WindowControls` is not rendered on Android (done); the drag-region attribute is still in the markup, where it does nothing |
-| `getCurrentWindow().onFocusChanged` (used by `useVaultRefresh`, `useTasks`, `App`) | not meaningful | replace with the page `visibilitychange` event and the app lifecycle |
-| Settings > AI assistants | the MCP server is a desktop, stdio tool | hide that tab on Android |
+| updater | not available [V] | ~~already `cfg`-guarded; hide `useUpdater`, `UpdateDialog` and the About "check for updates" on Android~~ |
+| window-state, single-instance | not available [V] | ~~already guarded~~ |
+| `WindowControls`, `data-tauri-drag-region` | not applicable | ~~`WindowControls` is not rendered on Android (done)~~; the drag-region attribute is still in the markup, where it does nothing |
+| `getCurrentWindow().onFocusChanged` (used by `useVaultRefresh`, `useTasks`, `App`) | not meaningful | ~~replace with the page `visibilitychange` event and the app lifecycle~~ |
+| Settings > AI assistants | the MCP server is a desktop, stdio tool | ~~hide that tab on Android~~ |
 
 WebView notes: the CSS Custom Highlight API (used by find-in-note) is Baseline 2025 [V]; container queries, `inert`, `showPicker`
 and `backdrop-filter` are fine on current WebViews [M]. The acrylic window and custom title bar do not exist on Android.
@@ -105,18 +105,18 @@ The app is built for mouse and keyboard today, so these are real work, not polis
 - **Sidebar becomes a drawer.** It already floats over the note below 800 px [C]; add a swipe-in gesture and a visible menu button.
   On a phone this is replaced by "Phone navigation" below (a full-screen list instead of a drawer); the floating drawer stays for 600 to
   800 px.
-- **Right-click menus become long-press plus visible "..." buttons.** There are 26 `onContextMenu` sites [C]; a long press opens the same
-  menu, and a row's "..." is drawn at rest on a touch screen (done).
-- **Drag and drop:** the menus have "Move to..." and "Move up / Move down" for notes, folders, tasks, lists and groups. **Touch dragging done
+- ~~**Right-click menus become long-press plus visible "..." buttons.** There are 26 `onContextMenu` sites [C]; a long press opens the same
+  menu, and a row's "..." is drawn at rest on a touch screen (done).~~
+- ~~**Drag and drop:** the menus have "Move to..." and "Move up / Move down" for notes, folders, tasks, lists and groups. **Touch dragging done
   2026-11-26** (audit #7): a finger that rests on a row for 400 ms picks it up, and one that lifts without moving gets the row's menu, so a
-  long press still opens it. See "Round 6" in the audit for how it works and what was checked.
-- **Soft keyboard:** **done 2026-11-26** (audit #1 and #6): the textarea editor stays above the keyboard, with the formatting toolbar
+  long press still opens it. See "Round 6" in the audit for how it works and what was checked.~~
+- ~~**Soft keyboard:** **done 2026-11-26** (audit #1 and #6): the textarea editor stays above the keyboard, with the formatting toolbar
   sitting just above it. `MainActivity` pads the content view by the IME inset; the `interactive-widget` meta was not tried (a runtime
   change of it did nothing, and the WebView does not resize by itself). Landscape with the keyboard up leaves about 3 lines (the title
   bar and word count hide while typing). One Tauri Android report found `visualViewport` did not change and `adjustResize` did not help, and needed a Kotlin
   window-insets fix [V, single report], so treat this as the riskiest item. Also check that `execCommand`-based undo works in the
-  Android WebView [M].
-- **Targets and tooltips:** 44 px minimum touch targets; tooltips do not exist on touch, so labels must not depend on them.
+  Android WebView [M].~~
+- ~~**Targets and tooltips:** 44 px minimum touch targets; tooltips do not exist on touch, so labels must not depend on them.~~
 - **Share target** ("Save to Graphene" from other apps): via a community share-target plugin or a small Kotlin intent filter [V].
   Useful, but after the basics.
 - **Quick capture and widgets:** native Kotlin writing into an inbox note. Deferred.
@@ -238,21 +238,21 @@ keyboard), and #3 for good (Copy, folder and the other header buttons move into 
 
 **What it needs:**
 
-- A phone layout mode in `App.tsx` (the `COMPACT_QUERY` / `floating` logic): the list screen is the `Sidebar` content at full width as the
+- ~~A phone layout mode in `App.tsx` (the `COMPACT_QUERY` / `floating` logic): the list screen is the `Sidebar` content at full width as the
   main view, not an overlay, so `SidebarToggle`, the scrim and the drawer state (`listShowing` in `usePhoneNav` now means "the list is showing") are not used the drawer way there; a note, the editor, the Trash and the
-  Settings are screens above it.
-- A bottom bar component, a search field in the list (the palette stays for the other layouts), the "+" button, and a `[...]` menu of
+  Settings are screens above it.~~
+- ~~A bottom bar component~~, a search field in the list (the palette stays for the other layouts), ~~the "+" button~~, and a `[...]` menu of
   the list screen (Settings, Trash, Vaults, New code, New folder).
-- A note header for the phone: a back arrow in place of the toggle, the title, Edit or Done, and one `[...]` menu that holds `moreEntries`,
-  Copy and the folder (the chip goes). `useBack` registers the note and editor screens, so Back goes note to list and list out of the app.
-- The tasks screens: the Tasks pane and the details pane as full screens (the details pane already floats below 739 px).
+- ~~A note header for the phone: a back arrow in place of the toggle, the title, Edit or Done, and one `[...]` menu that holds `moreEntries`,
+  Copy and the folder (the chip goes). `useBack` registers the note and editor screens, so Back goes note to list and list out of the app.~~
+- ~~The tasks screens: the Tasks pane and the details pane as full screens (the details pane already floats below 739 px).~~
 - Verified on the emulator in the default, small, landscape and 1.3x font conditions, as the audit was.
 
 **Still open:**
 
 - What "+" does on the Tasks list screen: add a task (to the last used list) or make a new list.
 - The exact contents of the list screen's `[...]` menu, (the vault switcher is the header chip's menu: decided and built with the vaults).
-- Whether the bottom bar hides while the keyboard is up (the editor needs the room; it probably must).
+- ~~Whether the bottom bar hides while the keyboard is up (the editor needs the room; it probably must).~~
 - Swipe between the two tabs, or from the note edge for Back: after the basics.
 
 **Order of work:** the editor first (done 2026-11-26: the keyboard resize, the toolbar above the keyboard with undo, redo and indent: audit #1 and
@@ -261,7 +261,7 @@ without a `[...]` menu); what is left is the list's `[...]` menu and the search 
 
 ## Code changes outside the UI
 
-- Create the vault in app-private storage on first run, with no vault picker (done). `allow_vault_folders` still runs on mobile: it allows the
+- ~~Create the vault in app-private storage on first run, with no vault picker (done).~~ `allow_vault_folders` still runs on mobile: it allows the
   app data folder and any vault path in `config.json` that `is_safe_vault_path` accepts (absolute, not the root, no `..`).
 - A platform adapter for the few desktop-only calls above (focus and lifecycle, updater, window controls).
 - The Rust `scan_vault` command (`src-tauri/src/vault_scan.rs`) works on Android unchanged: it uses plain paths in
@@ -288,15 +288,15 @@ of the logo's size: `android_fg_scale` in the manifest did not shrink it, and at
 
 These steps follow Tauri's Android documentation; the exact flags should be confirmed when the project is initialised [M].
 
-1. `tauri android init`, then set `minSdkVersion` 31 in the generated Gradle project.
+1. ~~`tauri android init`, then set `minSdkVersion` 31 in the generated Gradle project.~~
 2. Build a release APK with `tauri android build --apk` (the Play Store flow uses an `.aab`; Tauri derives the `versionCode` from the
    app version [V]).
 3. Sign it with a keystore kept outside the repository, the same way the updater's private key is kept (`%USERPROFILE%\.tauri\`).
    CI would use secrets; do not commit the keystore or its password.
-4. Done (2026-12-01): the `android` job in `.github/workflows/release.yml` builds the APK on a `v*` tag, signs it with the release key
+4. ~~Done (2026-12-01): the `android` job in `.github/workflows/release.yml` builds the APK on a `v*` tag, signs it with the release key
    (the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`; the keystore is in `~/.android/` and backed up by the
-   owner) and attaches it to the draft release. A debug build (the debug key) cannot be updated by it, or the other way round.
-5. Install on a test phone with `adb install -r graphene.apk`, or download the APK and allow "install unknown apps" for the browser.
+   owner) and attaches it to the draft release. A debug build (the debug key) cannot be updated by it, or the other way round.~~
+5. ~~Install on a test phone with `adb install -r graphene.apk`, or download the APK and allow "install unknown apps" for the browser.~~
 6. Keep the Android app id stable. Google's developer verification for sideloaded apps started in Brazil, Indonesia, Singapore and
    Thailand on 2026-09-30 and goes global in 2027, with a limited-distribution account for up to 20 devices [V]. Register the app id
    before the testing circle grows.
@@ -327,10 +327,10 @@ organisation account is exempt [V]. F-Droid is plausible because the repository 
 
 ## Open items
 
-1. Single default vault on Android at first, or the multi-vault switcher too? Decided 2026-11-27: several private vaults ("Vaults on a phone").
+1. ~~Single default vault on Android at first, or the multi-vault switcher too? Decided 2026-11-27: several private vaults ("Vaults on a phone").~~
 2. Do we want an SAF export or mirror folder before sync exists, or is a "share a .zip" export enough for testers?
 3. Which share-target approach (community plugin or a small Kotlin intent filter)?
-4. When to add the signed-APK CI job: decided and built 2026-12-01 (see "Build, sign and sideload", step 4).
+4. ~~When to add the signed-APK CI job: decided and built 2026-12-01 (see "Build, sign and sideload", step 4).~~
 5. Whether the sideload developer-verification rules affect the tester group (check before widening it).
 6. Phone navigation: built (see "Phone navigation"). Still open: a "+" on the Tasks list screen, whether the list needs a `[...]` menu at
    all, a live search field, swipes. The bottom bar hides while a field has the focus.

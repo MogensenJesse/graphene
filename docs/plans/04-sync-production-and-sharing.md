@@ -1,6 +1,8 @@
 # Sync: from working to production, and sharing
 
-Status: plan, nothing in it is built. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
+Status: in progress, checked 2026-12-02. Text struck through is done; text left plain is open or done only in part (the headings say
+which). Open: A1 step 3 and the sign-in check on the Windows release app and the phone, A3's measurement, A5 on the real phone and in CI,
+what B1 to B3 list as not run, B6, C2 to C5, C6's measurement, and all of phase D. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
 live Neon project (see "What was built" in [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md)).
 
 Out of scope on purpose: **payments** (provider, price, webhooks, what a lapsed plan does after a grace period). The plan flag stays
@@ -39,14 +41,14 @@ Answered by the owner on 2026-12-01.
 
 ### A1. Real email for the sign-in codes (S) — steps 1 and 2 done, 4 done on the emulator (2026-12-01/02), 3 and the rest of 4 open
 Neon Auth's shared sender is for development only [C: `server/README.md`].
-1. Owner: make a Resend account and add a **sending subdomain** (for example `mail.<domain>`) in Resend, then copy the DNS records Resend
+1. ~~Owner: make a Resend account and add a **sending subdomain** (for example `mail.<domain>`) in Resend, then copy the DNS records Resend
    shows into the domain's DNS at Versio (an MX and a TXT for SPF on the subdomain, a TXT for DKIM, and optionally a TXT `_dmarc`). Versio
    only holds DNS, so this is the whole job there. The website's own records (for Vercel) are separate and do not clash with these.
-   Resend's "Verify" turns green once the records are seen (minutes to a few hours).
-2. Owner: make a Resend API key. Set it as Neon Auth's email provider with `update_auth_email_provider` as `standard` SMTP: host
+   Resend's "Verify" turns green once the records are seen (minutes to a few hours).~~
+2. ~~Owner: make a Resend API key. Set it as Neon Auth's email provider with `update_auth_email_provider` as `standard` SMTP: host
    `smtp.resend.com`, port 465, username `resend`, the API key as password, sender `noreply@mail.<domain>` named "Graphene" [M: Resend's
    SMTP settings are from memory, check them on Resend's page]. Send the test mail (`send_auth_test_email`) and check the code's lifetime and
-   the sign-in rate limits Neon Auth applies. The key is given to the tool, never written into the repo.
+   the sign-in rate limits Neon Auth applies. The key is given to the tool, never written into the repo.~~
 3. Rewrite the mail text so it says what the code is for and that it can be ignored.
 4. Run the sign-in once from the release app with an address that is not a test account, and from the phone.
 Done when: a stranger's address receives a code within seconds and signs in. The `@graphene.test` accounts stop being needed.
@@ -73,13 +75,13 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
 ### A2. Session in the OS keychain (M) — done 2026-12-02
 The session cookie lives in `localStorage` under `graphene.syncSession` [C: `src/lib/sync/account.ts`]. A cookie valid for 7 days that
 any script in the page can read is the weakest point of the build.
-1. **Spike:** pick the storage. Windows Credential Manager and the Android Keystore both need a plugin or a small Rust command.
-   `tauri-plugin-keyring-store` was named in plan 03's sources and has to be checked for Android and for Tauri 2.12 [M].
-2. Put reads and writes of the session behind one small async interface in `account.ts` (today it is synchronous because `getSession`
-   is called from `tokenSource`; keep a memory copy, load it once at start, write through).
-3. Move an existing `localStorage` session into the keychain on first start and remove it from `localStorage`.
-4. Test: unit test of the interface with a fake; live test that sign-in, restart and sync work on Windows and on the phone.
-Done when: no cookie is in `localStorage`, and a restart keeps the person signed in on both platforms.
+1. ~~**Spike:** pick the storage. Windows Credential Manager and the Android Keystore both need a plugin or a small Rust command.
+   `tauri-plugin-keyring-store` was named in plan 03's sources and has to be checked for Android and for Tauri 2.12 [M].~~
+2. ~~Put reads and writes of the session behind one small async interface in `account.ts` (today it is synchronous because `getSession`
+   is called from `tokenSource`; keep a memory copy, load it once at start, write through).~~
+3. ~~Move an existing `localStorage` session into the keychain on first start and remove it from `localStorage`.~~
+4. Test: ~~unit test of the interface with a fake;~~ live test that sign-in, restart and sync work on Windows and on the phone.
+~~Done when: no cookie is in `localStorage`, and a restart keeps the person signed in on both platforms.~~
 
 Spike result (2026-12-02): `tauri-plugin-keyring-store` 0.3.2 covers both platforms but is a Stronghold-style vault (about 20 commands, BIP39 and
 Ed25519, Argon2), one author, six months old, so it was not used. `src-tauri/src/session_store.rs` has three commands (`session_get`,
@@ -111,31 +113,31 @@ doc, so a note can cost 30 times its size [C: `001_sync.sql`]. The free plan has
 1. **Measure first:** use `scripts/gen-synthetic-vault.mjs` to make a vault of a realistic size, edit notes many times through the
    app's sync, and read the real bytes per account from `pg_total_relation_size` and `sum(length(payload))`. This sets the default in
    question 2.
-2. Migration 002: `sync.profiles.quota_bytes` (default from step 1) and `sync.usage(owner_id, bytes)`. `push` and `put_blob` add the
+2. ~~Migration 002: `sync.profiles.quota_bytes` (default from step 1) and `sync.usage(owner_id, bytes)`. `push` and `put_blob` add the
    size of what they store (payload, each stored revision, image) and refuse with a new code `PT413` when the owner's total would pass
-   the quota; deletes and pruned revisions subtract. The owner of a share pays for the share, not the editor.
+   the quota; deletes and pruned revisions subtract. The owner of a share pays for the share, not the editor.~~
 3. Revision coalescing (question 3): in `push`, when the previous revision is by the same user and under 10 minutes old, overwrite it
    instead of inserting a new `doc_revs` row.
-4. A function `usage()` for the app: bytes used and the limit.
-5. App: `explain()` in `service.ts` gets a sentence for `PT413` ("Your synced notes are over the limit. Free some space or…"), and
-   the Account panel shows "12 MB of 250 MB used".
-6. Test: SQL test (A4) that a push over the limit is refused and nothing was partly stored; `neonClient.test.ts` for the new code;
-   `fakeServer.ts` follows the same rule so engine tests can cover "quota refused mid-sync" (the sync must stop cleanly and keep its state).
+4. ~~A function `usage()` for the app: bytes used and the limit.~~
+5. ~~App: `explain()` in `service.ts` gets a sentence for `PT413` ("Your synced notes are over the limit. Free some space or…"), and
+   the Account panel shows "12 MB of 250 MB used".~~
+6. ~~Test: SQL test (A4) that a push over the limit is refused and nothing was partly stored; `neonClient.test.ts` for the new code;
+   `fakeServer.ts` follows the same rule so engine tests can cover "quota refused mid-sync" (the sync must stop cleanly and keep its state).~~
 Built: the limit and counter, the refusal (PT413, nothing stored), the revision byte cap, `delete_vault`, usage in `ensure_profile` (instead of a separate `usage()`), the sentence in `explain()` and the "Storage" line in Account, the same rule in `fakeServer.ts` and an engine test that a refused push resumes. Later (003, A4): a row also costs 256 bytes in the limit, and the delete of a doc is never refused for space. Not built: revision coalescing (see decision 3), a button for `delete_vault` in the app (it belongs with C5), and measuring a big edited vault (B2).
-Done when: a test account cannot go past its limit by any route (done in the SQL tests), and the number shown in Account matches the database (done).
+~~Done when: a test account cannot go past its limit by any route (done in the SQL tests), and the number shown in Account matches the database (done).~~
 
 ### A4. Server tests and a review of the functions (M) — done 2026-12-02 (migration 003, and the Neon Auth settings below)
 `search_path` is empty on every function [C]. Not yet checked: who may call them, and nothing re-runs these checks when the SQL changes.
-1. **Checked live (2026-12-01):** the Data API roles are `anonymous` and `authenticated`, and each of the nine functions is executable by the owner and `authenticated` only. `PUBLIC` does not hold `EXECUTE`, so migration 001 already did what this step asked. Keep it that way in migration 002 and test it.
-2. Done: `server/tests/sync.test.sql`, run on a Neon branch, that sets `role authenticated` and `request.jwt.claims` for three
+1. ~~**Checked live (2026-12-01):** the Data API roles are `anonymous` and `authenticated`, and each of the nine functions is executable by the owner and `authenticated` only. `PUBLIC` does not hold `EXECUTE`, so migration 001 already did what this step asked. Keep it that way in migration 002 and test it.~~
+2. ~~Done: `server/tests/sync.test.sql`, run on a Neon branch, that sets `role authenticated` and `request.jwt.claims` for three
    fake users and checks: free is refused (402), non-member is refused (403), no sign-in is refused (401), a stale `base_rev` returns a
    conflict, a push is all or nothing, `pull` pages by size, `get_rev` of a pruned revision gives null, the tables are not readable by
-   `authenticated`, and (A3) the quota. `server/README.md` says how to run it.
-3. A short written review of each function for: size and count limits on every input, loops that grow with data, and what a hostile
-   client can make the database do (one push of 500 maximum-size docs, a pull of a huge scope). Fix what it finds in migration 002.
-4. Rate limits: the Data API has none per user [M]. Decide from the review whether `push` needs a cheap counter per user per minute
-   in the database, or whether Neon's own limits are enough for this size.
-Done when: the test file passes on a fresh branch and again after migration 002, and the review is in `server/README.md`.
+   `authenticated`, and (A3) the quota. `server/README.md` says how to run it.~~
+3. ~~A short written review of each function for: size and count limits on every input, loops that grow with data, and what a hostile
+   client can make the database do (one push of 500 maximum-size docs, a pull of a huge scope). Fix what it finds in migration 002.~~
+4. ~~Rate limits: the Data API has none per user [M]. Decide from the review whether `push` needs a cheap counter per user per minute
+   in the database, or whether Neon's own limits are enough for this size.~~
+~~Done when: the test file passes on a fresh branch and again after migration 002, and the review is in `server/README.md`.~~
 
 Result (2026-12-02): the review is in `server/README.md` ("Review of the functions") and its fixes are migration `003_hardening.sql`, applied
 to a branch (the whole test file passes) and then to `main`: a row costs 256 bytes in the limit, doc ids `[A-Za-z0-9_-]{1,64}`, one change
@@ -155,8 +157,8 @@ reads no (see the README for why and what to do instead). Not done:
 ### A5. Android build and phone check (M) — build and emulator done 2026-12-01 and 02, the real phone and CI open
 The release workflow already builds the APK in CI (`.github/workflows/release.yml`, job `android`) [C]. `tauri-plugin-http` pulls in
 `ring`, which has not been compiled for Android [M].
-1. Run the workflow's Android build from a branch without a tag (manual dispatch or a local `npx tauri android build --apk --target
-   aarch64`) and fix what fails (NDK, `ring`, TLS roots).
+1. ~~Run the workflow's Android build from a branch without a tag (manual dispatch or a local `npx tauri android build --apk --target
+   aarch64`) and fix what fails (NDK, `ring`, TLS roots).~~
 2. Install on the emulator and on the OnePlus phone (the recipes are in the project's Android notes) and run the whole sign-in and sync
    path, including **Add synced vault**, which on Android makes a new vault of its own.
 3. Check: resume from the background triggers a sync (`onAppFocus` uses `visibilitychange` on Android); the Back key closes the
@@ -188,15 +190,15 @@ pixel ratio of 3, system font scale 1.3, the debug APK, a made-up account set to
 
 ## Phase B: show it works with more than a happy path
 
-### B1. Live test matrix (M)
+### B1. Live test matrix (M) — done 2026-12-02 except the rows listed as not run
 Run in the release app and on the phone against the live project, with real files, and record each result in a note in the shared
 notes folder. Each row is one scenario, run until the vault and the server agree.
-- Folders: create, rename, move a folder with notes, delete a folder, reorder. Folder docs and note `folderId`s must end up equal.
-- Notes: rename (the file name changes), edit on both devices at different lines, the same line (a conflict copy appears with the right title), delete on one and edit on the other (note stays in Trash with the edit).
-- Tasks: add, step, due date, move between lists, delete a list, edit the same task field on both devices (local wins ties).
+- ~~Folders: create, rename, move a folder with notes, delete a folder, reorder. Folder docs and note `folderId`s must end up equal.~~
+- Notes: rename (the file name changes), ~~edit on both devices at different lines, the same line (a conflict copy appears with the right title), delete on one and edit on the other (note stays in Trash with the edit)~~.
+- Tasks: ~~add~~, step, due date, move between lists, ~~delete a list~~, edit the same task field on both devices (local wins ties).
 - Images: paste on one device, the other shows it; a note with an image that is deleted.
-- Trash: delete, restore, empty on one device.
-- First sync of a vault that already has hundreds of notes, and of one that is empty.
+- ~~Trash: delete, restore, empty on one device.~~
+- ~~First sync of a vault that already has hundreds of notes, and of one that is empty.~~
 
 Result (2026-12-02, the Windows debug build and the emulator, one test account on both, a 60-note synthetic vault with 3 folders, 8
 task lists and 4 trashed notes; after every step both vault folders were compared file by file, folders included):
@@ -235,12 +237,12 @@ task lists and 4 trashed notes; after every step both vault folders were compare
 - Seen, left: a folder that a sync renames, moves or deletes leaves an empty `.trash/<old folder>/` directory on the receiving device
   (`deleteFolderDir` keeps what is left of a folder in the trash); trashed notes keep the folder name they had when they were trashed.
 ### B2. Big vault and slow network (M) — done 2026-12-02 except the throttled network
-1. Generate a vault of 5,000 notes with `gen-synthetic-vault.mjs`; time the first upload, the first download into an empty vault on
-   Windows and on the phone, and watch memory.
+1. ~~Generate a vault of 5,000 notes with `gen-synthetic-vault.mjs`; time the first upload, the first download into an empty vault on
+   Windows~~ and on the phone, ~~and watch memory~~.
 2. If the first download is slow (many IPC calls per note, one RPC per 200 docs [C]), raise the page size, read notes in larger
-   batches, and send images in parallel; show progress in the Account/Vaults row ("Syncing 1,200 of 5,000") through `SyncStatus`.
-3. Throttle the network (Windows: a network limiter; phone: weak signal) and make sure each call fails or finishes rather than
-   hanging: add a timeout to `appHttp` calls in `neonAuth.ts`.
+   batches, and send images in parallel; ~~show progress in the Account/Vaults row ("Syncing 1,200 of 5,000") through `SyncStatus`~~.
+3. Throttle the network (Windows: a network limiter; phone: weak signal) ~~and make sure each call fails or finishes rather than
+   hanging: add a timeout to `appHttp` calls in `neonAuth.ts`~~.
 
 Result (Windows debug build, `gen-synthetic-vault.mjs --preset 5k`: 5,000 notes, 500 in the trash, 8 task lists, 38 MB, which is 5,510
 docs and 41 MB of text on the server):
@@ -265,10 +267,10 @@ docs and 41 MB of text on the server):
   (and a doc with many revisions leaves gaps in `seq`). Tested with the fakes, not seen on a 5k vault again.
 - Not done: a throttled network (a limiter on Windows, weak signal on the phone).
 ### B3. Failure injection (S) — done 2026-12-02 with the fakes
-Cut the network mid-push; let the token expire during a long sync; close the app mid-sync; make the server answer 500 twice; unplug a
+~~Cut the network mid-push; let the token expire during a long sync; close the app mid-sync; make the server answer 500 twice;~~ unplug a
 vault's drive. Expected for each: no note lost or duplicated, state file consistent (`save` runs after each page and batch), the next
-sync finishes the job, and the Settings status says something true. Add `engine.test.ts` cases for the ones the fakes can reproduce
-(they already cover a lost answer and random runs).
+sync finishes the job, and the Settings status says something true. ~~Add `engine.test.ts` cases for the ones the fakes can reproduce
+(they already cover a lost answer and random runs).~~
 
 Result: five new cases in `engine.test.ts`, and the engine needed no change. A connection cut between two pushes (250 notes: 100 are up,
 the next sync sends the other 150); cut in the middle of a download (6 of 10 kept, the next sync finishes it, 10 writes in all); the
@@ -277,8 +279,8 @@ copy, 250 docs at revision 1); a local write that fails in the middle of a downl
 token that expires during a long sync is the 401 retry in `neonClient.test.ts`. Not run live: unplugging a vault's drive
 (`VaultLooksWiped` and the missing-folder bar are the existing answer).
 ### B4. The open editor and a sync (S) — done 2026-12-02
-Sync writes into the vault while a note is open: clean editor reopens on the new text; dirty editor shows the existing "changed
-outside Graphene" bar and loses nothing. Check both, and a sync that deletes the open note.
+~~Sync writes into the vault while a note is open: clean editor reopens on the new text; dirty editor shows the existing "changed
+outside Graphene" bar and loses nothing. Check both, and a sync that deletes the open note.~~
 
 Result (Windows debug build with the editor open, the emulator as the other device; a sync writes the vault like any program, so the
 existing `useVaultRefresh` path handles it):
@@ -290,9 +292,9 @@ existing `useVaultRefresh` path handles it):
 - The phone moved the open note to the Trash: after the sync the editor went to the empty state, nothing was written back, and the
   note is in `.trash` with the text last typed.
 ### B5. Plan changes (S) — done 2026-12-02
-Set a test account to free and back (`update sync.profiles set tier='free'`): sync stops with the "paid feature" sentence, nothing
+~~Set a test account to free and back (`update sync.profiles set tier='free'`): sync stops with the "paid feature" sentence, nothing
 local changes, re-enabling resumes with no duplicate notes. This is the only part of "what a lapsed plan does" that is not a payments
-decision.
+decision.~~
 
 Result: set to free, the vault showed the "paid feature" sentence, nothing local changed and nothing was uploaded; set back to
 paid, syncing resumed with no duplicate notes.
@@ -304,9 +306,9 @@ changelog text are right (the project's changelog style).
 ## Phase C: product polish for personal sync
 
 ### C1. Status where people look (S) — done 2026-12-02, with two changes (below)
-Today the state shows only in Settings. Add a small sync mark to the sidebar header (idle, syncing, error with the sentence on hover
+~~Today the state shows only in Settings. Add a small sync mark to the sidebar header (idle, syncing, error with the sentence on hover
 and click opening Account), a **Sync now** button in Account and in the vault row, and a notice when a sync made conflict copies
-(`SyncReport.copies` is already returned by `onApplied`'s source; pass it through). Reuse `reportNotice` and the toast patterns.
+(`SyncReport.copies` is already returned by `onApplied`'s source; pass it through). Reuse `reportNotice` and the toast patterns.~~
 Test: component state tests like the other `*.test.ts(x)` in `src/components`.
 
 Result: `SyncMark` (`src/components/sidebar/SyncMark.tsx`) sits in the header beside the vault switcher while the open vault has a status:
@@ -356,9 +358,9 @@ Needed because the data sits in the EU and the owner will collect email addresse
 ### C6. Cheaper polling (S) — done 2026-12-02 except the measurement of compute hours
 The 2-minute poll runs a full `pull` and keeps the free plan's compute awake [C]. Compute hours are the free plan's second limit.
 1. Measure the CU-hours of one idle window left open for a day.
-2. Add `head(scope)`: a function that returns only the scope's newest `seq` (one indexed read). `useSync` calls it first and runs the
-   full sync only when `seq` moved or the local files changed.
-3. Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).
+2. ~~Add `head(scope)`: a function that returns only the scope's newest `seq` (one indexed read). `useSync` calls it first and runs the
+   full sync only when `seq` moved or the local files changed.~~
+3. ~~Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).~~
 Done when: an idle open window costs about one tiny query per 10 minutes.
 
 Result: migration 004 (`server/migrations/004_head.sql`, `public.head(scope)`, tried on a branch and applied to `main`, see `server/README.md`).
@@ -470,10 +472,10 @@ member's notes are intact, and the personal scope picks up each detached folder 
 
 | Order | Step | Size | Needs |
 |---|---|---|---|
-| 1 | A1 email, A4 server tests, A5 Android build | S+M+M | owner: question 1 |
-| 2 | A3 quota (with the measurement), A2 keychain | M+M | questions 2 and 3 |
-| 3 | B1 to B5 test passes, fixing what they find | M | A1 to A3 |
-| 4 | C6 cheaper polling, C1 status, C5 export and delete | S+S+M | question 9 |
+| 1 | A1 email, ~~A4 server tests~~, A5 Android build | S+M+M | owner: question 1 |
+| 2 | A3 quota (with the measurement), ~~A2 keychain~~ | M+M | questions 2 and 3 |
+| 3 | ~~B1 to B5 test passes, fixing what they find~~ | M | A1 to A3 |
+| 4 | ~~C6 cheaper polling, C1 status~~, C5 export and delete | S+S+M | question 9 |
 | 5 | B6 release check, privacy policy and terms (question 9), then a small beta with real people | S | owner's go-ahead |
 | 6 | C2 devices, C3 version history, C4 diagnostics | M+M+S | |
 | 7 | D1 server, D4 rename, D2 spike | M+S+S | the website on Vercel with a download page and the `api/invite` function |

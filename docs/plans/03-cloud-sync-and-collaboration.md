@@ -40,7 +40,7 @@ Where it differs from the plan above:
 - **HTTP runs in Rust** (`tauri-plugin-http`), not in the WebView: no CORS, and the sign-in cookie can be kept. Neon Auth needs an
   `Origin` header and a trusted origin (`http://tauri.localhost`).
 - **The paid check is in the database** (the owner's `tier`), so a changed client cannot skip it.
-- **Left out for now:** the device list, export and delete account, the OS keychain (the session is in `localStorage`), background
+- **Left out for now:** the device list, export and delete account, ~~the OS keychain (the session is in `localStorage`)~~, background
   sync, deep links and OAuth sign-in.
 
 Not done, in this order of value:
@@ -51,8 +51,8 @@ Not done, in this order of value:
    `LocalStore` that sees only that folder, with folder ids stored relative to the share's root. `shared` in `config.json` becomes
    `assistantAccess` with the old key still written. Needs a migration `002`, the mounts in `vaultStore.ts`, a Share dialog and an invites list.
 2. Version restore and the activity feed (both read `doc_revs` and `updated_by`).
-3. A real email provider for the sign-in codes (Resend, set up 2026-12-01, see plan 04, A1) and the keychain. The Android build
-   compiles `tauri-plugin-http` (it pulls in `ring`): checked on 2026-12-01, see plan 04, A5.
+3. ~~A real email provider for the sign-in codes (Resend, set up 2026-12-01, see plan 04, A1) and the keychain. The Android build
+   compiles `tauri-plugin-http` (it pulls in `ring`): checked on 2026-12-01, see plan 04, A5.~~
 
 Open questions 3 and 4 above are answered (Auth works with email codes and the Data API can call the atomic push; Object Storage was not needed); 1, 5, 6 and 7 stand.
 
@@ -191,10 +191,10 @@ disagree on a file name.
 
 Items 1 and 2 are already done (in the audit work, commit `7df88a1`) because they fix data-loss risks on their own.
 
-1. **Atomic note writes:** write a dot temp file and rename, with one helper shared by the app and the MCP server. Today `saveItem`
-   uses a plain `writeTextFile` [C].
-2. **Rename order:** write the new file first and delete the old one after. Today `replaceItemFile` (`src/lib/storage.ts:193`) deletes
-   first [C]. Also make the duplicate-id tiebreak deterministic (newest revision wins) instead of "last in scan order".
+1. ~~**Atomic note writes:** write a dot temp file and rename, with one helper shared by the app and the MCP server. Today `saveItem`
+   uses a plain `writeTextFile` [C].~~
+2. ~~**Rename order:** write the new file first and delete the old one after. Today `replaceItemFile` (`src/lib/storage.ts:193`) deletes
+   first [C]. Also make the duplicate-id tiebreak deterministic (newest revision wins) instead of "last in scan order".~~
 3. **Vault identity and sync state:** `.graphene/vault.json` holding a vault id, plus the sync-state file (the vaults an Android phone makes since 2026-11-27 already have the file, with their `nanoid` as the id: `makePrivateVaultFolder`; `Notes` and the desktop vaults do not yet). Hash canonical text; do
    not trust `updatedAt`.
 4. **Stable folder ids:** a folder manifest with id, name and rank. A folder's id is its path today [C], so renaming a folder
@@ -251,14 +251,14 @@ server. It is a large piece of work (L to XL) [M].
 
 Sizes: S up to 1 week, M 2 to 4 weeks, L 1 to 3 months, XL more than 3 months (rough, for one developer) [M].
 
-0. **The audit work packages**, including the two data-safety fixes and the Rust `scan_vault`: done (commit `7df88a1`).
-1. **Android app, local only** (L), see [02-android-app.md](02-android-app.md). Needs no account.
+0. ~~**The audit work packages**, including the two data-safety fixes and the Rust `scan_vault`: done (commit `7df88a1`).~~
+1. ~~**Android app, local only** (L), see [02-android-app.md](02-android-app.md). Needs no account.~~
 2. **Paid tier: backend, accounts and sync** (L):
-   - Start with a short spike: Data API with RLS, the "push if revision is X" function, presigned URLs from a Neon Function, email-code
-     sign-in from Tauri on desktop and Android.
-   - Then prerequisites 3 to 13 above, the sync engine core in pure TypeScript with property-based tests, the Neon schema and RLS,
-     sign-in (email code, then OAuth), the device list, the `tier` flag, and export and delete account.
-   - Desktop and Android both sync while the app is open.
+   - ~~Start with a short spike: Data API with RLS, the "push if revision is X" function, presigned URLs from a Neon Function, email-code
+     sign-in from Tauri on desktop and Android.~~
+   - Then prerequisites 3 to 13 above, ~~the sync engine core in pure TypeScript with property-based tests~~, the Neon schema and RLS,
+     sign-in (email code, then OAuth), the device list, ~~the `tier` flag~~, and export and delete account.
+   - ~~Desktop and Android both sync while the app is open.~~
 3. **Collaboration** (L): shares, invites, owner and editor roles, mounted shared folders and task lists, the activity feed, version
    history and restore, the shared trash.
 
@@ -284,11 +284,11 @@ Remaining:
 1. **Payments:** which provider and what price? (Deferred; the flag is set by hand meanwhile.)
 2. **Neon free plan:** how many test users does it carry, and when do we move to Launch?
 3. **Unverified Neon facts:** Object Storage free limits and price; Neon Auth general availability.
-4. **Data API:** can it call the atomic "push with expected revision" function? (The spike answers this.)
+4. ~~**Data API:** can it call the atomic "push with expected revision" function? (The spike answers this.)~~ Yes, see "What was built".
 5. **All-Neon reading:** confirm that Neon is the hosted backend while devices keep plain local files. If paid users should drop
    local files entirely, the MCP server and the free-tier path must be re-planned.
 6. **Removing people:** proposed that only the owner can remove an editor or stop sharing.
-7. **Lapsed paid tier:** proposed that members keep access for 30 days, then the shared folder becomes a local copy for each member.
+7. ~~**Lapsed paid tier:** proposed that members keep access for 30 days, then the shared folder becomes a local copy for each member.~~ Answered 2026-12-01, see decision 7 in plan 04 (the length of any grace period is a payments decision).
 
 Settled by the product owner (see the decision table): encryption level, free-plan start, delete-wins, no viewer role, Android 12 and
 sideloading, foreground-only sync, EU region if possible, assistants may edit shared notes, the `assistantAccess` rename, and iOS later.
