@@ -59,8 +59,8 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
   itself, which fits with the Vercel `api/` function of D6.
 - Step 4, done 2026-12-02 on the Android emulator: the owner typed their own address, the code mail was delivered per Resend (the owner
   first reported it in the inbox, later that it sat in the spam folder of the new Outlook on Windows 11), and the sign-in worked (Account showed the address, 0 MB of 250 MB, plan Free). Not done: the same on the
-  Windows release app and on the OnePlus phone (it did not show up on USB on 2026-12-02), and a stranger's address (another provider
-  than the owner's, to see where the mail lands).
+  Windows release app and on the OnePlus phone (it did not show up on USB on 2026-12-02). A Gmail address (2026-12-02, later): the mail
+  landed in the inbox, so the spam finding is Outlook-specific so far.
 - Spam: there was no DMARC record on the sending domain or on `jessemogensen.be`, so a `_dmarc.graphene-mail` TXT `v=DMARC1; p=none;`
   was added at Versio on 2026-12-02 (monitoring only). A new domain also has no sending reputation yet. Check again with a few mails
   over some days; if Outlook still files them as junk, look at the message's `Authentication-Results` lines, and the own-text mail
@@ -198,10 +198,36 @@ notes folder. Each row is one scenario, run until the vault and the server agree
 - Trash: delete, restore, empty on one device.
 - First sync of a vault that already has hundreds of notes, and of one that is empty.
 
-Result (2026-12-02, the Windows debug build and the emulator, one test account on both): notes edited on both devices at
-different lines (merged), on the same line (a "(conflict copy)" note with the right title), and deleted on one and edited on the other
-(the note stays in `.trash` with the edit). Not run: folders (create, rename, move, delete, reorder), tasks, images, trash restore and
-empty. The first sync of a big vault is B2.
+Result (2026-12-02, the Windows debug build and the emulator, one test account on both, a 60-note synthetic vault with 3 folders, 8
+task lists and 4 trashed notes; after every step both vault folders were compared file by file, folders included):
+- First sync of a vault with folders, tasks and trash: the emulator's download equals the Windows folder (73 of 73 files). The first
+  sync of a big vault is B2.
+- Notes: edited on both devices at different lines (merged), on the same line (a "(conflict copy)" note with the right title), and
+  deleted on one and edited on the other (the note stays in `.trash` with the edit).
+- Folders: create (an empty one arrives), rename a folder with 15 notes, move a folder into another, reorder (the order arrives), delete
+  a folder (its notes move up, as the app says) while the other device edits one of them (both kept), a note edited on the offline phone
+  while Windows renamed its folder (the edit lands in the renamed folder, nothing doubled), and the same folder renamed differently on
+  both devices (both devices end equal: two empty folders, or the notes split between the two names, 14 and 1, never lost or copied).
+- Tasks: add, complete, mark important, new list, rename a list, delete a list; and offline against online: one task completed on
+  one device and marked important on the other (both kept), a task added on each (both there). A task added on the offline phone to a
+  list that Windows deleted is gone with the list (delete beats edit; unlike a note it has no Trash).
+- Images: a picture and its note at the top level and inside a folder (`../attachments/`) go up from Windows and arrive byte for byte
+  on the phone, which draws it (64x64); a picture made on the phone arrives on Windows.
+- Trash: a note trashed on Windows is in the phone's `.trash`; restored on the phone it is live again on Windows; Empty trash on
+  Windows removed the four notes on the phone too and left a live note that the stale list still counted.
+- Not run: image paste through the UI (the files were put in place instead), steps and due dates of tasks, a note with a picture
+  inside a folder that is then renamed (the relinking), folder drag and drop.
+- **Found and fixed:** one picture over 6 MB (a GIF is never shrunk; a big PNG can pass it) made `put_blob` answer "bad image" on every
+  sync, so no other change of the vault went up either, with the message "The sync service refused: bad image". The picture is now
+  left out, the note that uses it still goes up, and the Vaults row says "One picture is over 6 MB and is not synced; the notes that
+  use it are." until a sync does something else (`MAX_IMAGE` in `engine.ts` mirrors the server's 8,000,000 characters). The other
+  device has no picture to draw (not looked at there); the original keeps it.
+- **Found, not fixed:** the trash is read once when the view opens and a sync writes into `.trash` behind its back, so on the other
+  device the Trash button's count, the list and the confirm text of Empty trash ("Delete 5 notes ...") are stale until the app is
+  restarted (a restart showed the right 5). Nothing was lost: Empty trash left a restored live note alone. The fix is to read the
+  trash again after a sync that wrote into the vault (`onApplied`, `useItems`).
+- Seen, left: a folder that a sync renames, moves or deletes leaves an empty `.trash/<old folder>/` directory on the receiving device
+  (`deleteFolderDir` keeps what is left of a folder in the trash); trashed notes keep the folder name they had when they were trashed.
 ### B2. Big vault and slow network (M) — done 2026-12-02 except the throttled network
 1. Generate a vault of 5,000 notes with `gen-synthetic-vault.mjs`; time the first upload, the first download into an empty vault on
    Windows and on the phone, and watch memory.
