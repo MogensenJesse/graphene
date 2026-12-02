@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { type SyncDeps, SyncIncomplete, sha256, syncVault } from "./engine";
 import { FakeServer } from "./fakeServer";
+import { ApiError } from "./neonApi";
 import {
   imagesOf,
   type NotePayload,
@@ -12,7 +13,7 @@ import {
   parseNotePayload,
   trashedPayload,
 } from "./payload";
-import type { DocKind, LocalDoc, LocalStore, SyncState } from "./types";
+import type { Change, DocKind, LocalDoc, LocalStore, SyncState } from "./types";
 
 // ── Fakes ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,9 @@ class FakeVault implements LocalStore {
   images = new Map<string, string>();
   state: SyncState = { scope: "s", cursor: 0, docs: {} };
   writes: string[] = [];
+  /** What the device has on disk: the state as of the last `save`. A `dead` device saves nothing more (the app was closed). */
+  saved: SyncState | null = null;
+  dead = false;
 
   async changes(state: SyncState, hash: (p: string) => Promise<string>) {
     const changed: LocalDoc[] = [];
@@ -55,7 +59,10 @@ class FakeVault implements LocalStore {
   async writeImage(n: string, d: string) {
     this.images.set(n, d);
   }
-  async save() {}
+  async save(state: SyncState) {
+    if (this.dead) throw new Error("closed");
+    this.saved = structuredClone(state);
+  }
 
   // helpers for the tests
   put(id: string, p: Partial<NotePayload> = {}, kind: DocKind = "note") {
@@ -93,6 +100,28 @@ function device(server: FakeServer) {
   return { v, sync: () => syncVault(deps, v.state) };
 }
 
+/** The server's remote, but the pulls and pushes numbered in `fail` (counting from 1) fail before they reach it: a cut connection, a 500. */
+function flaky(
+  server: FakeServer,
+  fail: { pull?: number[]; push?: number[] },
+  error: () => Error = () => new Error("network"),
+) {
+  const real = server.remote();
+  let pulls = 0;
+  let pushes = 0;
+  return {
+    ...real,
+    pull: async (since: number) => {
+      if (fail.pull?.includes(++pulls)) throw error();
+      return real.pull(since);
+    },
+    push: async (changes: Change[]) => {
+      if (fail.push?.includes(++pushes)) throw error();
+      return real.push(changes);
+    },
+  };
+}
+
 // ── Scenarios ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("a vault goes up from one device and comes down on another, paged", async () => {
@@ -107,7 +136,7 @@ test("a vault goes up from one device and comes down on another, paged", async (
   assert.equal(b.v.note("n4").body, "text n4");
   // nothing left to do on either side
   assert.deepEqual(await a.sync(), {
-    pulled: 5,
+    pulled: 0, // its own five do not come back down, and so nothing here is read again
     pushed: 0,
     merged: 0,
     copies: 0,
@@ -464,4 +493,186 @@ test("a push over the storage limit stores nothing, keeps what was synced, and g
   await a.sync();
   assert.equal(server.docs.get("n2")?.rev, 1);
   assert.equal(a.v.docs.size, 2); // no conflict copy, nothing doubled
+});
+
+// ── Failure injection (plan 04, B3): in each, no note is lost or doubled and the next sync finishes the job ────────────────────
+
+const bulk = (a: ReturnType<typeof device>, n: number) => {
+  for (let i = 0; i < n; i++) a.v.put(`n${i}`, { body: `body ${i}` });
+};
+const allFirstRevision = (server: FakeServer) =>
+  [...server.docs.values()].every((d) => d.rev === 1);
+
+test("a connection cut between two pushes keeps the first and the next sync sends only the rest", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  bulk(a, 250); // pushed 100 at a time
+  const cut: SyncDeps = {
+    remote: flaky(server, { push: [2] }),
+    local: a.v,
+    newId,
+  };
+  await assert.rejects(syncVault(cut, a.v.state), /network/);
+  assert.equal(server.docs.size, 100);
+  assert.equal(Object.keys(a.v.state.docs).length, 100); // the device knows what got through
+  const r = await a.sync();
+  assert.equal(r.pushed, 150);
+  assert.equal(r.copies, 0);
+  assert.equal(server.docs.size, 250);
+  assert.ok(allFirstRevision(server));
+  const b = device(server);
+  await b.sync();
+  assert.equal(b.v.docs.size, 250);
+});
+
+test("a connection cut in the middle of a download keeps the pages that came, and the next sync takes the rest", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  bulk(a, 10);
+  await a.sync();
+  const b = device(server);
+  const cut: SyncDeps = {
+    remote: flaky(server, { pull: [3] }), // pages of 3: the third never comes
+    local: b.v,
+    newId,
+  };
+  await assert.rejects(syncVault(cut, b.v.state), /network/);
+  assert.equal(b.v.docs.size, 6);
+  assert.equal(b.v.state.cursor, 6);
+  await b.sync();
+  assert.equal(b.v.docs.size, 10);
+  assert.equal(b.v.writes.length, 10); // nothing written twice
+});
+
+test("a server that answers 500 twice fails those syncs, and the third finishes the job", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  a.v.put("n1", { body: "x" });
+  const deps: SyncDeps = {
+    remote: flaky(
+      server,
+      { push: [1, 2] },
+      () => new ApiError("boom", 500, "XX000"),
+    ),
+    local: a.v,
+    newId,
+  };
+  await assert.rejects(syncVault(deps, a.v.state), ApiError);
+  await assert.rejects(syncVault(deps, a.v.state), ApiError);
+  assert.equal(server.docs.size, 0);
+  const r = await syncVault(deps, a.v.state);
+  assert.equal(r.pushed, 1);
+  assert.equal(server.docs.get("n1")?.rev, 1);
+  assert.equal(a.v.docs.size, 1);
+});
+
+test("an app closed after the server took a push but before the state was saved starts again without a conflict copy", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  bulk(a, 250);
+  const real = server.remote();
+  let pushes = 0;
+  const closing: SyncDeps = {
+    remote: {
+      ...real,
+      push: async (changes) => {
+        if (++pushes === 2) a.v.dead = true; // the second push lands, and the app is gone before it can save
+        return real.push(changes);
+      },
+    },
+    local: a.v,
+    newId,
+  };
+  await assert.rejects(syncVault(closing, a.v.state), /closed/);
+  assert.equal(server.docs.size, 200);
+  assert.ok(a.v.saved);
+  assert.equal(Object.keys(a.v.saved.docs).length, 100); // on disk: only the first push
+
+  a.v.dead = false;
+  a.v.state = structuredClone(a.v.saved); // the next start reads what was saved
+  const r = await a.sync();
+  assert.equal(r.copies, 0);
+  assert.equal(a.v.docs.size, 250);
+  assert.equal(server.docs.size, 250);
+  assert.ok(allFirstRevision(server));
+});
+
+test("a write that fails in the middle of a download stops it there, and the next sync finishes it", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  bulk(a, 7);
+  await a.sync();
+  const b = device(server);
+  const write = b.v.write.bind(b.v);
+  let writes = 0;
+  b.v.write = async (doc) => {
+    if (++writes === 5) throw new Error("disk is gone");
+    return write(doc);
+  };
+  await assert.rejects(b.sync(), /disk is gone/);
+  assert.equal(b.v.docs.size, 4);
+  b.v.write = write;
+  await b.sync();
+  assert.equal(b.v.docs.size, 7);
+  assert.equal(b.v.writes.length, 7);
+  assert.equal(b.v.state.cursor, 7);
+});
+
+test("a first upload does not come back down, and the vault is not read again for it", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  bulk(a, 250);
+  const real = server.remote();
+  let sent = 0;
+  const counting: SyncDeps = {
+    remote: {
+      ...real,
+      pull: async (since: number) => {
+        const page = await real.pull(since);
+        sent += page.docs.length;
+        return page;
+      },
+    },
+    local: a.v,
+    newId,
+  };
+  assert.equal((await syncVault(counting, a.v.state)).pushed, 250);
+  assert.equal(a.v.state.cursor, 250);
+  const again = await syncVault(counting, a.v.state);
+  assert.deepEqual(again, { pulled: 0, pushed: 0, merged: 0, copies: 0 });
+  assert.equal(sent, 0);
+});
+
+test("a change another device got in between our batches is still pulled", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  const b = device(server);
+  a.v.put("n1");
+  a.v.put("n2");
+  b.v.put("other", { body: "from b" });
+  // b's change takes seq 1 just before a's push, so a's two take 2 and 3: not the seqs right after a's cursor
+  server.beforePush = () => {
+    server.beforePush = undefined;
+    server.remote().push([
+      {
+        id: "other",
+        kind: "note",
+        base_rev: 0,
+        payload: noteJson({
+          title: "other",
+          folderId: null,
+          body: "from b",
+          createdAt: "c",
+          updatedAt: "u",
+        }),
+        deleted: false,
+      },
+    ]);
+  };
+  await a.sync();
+  assert.equal(a.v.state.cursor, 0);
+  const r = await a.sync();
+  assert.equal(r.pulled, 1); // b's note; its own two are known
+  assert.equal(a.v.note("other").body, "from b");
+  assert.equal(a.v.state.cursor, 3);
 });

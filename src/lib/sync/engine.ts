@@ -68,9 +68,10 @@ export async function syncVault(
     }
   }
 
-  async function applyRemote(r: RemoteDoc) {
+  /** Applies one doc from the server; false when it was one this device already has (nothing here changed, so nothing is read again). */
+  async function applyRemote(r: RemoteDoc): Promise<boolean> {
     const s = state.docs[r.id];
-    if (s && s.rev >= r.rev) return; // our own push coming back, or one seen before
+    if (s && s.rev >= r.rev) return false; // our own push coming back, or one seen before
     const l = await local.read(r.id, r.kind);
     // Deleted here since the last sync (a doc the state knows and the vault lacks), or edited here (not synced yet, or changed since)
     const goneHere = l === null && !!s && s.hash !== DELETED;
@@ -86,13 +87,13 @@ export async function syncVault(
         else await local.remove(r.id, r.kind);
       } else if (l !== null) await local.remove(r.id, r.kind);
       state.docs[r.id] = { kind: r.kind, rev: r.rev, hash: DELETED };
-      return;
+      return l !== null;
     }
 
     if (goneHere) {
       // Deleted here, edited there: the delete wins. The state keeps their hash, so the delete goes up as a change on top of this revision.
       state.docs[r.id] = await known(r.kind, r.rev, r.payload);
-      return;
+      return false;
     }
     if (l === null || !editedHere) {
       await fetchImages(r.kind, r.payload);
@@ -106,7 +107,7 @@ export async function syncVault(
         rev: r.rev,
         hash: await sha256(back),
       };
-      return;
+      return true;
     }
 
     // Changed on both sides: merge against the revision this device last had
@@ -121,14 +122,14 @@ export async function syncVault(
     state.docs[r.id] = await known(r.kind, r.rev, r.payload);
     report.merged++;
     report.copies += m.copies.length;
+    return true;
   }
 
   async function pullAll() {
     for (;;) {
       const page = await remote.pull(state.cursor);
       for (const doc of page.docs) {
-        await applyRemote(doc);
-        report.pulled++;
+        if (await applyRemote(doc)) report.pulled++;
         state.cursor = Math.max(state.cursor, doc.seq);
       }
       await local.save(state);
@@ -197,6 +198,11 @@ export async function syncVault(
         report.pushed++;
       }
       refused += res.conflicts.length;
+      // The batch took the seqs right after the cursor, so no one else's change lies in between and there is nothing to pull back: a
+      // first upload would otherwise come down again whole
+      const seqs = res.accepted.map((a) => a.seq).sort((x, y) => x - y);
+      if (seqs.every((q, k) => q === state.cursor + 1 + k))
+        state.cursor += seqs.length;
       await local.save(state);
     }
     return refused;

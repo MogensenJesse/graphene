@@ -99,6 +99,7 @@ export interface LocalStore {
 }
 
 export interface SyncReport {
+  /** Docs from the server that changed something in the vault (this device's own pushes coming back do not count). */
   pulled: number;
   pushed: number;
   /** Docs changed on both sides that were merged. */
