@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { rescanDue } from "../lib/rescanGate";
+import { getSession, subscribeSession } from "../lib/sync/account";
 import { onApplied, syncVaultNow } from "../lib/sync/service";
 import { pathKey } from "../lib/vaultList";
 import { useLatest, useStable } from "./useLatest";
@@ -21,7 +22,8 @@ interface SyncOptions {
 
 /**
  * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, a few seconds after a change,
- * and every two minutes while the window is open. Everything stops while the window is hidden (Android: the page is paused too).
+ * when this device signs in, and every two minutes while the window is open. Everything stops while the window is hidden (Android: the
+ * page is paused too).
  * A vault that does not sync, or a device that is signed out, makes each call a quick read of one small file.
  */
 export function useSync({
@@ -47,10 +49,15 @@ export function useSync({
     const off = onApplied((vault) => {
       if (pathKey(vault) === pathKey(vaultPath)) apply.current();
     });
+    // Signing in is a reason to sync now: a device that started signed out shows "signed out" on the vault until something runs a sync
+    const signedIn = subscribeSession(() => {
+      if (getSession()) run();
+    });
     return () => {
       stop();
       clearInterval(poll);
       off();
+      signedIn();
     };
   }, [vaultPath, apply, run]);
 
