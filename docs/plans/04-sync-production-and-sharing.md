@@ -57,10 +57,14 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
 - Step 3: with a custom SMTP the text stays Neon's default; only the sender changes. The Application Name was set to "Graphene" on
   2026-12-02, so the subject is now "Your Sign-In Code - Graphene". A new text needs a Neon Auth webhook that sends through Resend
   itself, which fits with the Vercel `api/` function of D6.
-- Step 4, done 2026-12-02 on the Android emulator: the owner typed their own address, the code mail arrived in the inbox (not in spam)
-  and delivered per Resend, and the sign-in worked (Account showed the address, 0 MB of 250 MB, plan Free). Not done: the same on the
+- Step 4, done 2026-12-02 on the Android emulator: the owner typed their own address, the code mail was delivered per Resend (the owner
+  first reported it in the inbox, later that it sat in the spam folder of the new Outlook on Windows 11), and the sign-in worked (Account showed the address, 0 MB of 250 MB, plan Free). Not done: the same on the
   Windows release app and on the OnePlus phone (it did not show up on USB on 2026-12-02), and a stranger's address (another provider
   than the owner's, to see where the mail lands).
+- Spam: there was no DMARC record on the sending domain or on `jessemogensen.be`, so a `_dmarc.graphene-mail` TXT `v=DMARC1; p=none;`
+  was added at Versio on 2026-12-02 (monitoring only). A new domain also has no sending reputation yet. Check again with a few mails
+  over some days; if Outlook still files them as junk, look at the message's `Authentication-Results` lines, and the own-text mail
+  through Resend (the webhook of step 3) is the next lever.
 - The sign-in rate limits Neon Auth applies are not known; the app already shows the "Too many tries" sentence for a 429.
 - From now on tests must not use `@graphene.test` addresses (they bounce and damage the domain's reputation): use `delivered@resend.dev`.
 

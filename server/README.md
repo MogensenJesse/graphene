@@ -38,7 +38,8 @@ counter against `recount`, and who may call the functions and read the tables.
 - Neon Auth sends its codes through Resend's SMTP (set 2026-12-01 in the Neon console, Settings > Better Auth, Custom SMTP): host
   `smtp.resend.com`, port 465, username `resend`, the Resend API key as the password (sending access, limited to the domain; it lives
   only in the Neon console), sender `Graphene <noreply@graphene-mail.jessemogensen.be>`. The domain is verified at Resend with four records
-  at Versio (a DKIM TXT, and an MX, a TXT and a CNAME on the `send` and `rsend` names). The mail text is Neon's default (a custom SMTP only
+  at Versio (a DKIM TXT, and an MX, a TXT and a CNAME on the `send` and `rsend` names), plus a DMARC TXT
+  `_dmarc.graphene-mail` = `v=DMARC1; p=none;` (monitoring only). The mail text is Neon's default (a custom SMTP only
   changes the sender); its subject uses the Application Name (Settings > Better Auth > Project Info), and changing the text needs a Neon
   Auth webhook that sends through Resend. **Do not sign in with made-up addresses any more:** they bounce and hurt the domain's sending
   reputation. Use `delivered@resend.dev` (Resend's test inbox, nothing is delivered anywhere) and read the code from
