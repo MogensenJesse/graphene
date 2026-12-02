@@ -5,6 +5,7 @@
 import {
   exists,
   mkdir,
+  readDir,
   readFile,
   readTextFile,
   remove,
@@ -34,6 +35,19 @@ import { requireRoot } from "../vaultRoot";
 import { readBodies } from "../vaultScan";
 import { fromBase64, toBase64 } from "./base64";
 import type { NoteFile, VaultIo } from "./vaultStore";
+
+/**
+ * The folder a sync takes away has nothing left in it (the folder list drops only an empty one), so its copy in the trash would stay
+ * as an empty directory for good. Only an empty one goes; anything in it keeps it, and a failure leaves it (it is harmless).
+ */
+async function dropIfEmpty(trashed: string | null): Promise<void> {
+  if (!trashed) return;
+  try {
+    if ((await readDir(trashed)).length === 0) await remove(trashed);
+  } catch (err) {
+    console.warn("an empty folder was left in the trash", err);
+  }
+}
 
 const STATE_DIR = ".graphene";
 const STATE_FILE = "sync.json";
@@ -156,7 +170,8 @@ export function vaultIoTauri(vault: string): VaultIo {
 
     async saveFolders({ create, remove: drop, ranks }) {
       for (const id of create) await createFolderDir(vault, asFolder({ id }));
-      for (const id of drop) await deleteFolderDir(vault, id);
+      for (const id of drop)
+        await dropIfEmpty(await deleteFolderDir(vault, id));
       await writeFolderOrder(vault, ranks.map(asFolder));
     },
 

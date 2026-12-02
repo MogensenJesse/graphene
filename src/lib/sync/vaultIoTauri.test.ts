@@ -4,7 +4,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 
-const calls = vi.hoisted(() => ({ log: [] as string[] }));
+const calls = vi.hoisted(() => ({
+  log: [] as string[],
+  /** What the fs plugin lists in a directory, and the directories it was asked to remove */
+  dirs: new Map<string, string[]>(),
+  removed: [] as string[],
+}));
 const store = vi.hoisted(() => ({
   live: {
     items: [] as unknown[],
@@ -17,11 +22,13 @@ const store = vi.hoisted(() => ({
 vi.mock("@tauri-apps/plugin-fs", () => ({
   exists: async () => false,
   mkdir: async () => {},
+  readDir: async (p: string) =>
+    (calls.dirs.get(p) ?? []).map((name) => ({ name })),
   readFile: async () => new Uint8Array([65, 66, 67]),
   readTextFile: async () => {
     throw new Error("none");
   },
-  remove: async () => {},
+  remove: async (p: string) => void calls.removed.push(p),
   rename: async () => {},
   writeFile: async (p: string) => void calls.log.push(`writeFile ${p}`),
   writeTextFile: async () => {},
@@ -29,8 +36,10 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 vi.mock("../storage", () => ({
   createFolderDir: async (_v: string, f: { id: string }) =>
     void calls.log.push(`mkdir ${f.id}`),
-  deleteFolderDir: async (_v: string, id: string) =>
-    void calls.log.push(`rmdir ${id}`),
+  deleteFolderDir: async (_v: string, id: string) => {
+    calls.log.push(`rmdir ${id}`);
+    return `/v/.trash/${id}`;
+  },
   loadTrash: async () => store.trash,
   loadVault: async () => store.live,
   removeNoteFile: async (_v: string, p: string) =>
@@ -66,6 +75,8 @@ const item = (id: string, title = "T", folderId: string | null = null) => ({
 
 beforeEach(() => {
   calls.log.length = 0;
+  calls.dirs.clear();
+  calls.removed.length = 0;
   store.live = { items: [], files: new Map(), folders: [] };
   store.trash = { items: [], files: new Map() };
 });
@@ -140,6 +151,16 @@ test("folders: made, removed, and the ranks written whole", async () => {
     "rmdir Old",
     "order New=1,Keep=undefined",
   ]);
+});
+
+test("a folder a sync takes away leaves no empty directory in the trash, and one with something in it stays", async () => {
+  calls.dirs.set("/v/.trash/Full", ["left.txt"]);
+  await vaultIoTauri(V).saveFolders({
+    create: [],
+    remove: ["Empty", "Full"],
+    ranks: [],
+  });
+  assert.deepEqual(calls.removed, ["/v/.trash/Empty"]);
 });
 
 test("images: only plain names, bytes travel as base64", async () => {
