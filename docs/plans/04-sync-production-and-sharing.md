@@ -152,7 +152,7 @@ reads no (see the README for why and what to do instead). Not done:
   be set, before real users.
 - The lock order of `delete_vault` against a push at the same time is reasoned, not tested; the 256-byte row cost is an estimate (B2).
 
-### A5. Android build and phone check (M) — build and emulator done 2026-12-01, phone and CI open
+### A5. Android build and phone check (M) — build and emulator done 2026-12-01 and 02, the real phone and CI open
 The release workflow already builds the APK in CI (`.github/workflows/release.yml`, job `android`) [C]. `tauri-plugin-http` pulls in
 `ring`, which has not been compiled for Android [M].
 1. Run the workflow's Android build from a branch without a tag (manual dispatch or a local `npx tauri android build --apk --target
@@ -176,6 +176,16 @@ Result of the local check (2026-12-01, debug builds, the x86_64 emulator `Medium
 - Seen, not changed: only the open vault syncs (`useSync` takes the open vault's path), so a second synced vault shows no status and
   does not sync until it is opened; the Settings text does not say so.
 
+Result of the phone-sized check on the emulator (2026-12-02: `wm size 1062x2376` and `wm density 480`, which is 354x792 css px at a
+pixel ratio of 3, system font scale 1.3, the debug APK, a made-up account set to paid):
+- The Account, Vaults and sign-in parts fit at 354 px with the large font and nothing is cut off.
+- Back closes Settings, then the editor, then the note, before it leaves the app; only at the list root does it leave the app (by
+  design). Back with the sign-in form on its code step closes Settings, and the form starts over the next time.
+- Home, then the launcher icon: the app resumes and syncs, and a change made on Windows meanwhile was there without a restart.
+- Wi-Fi and mobile data off: the vault says so in a sentence, and syncs by itself when they are back on.
+- Still open (needs the real device): the OnePlus at 354 px with its real font size (90%), the real Back and Home presses, real
+  mobile data, and the CI release build.
+
 ## Phase B: show it works with more than a happy path
 
 ### B1. Live test matrix (M)
@@ -187,25 +197,70 @@ notes folder. Each row is one scenario, run until the vault and the server agree
 - Images: paste on one device, the other shows it; a note with an image that is deleted.
 - Trash: delete, restore, empty on one device.
 - First sync of a vault that already has hundreds of notes, and of one that is empty.
-### B2. Big vault and slow network (M)
+
+Result (2026-12-02, the Windows debug build and the emulator, one test account on both): notes edited on both devices at
+different lines (merged), on the same line (a "(conflict copy)" note with the right title), and deleted on one and edited on the other
+(the note stays in `.trash` with the edit). Not run: folders (create, rename, move, delete, reorder), tasks, images, trash restore and
+empty. The first sync of a big vault is B2.
+### B2. Big vault and slow network (M) — done 2026-12-02 except the throttled network
 1. Generate a vault of 5,000 notes with `gen-synthetic-vault.mjs`; time the first upload, the first download into an empty vault on
    Windows and on the phone, and watch memory.
 2. If the first download is slow (many IPC calls per note, one RPC per 200 docs [C]), raise the page size, read notes in larger
    batches, and send images in parallel; show progress in the Account/Vaults row ("Syncing 1,200 of 5,000") through `SyncStatus`.
 3. Throttle the network (Windows: a network limiter; phone: weak signal) and make sure each call fails or finishes rather than
    hanging: add a timeout to `appHttp` calls in `neonAuth.ts`.
-### B3. Failure injection (S)
+
+Result (Windows debug build, `gen-synthetic-vault.mjs --preset 5k`: 5,000 notes, 500 in the trash, 8 task lists, 38 MB, which is 5,510
+docs and 41 MB of text on the server):
+- First upload 24 s (55 batches). A 1k vault (1,510 docs, 19 MB) took 8 s.
+- First download into an empty vault 72 s: 28 pages of 200 docs, about 3 s a page, so about 75 docs a second. All 5,510 files were
+  there and equal to the source (only the key order of `.folder-order.json` differs). The page size was not changed: one pull is
+  already about 4 MB, and the time is the file writes, not the server.
+- Memory while it ran: the Rust process 76 to 93 MB; the page 590 MB at rest with the 5k vault open and 900 MB at its peak.
+- **Found and fixed:** after an upload the next sync pulled everything back down (the cursor stayed where it was, so 41 MB came down
+  and was thrown away) and then read the whole vault again, because `pulled` counted a device's own pushes coming back and any
+  `pulled` makes the app rescan. Now a pushed batch whose seqs are exactly the ones after the cursor moves the cursor, and `pulled`
+  counts only docs that changed something in the vault. Seen live: after the 1k upload the saved cursor equals the server's head and
+  the next syncs pull nothing. (Before: cursor 600 and then 4,826 while it came back down.) When another device pushed in between,
+  its change and ours are both pulled, ours are known and skipped, so the result is the same as before. Tests in `engine.test.ts`:
+  the first upload does not come back, and a change another device got in between is still pulled.
+- **Found and fixed:** no call had a time limit, so a weak signal could leave a vault on "Syncing…" until the app was restarted. Every
+  call now stops after 2 minutes (`withTimeout` in `neonAuth.ts`, a test with a call that never answers). The push and image sizes
+  (3 MB, 8 MB) still pass in that time on a slow mobile link.
+- Not done: a progress line ("Syncing 1,200 of 5,000") in the Vaults row, and a throttled network (a limiter on Windows, weak
+  signal on the phone). The status says only "Syncing…" for the minute a big first sync takes.
+### B3. Failure injection (S) — done 2026-12-02 with the fakes
 Cut the network mid-push; let the token expire during a long sync; close the app mid-sync; make the server answer 500 twice; unplug a
 vault's drive. Expected for each: no note lost or duplicated, state file consistent (`save` runs after each page and batch), the next
 sync finishes the job, and the Settings status says something true. Add `engine.test.ts` cases for the ones the fakes can reproduce
 (they already cover a lost answer and random runs).
-### B4. The open editor and a sync (S)
+
+Result: five new cases in `engine.test.ts`, and the engine needed no change. A connection cut between two pushes (250 notes: 100 are up,
+the next sync sends the other 150); cut in the middle of a download (6 of 10 kept, the next sync finishes it, 10 writes in all); the
+server answering 500 twice and then well; the app closed before the state was saved (the next start reads the saved state, no conflict
+copy, 250 docs at revision 1); a local write that fails in the middle of a download (4 notes, then the next sync finishes). The
+token that expires during a long sync is the 401 retry in `neonClient.test.ts`. Not run live: unplugging a vault's drive
+(`VaultLooksWiped` and the missing-folder bar are the existing answer).
+### B4. The open editor and a sync (S) — done 2026-12-02
 Sync writes into the vault while a note is open: clean editor reopens on the new text; dirty editor shows the existing "changed
 outside Graphene" bar and loses nothing. Check both, and a sync that deletes the open note.
-### B5. Plan changes (S)
+
+Result (Windows debug build with the editor open, the emulator as the other device; a sync writes the vault like any program, so the
+existing `useVaultRefresh` path handles it):
+- Clean editor: a change from the phone arrived and the editor showed the new text, with no bar.
+- Local typing and a change from the phone at the same time (an autosave in between): merged, both are in the editor and the file.
+- Typing that was still unsaved when the phone's change was written (typing kept going for 10 s over a real focus sync): the bar
+  "Keep mine / Load theirs" appeared at once, the autosave was held, and the typed text stayed in the editor untouched. Keep mine
+  saved it over the file and closed the bar.
+- The phone moved the open note to the Trash: after the sync the editor went to the empty state, nothing was written back, and the
+  note is in `.trash` with the text last typed.
+### B5. Plan changes (S) — done 2026-12-02
 Set a test account to free and back (`update sync.profiles set tier='free'`): sync stops with the "paid feature" sentence, nothing
 local changes, re-enabling resumes with no duplicate notes. This is the only part of "what a lapsed plan does" that is not a payments
 decision.
+
+Result: set to free, the vault showed the "paid feature" sentence, nothing local changed and nothing was uploaded; set back to
+paid, syncing resumed with no duplicate notes.
 ### B6. Release pipeline (S, needs the owner's go-ahead)
 A signed Windows build and APK from a **draft** release (tag only when the owner says so): the HTTP host scope in
 `capabilities/default.json` works in the signed build, the updater still updates from the previous version, and `latest.json` and the
@@ -379,7 +434,8 @@ Rough total for one developer: phases A to C about 6 to 8 weeks, phase D about 6
   in the shell, called from a Tauri command.
 - **Invite mail can be abused** to send mail from the owner's domain to strangers. Limits in D1, and a separate sending subdomain so a
   spam complaint cannot hurt the domain's normal mail or the website.
-- **First downloads of big vaults** are many small calls; B2 decides if the batch sizes need to change.
+- **First downloads of big vaults** are 200 docs a page, about 75 docs a second on Windows (5,510 docs in 72 s, B2). Slower on the
+  phone, not measured there; a progress line would help.
 
 ## Not in this plan
 
