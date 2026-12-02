@@ -49,8 +49,7 @@
     display: none;
   }
 
-  // The "…" of a row and the buttons of a folder are there at rest, not only when it is pointed at
-  .item-row__more,
+  // The buttons of a folder are there at rest, not only when it is pointed at
   .folder-row__actions {
     opacity: 1;
   }

@@ -12,6 +12,7 @@ import type { DragStore } from "../../lib/dragStore";
 import { namesUnder, validateFolderName } from "../../lib/folderName";
 import { isInside } from "../../lib/folderOps";
 import { perfRender } from "../../lib/perf";
+import { IS_TOUCH } from "../../lib/platform";
 import { pointBelow } from "../../lib/popoverBounds";
 import {
   isFolderCollapsed,
@@ -344,18 +345,21 @@ function FolderRow({
               <PlusIcon size={13} />
             </IconButton>
           </Tooltip>
-          <Tooltip label="Folder options">
-            <IconButton
-              size="sm"
-              onClick={(e) => {
-                openMenu(...pointBelow(e.currentTarget));
-              }}
-              aria-label="Folder options"
-              aria-haspopup="menu"
-            >
-              <EllipsisIcon size={13} />
-            </IconButton>
-          </Tooltip>
+          {IS_TOUCH && (
+            // A mouse has right-click (and the menu key); a touch screen has nothing that shows a long press opens it
+            <Tooltip label="Folder options">
+              <IconButton
+                size="sm"
+                onClick={(e) => {
+                  openMenu(...pointBelow(e.currentTarget));
+                }}
+                aria-label="Folder options"
+                aria-haspopup="menu"
+              >
+                <EllipsisIcon size={13} />
+              </IconButton>
+            </Tooltip>
+          )}
         </div>
       </div>
 

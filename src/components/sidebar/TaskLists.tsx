@@ -7,6 +7,7 @@ import type { TasksApi } from "../../hooks/useTasks";
 import { VaultPathContext } from "../../lib/attachmentStore";
 import type { DragStore } from "../../lib/dragStore";
 import { perfRender } from "../../lib/perf";
+import { IS_TOUCH } from "../../lib/platform";
 import { pointBelow } from "../../lib/popoverBounds";
 import { isFolderCollapsed, setFolderCollapsed } from "../../lib/prefs";
 import {
@@ -241,20 +242,23 @@ function TaskLists({
               )}
             </button>
           )}
-          <div className="folder-row__actions">
-            <Tooltip label="List options">
-              <IconButton
-                size="sm"
-                aria-label={`Options for ${list.name}`}
-                aria-haspopup="menu"
-                onClick={(e) => {
-                  openAt(...pointBelow(e.currentTarget), entriesOf(list));
-                }}
-              >
-                <EllipsisIcon size={13} />
-              </IconButton>
-            </Tooltip>
-          </div>
+          {IS_TOUCH && (
+            // A mouse has right-click; a touch screen has nothing that shows a long press opens the menu
+            <div className="folder-row__actions">
+              <Tooltip label="List options">
+                <IconButton
+                  size="sm"
+                  aria-label={`Options for ${list.name}`}
+                  aria-haspopup="menu"
+                  onClick={(e) => {
+                    openAt(...pointBelow(e.currentTarget), entriesOf(list));
+                  }}
+                >
+                  <EllipsisIcon size={13} />
+                </IconButton>
+              </Tooltip>
+            </div>
+          )}
         </div>
         {confirming === list.id &&
           confirmBar(deleteListQuestion(list, tasks[list.id] ?? []), () =>
@@ -326,18 +330,20 @@ function TaskLists({
                 <PlusIcon size={13} />
               </IconButton>
             </Tooltip>
-            <Tooltip label="Group options">
-              <IconButton
-                size="sm"
-                aria-label={`Options for ${group.name}`}
-                aria-haspopup="menu"
-                onClick={(e) => {
-                  openAt(...pointBelow(e.currentTarget), groupEntries(group));
-                }}
-              >
-                <EllipsisIcon size={13} />
-              </IconButton>
-            </Tooltip>
+            {IS_TOUCH && (
+              <Tooltip label="Group options">
+                <IconButton
+                  size="sm"
+                  aria-label={`Options for ${group.name}`}
+                  aria-haspopup="menu"
+                  onClick={(e) => {
+                    openAt(...pointBelow(e.currentTarget), groupEntries(group));
+                  }}
+                >
+                  <EllipsisIcon size={13} />
+                </IconButton>
+              </Tooltip>
+            )}
           </div>
         </div>
         {confirming === group.id &&

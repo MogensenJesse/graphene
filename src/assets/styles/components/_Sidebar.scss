@@ -445,32 +445,4 @@
     flex-shrink: 0;
     display: inline-block;
   }
-
-  // The "…" button is mounted on the row's first hover (ItemRow), so until then this keeps its 22px free and the title does not
-  // move when it appears
-  &--more-pending::after {
-    content: '';
-    flex-shrink: 0;
-    width: 22px;
-  }
-
-  // Drawn while the row is hovered or the button has the focus (CSS only: hovering again renders nothing). It keeps its place at
-  // rest, so the title does not move when it appears
-  &__more {
-    opacity: 0;
-    transition:
-      opacity var(--transition-fast),
-      background var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  &:focus-within &__more {
-    opacity: 1;
-  }
-
-  @media (hover: hover) {
-    &:hover &__more {
-      opacity: 1;
-    }
-  }
 }

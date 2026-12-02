@@ -1,5 +1,5 @@
 // src/components/sidebar/ItemRow.tsx
-import { memo, useState } from "react";
+import { memo } from "react";
 import { perfRender } from "../../lib/perf";
 import { IS_TOUCH } from "../../lib/platform";
 import { pointBelow } from "../../lib/popoverBounds";
@@ -26,7 +26,7 @@ interface ItemRowProps {
   onContextMenu: (e: React.MouseEvent, id: string) => void;
   // The new title, or null when the rename was cancelled
   onRenameEnd: (id: string, title: string | null) => void;
-  /** The "…" button: opens the same menu as a right-click, at x, y (under the button) */
+  /** The "…" button, drawn on a touch screen only: opens the same menu as a right-click, at x, y (under the button) */
   onMore: (id: string, x: number, y: number) => void;
 }
 
@@ -45,16 +45,11 @@ function ItemRow({
   onMore,
 }: ItemRowProps) {
   perfRender("ItemRow");
-  // The "…" button is only drawn once the pointer has been over the row: thousands of rows would otherwise each carry its button
-  // (about 5 more nodes a row, 100k at 20,000 notes). Until then the row only keeps the button's width free (a CSS pseudo-element).
-  // A touch screen has no hover to wait for and shows the button at rest (`_Touch.scss`), so there every row has it from the start
-  const [armed, setArmed] = useState(IS_TOUCH);
 
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree container is the single tab stop and takes the arrow keys, so rows are not focusable
     <div
-      className={`item-row${isSelected ? " item-row--selected" : ""}${armed || isRenaming ? "" : " item-row--more-pending"}`}
-      onPointerEnter={armed ? undefined : () => setArmed(true)}
+      className={`item-row${isSelected ? " item-row--selected" : ""}`}
       id={treeItemId({ kind: "item", id })}
       data-item-id={id}
       data-sort-kind="item"
@@ -99,10 +94,10 @@ function ItemRow({
           />
         </Tooltip>
       )}
-      {armed && !isRenaming && (
-        // Shown by the row's hover (CSS only: no state here). The row is the drag handle and selects on click, so this button keeps
-        // the press and the keys to itself; it is not a tab stop (a tab stop on every row would be hundreds): the tree's menu key
-        // opens the same menu
+      {IS_TOUCH && !isRenaming && (
+        // Only a touch screen draws it (a long press opens the menu too, but nothing shows that it can). A mouse has right-click, and
+        // the tree's menu key opens the same menu. The row is the drag handle and selects on click, so this button keeps the press and
+        // the keys to itself; it is not a tab stop (a tab stop on every row would be hundreds)
         <IconButton
           size="sm"
           className="item-row__more"
