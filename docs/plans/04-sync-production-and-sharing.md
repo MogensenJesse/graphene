@@ -124,7 +124,7 @@ doc, so a note can cost 30 times its size [C: `001_sync.sql`]. The free plan has
 Built: the limit and counter, the refusal (PT413, nothing stored), the revision byte cap, `delete_vault`, usage in `ensure_profile` (instead of a separate `usage()`), the sentence in `explain()` and the "Storage" line in Account, the same rule in `fakeServer.ts` and an engine test that a refused push resumes. Later (003, A4): a row also costs 256 bytes in the limit, and the delete of a doc is never refused for space. Not built: revision coalescing (see decision 3), a button for `delete_vault` in the app (it belongs with C5), and measuring a big edited vault (B2).
 Done when: a test account cannot go past its limit by any route (done in the SQL tests), and the number shown in Account matches the database (done).
 
-### A4. Server tests and a review of the functions (M) — done 2026-12-02 (migration 003); one owner decision open (below)
+### A4. Server tests and a review of the functions (M) — done 2026-12-02 (migration 003, and the Neon Auth settings below)
 `search_path` is empty on every function [C]. Not yet checked: who may call them, and nothing re-runs these checks when the SQL changes.
 1. **Checked live (2026-12-01):** the Data API roles are `anonymous` and `authenticated`, and each of the nine functions is executable by the owner and `authenticated` only. `PUBLIC` does not hold `EXECUTE`, so migration 001 already did what this step asked. Keep it that way in migration 002 and test it.
 2. Done: `server/tests/sync.test.sql`, run on a Neon branch, that sets `role authenticated` and `request.jwt.claims` for three
@@ -144,10 +144,10 @@ account, 5000 image names per question, and 120 pushes and 100 MB a minute per o
 found that the delete of a doc would have been refused at the limit once rows cost something, and that `delete_vault` could lose a
 concurrent push's bytes from `used_bytes`; both are fixed and the first is tested. Rate limits, decided: pushes yes (per owner, above),
 reads no (see the README for why and what to do instead). Not done:
-- **Owner decision: Neon Auth settings.** Email and password sign-up is on, without verification, and the app does not use it; that lets
-  someone take an address before its owner signs in (account pre-hijacking), and the invites of D1 rely on a proven email. Turn off email and
-  password, the shared-credentials Google sign-in and the organization plugin, then check that a code sign-in still works. Not changed: it is
-  the project's sign-in setup.
+- **Neon Auth settings, done (owner said yes, 2026-12-02).** Email and password sign-up was on, without verification, and the app does not
+  use it; that let someone take an address before its owner signs in (account pre-hijacking), and the invites of D1 rely on a proven email.
+  Email and password, the shared-credentials Google sign-in and the organization plugin are off, and a code sign-in was checked afterwards
+  (details in `server/README.md`).
 - The sign-in code can be guessed at about 4 % a day from one source (3 tries per code, about 9 codes a minute, 6 digits): ask Neon what can
   be set, before real users.
 - The lock order of `delete_vault` against a push at the same time is reasoned, not tested; the 256-byte row cost is an estimate (B2).

@@ -78,12 +78,14 @@ Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothi
   a minute and 3 tries each, one source makes about 27 guesses a minute at a six-digit code: about 4 % a day against one known address, and
   more with more sources. Fine in the testing phase (a free account has nothing on the server); before real users ask Neon whether the code
   length, the tries or the rate can be set, or sign-in needs another check.
-- **Password sign-up is on.** `get_neon_auth_config` shows `email_password` enabled with sign-up allowed and no email verification, and the
-  app only uses the email code. Someone could sign up with another person's address and their own password; when that person later signs in
-  with a code Neon Auth finds the account that already has their address, so the first person can sign in with the password and reach the
-  notes. Not exercised (it would make an account on the live project). Fix: turn email and password off (`update_auth_email_and_password`),
-  and the unused Google (shared credentials) and organization plugins too; then sign in once with a code to check that the code flow does not
-  need it. This is an owner decision: it changes how the project signs people in. Sharing (D1) also depends on the email being proven.
+- **Password sign-up was on, and is now off (2026-12-02, with the owner's yes).** `get_neon_auth_config` showed `email_password` enabled with
+  sign-up allowed and no email verification, and the app only uses the email code. Someone could have signed up with another person's address
+  and their own password; when that person later signed in with a code, Neon Auth would find the account that already had their address, so the
+  first person could sign in with the password and reach the notes (not exercised). Turned off with `update_auth_email_and_password`
+  (`enabled: false`), and the unused Google sign-in (shared credentials, `delete_auth_oauth_provider`) and the organization plugin
+  (`update_auth_plugins_organization`) with it. Checked afterwards: password sign-in answers `EMAIL_PASSWORD_DISABLED`, password sign-up
+  `EMAIL_PASSWORD_SIGN_UP_DISABLED`, and a code sign-in (with `delivered@resend.dev`) still gives a session cookie and a token. To undo it,
+  set `enabled: true` again. Sharing (D1) depends on the email being proven by the code, which it now is.
 
 ## Tests
 
@@ -100,7 +102,8 @@ statement; setting it from inside a function in a single `run_sql` call gave PT4
 ## Settings that are not in a file
 
 - Neon Auth: the trusted origin `http://tauri.localhost` (what the Windows and Android app pages use). Without it Neon Auth answers
-  `INVALID_ORIGIN` to a request that carries an Origin header.
+  `INVALID_ORIGIN` to a request that carries an Origin header. Email and password sign-in, the Google provider and the organization plugin are
+  switched off (2026-12-02): the email code is the only way in. Keep it that way; a new sign-in method needs a look at account takeover first.
 - Neon Auth sends its codes through Resend's SMTP (set 2026-12-01 in the Neon console, Settings > Better Auth, Custom SMTP): host
   `smtp.resend.com`, port 465, username `resend`, the Resend API key as the password (sending access, limited to the domain; it lives
   only in the Neon console), sender `Graphene <noreply@graphene-mail.jessemogensen.be>`. The domain is verified at Resend with four records
