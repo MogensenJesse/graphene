@@ -5,6 +5,7 @@ use tauri_plugin_fs::FsExt;
 
 pub mod boot;
 pub mod fonts;
+pub mod session_store;
 pub mod vault_scan;
 
 /// The fs permissions in capabilities/default.json cover the home folder. A vault anywhere else (another drive) is
@@ -95,12 +96,18 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             boot::boot_config,
             fonts::list_fonts,
+            session_store::session_get,
+            session_store::session_set,
+            session_store::session_clear,
             vault_scan::scan_vault,
             vault_scan::read_notes,
             vault_scan::scan_trash
         ])
         .setup(|app| {
             allow_vault_folders(app);
+            if let Err(err) = session_store::init() {
+                eprintln!("no credential store, the session stays in the page: {err}");
+            }
             #[cfg(desktop)]
             {
                 show_window_if_still_hidden(app.handle().clone());

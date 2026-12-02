@@ -68,7 +68,7 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
 - The sign-in rate limits Neon Auth applies are not known; the app already shows the "Too many tries" sentence for a 429.
 - From now on tests must not use `@graphene.test` addresses (they bounce and damage the domain's reputation): use `delivered@resend.dev`.
 
-### A2. Session in the OS keychain (M)
+### A2. Session in the OS keychain (M) — spike and Rust commands done 2026-12-02, steps 2 to 4 open
 The session cookie lives in `localStorage` under `graphene.syncSession` [C: `src/lib/sync/account.ts`]. A cookie valid for 7 days that
 any script in the page can read is the weakest point of the build.
 1. **Spike:** pick the storage. Windows Credential Manager and the Android Keystore both need a plugin or a small Rust command.
@@ -78,6 +78,22 @@ any script in the page can read is the weakest point of the build.
 3. Move an existing `localStorage` session into the keychain on first start and remove it from `localStorage`.
 4. Test: unit test of the interface with a fake; live test that sign-in, restart and sync work on Windows and on the phone.
 Done when: no cookie is in `localStorage`, and a restart keeps the person signed in on both platforms.
+
+Spike result (2026-12-02): `tauri-plugin-keyring-store` 0.3.2 covers both platforms but is a Stronghold-style vault (about 20 commands, BIP39 and
+Ed25519, Argon2), one author, six months old, so it was not used. `src-tauri/src/session_store.rs` has three commands (`session_get`,
+`session_set`, `session_clear`) over `keyring-core` with `windows-native-keyring-store` (Credential Manager) and
+`android-native-keyring-store` (the Keystore wraps an encrypted SharedPreferences file). Those crates come from the keyring-core maintainers;
+Tauri already sets up the ndk-context the Android one needs, so there is no Kotlin change. Checked: a unit test on the real Windows store
+(`cargo test --lib session_store`, a session of 600 bytes); on the emulator the entry sits as ciphertext in `shared_prefs/keyring-default.xml`,
+no file in the app data holds the plain text, it survives a restart and clears. Other platforms answer an error and the page keeps its
+copy. Open: steps 2 to 4 (the async interface in `account.ts`, moving an old `localStorage` session over, the live test of sign-in,
+restart and sync on both platforms).
+
+What this does and does not protect: a script in the page can still call `session_get`, and any process of the same Windows user can
+read the Credential Manager. So it keeps the 7-day cookie out of the WebView's profile files and out of copies and backups of them, not
+out of an injected script. Stronger (L): do the sign-in and the token exchange in Rust, so the cookie never reaches the page and the
+page only holds the 15-minute token; worth doing before sharing brings other people's notes into the page. `csp` is `null` in
+`tauri.conf.json`; a content security policy is a cheap extra (the code renders no raw HTML today).
 
 ### A3. Storage limit per account (M) — server side done 2026-12-01 (migration 002), app side partly
 The schema caps one payload (6 MB) and one image (8 MB) but not an account's total, and `doc_revs` keeps up to 30 old copies of every
