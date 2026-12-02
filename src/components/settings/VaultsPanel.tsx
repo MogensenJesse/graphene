@@ -167,6 +167,7 @@ function VaultsPanel({
               <VaultSync
                 vault={vault}
                 missing={missing}
+                open={current}
                 onOpenAccount={onOpenAccount}
               />
 

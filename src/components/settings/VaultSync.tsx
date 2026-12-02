@@ -27,11 +27,18 @@ const clock = (at: number) =>
 interface VaultSyncProps {
   vault: VaultEntry;
   missing: boolean;
+  /** This is the vault that is open: only that one syncs (see useSync). */
+  open: boolean;
   onOpenAccount: () => void;
 }
 
 /** "Sync this vault": on makes a vault on the server from this one and uploads it; off stops here and leaves every copy as it is. */
-export function VaultSync({ vault, missing, onOpenAccount }: VaultSyncProps) {
+export function VaultSync({
+  vault,
+  missing,
+  open,
+  onOpenAccount,
+}: VaultSyncProps) {
   const session = useSyncExternalStore(subscribeSession, getSession);
   const status = useSyncExternalStore(subscribeStatus, () =>
     getStatus(vault.path),
@@ -88,7 +95,10 @@ export function VaultSync({ vault, missing, onOpenAccount }: VaultSyncProps) {
         </p>
       )}
       {scope !== null && status.state === "syncing" && (
-        <p className="settings__muted">Syncing…</p>
+        <p className="settings__muted">{status.message ?? "Syncing…"}</p>
+      )}
+      {scope !== null && !open && (
+        <p className="settings__muted">Syncs while it is the open vault.</p>
       )}
       {scope !== null && status.state === "idle" && status.at !== null && (
         <p className="settings__muted">Synced at {clock(status.at)}.</p>

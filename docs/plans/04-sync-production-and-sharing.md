@@ -173,8 +173,8 @@ Result of the local check (2026-12-01, debug builds, the x86_64 emulator `Medium
 - The Account and Vaults parts fit at 411 px with nothing cut off.
 - Not done: the CI release build (`--ci`, the signing), the OnePlus phone (354 px, large system fonts, Back, resume from the background,
   mobile data off and on), a change made on another device arriving on the phone, and the sign-in form at a small size.
-- Seen, not changed: only the open vault syncs (`useSync` takes the open vault's path), so a second synced vault shows no status and
-  does not sync until it is opened; the Settings text does not say so.
+- Seen: only the open vault syncs (`useSync` takes the open vault's path), so a second synced vault shows no status and does not sync
+  until it is opened. The Settings text now says so ("Syncs while it is the open vault." under a synced vault that is not open).
 
 Result of the phone-sized check on the emulator (2026-12-02: `wm size 1062x2376` and `wm density 480`, which is 354x792 css px at a
 pixel ratio of 3, system font scale 1.3, the debug APK, a made-up account set to paid):
@@ -259,8 +259,11 @@ docs and 41 MB of text on the server):
 - **Found and fixed:** no call had a time limit, so a weak signal could leave a vault on "Syncing…" until the app was restarted. Every
   call now stops after 2 minutes (`withTimeout` in `neonAuth.ts`, a test with a call that never answers). The push and image sizes
   (3 MB, 8 MB) still pass in that time on a slow mobile link.
-- Not done: a progress line ("Syncing 1,200 of 5,000") in the Vaults row, and a throttled network (a limiter on Windows, weak
-  signal on the phone). The status says only "Syncing…" for the minute a big first sync takes.
+- Progress line (done 2026-12-02): a sync with more than one page to receive or more than one batch to send puts "Sending 1,200 of
+  5,510…" or "Receiving 40%…" into the Vaults row (`SyncDeps.progress`, `progressText` in `service.ts`). Sending counts changes;
+  receiving is the share of the server's `seq` range between the cursor and the head, because the number of docs is not known beforehand
+  (and a doc with many revisions leaves gaps in `seq`). Tested with the fakes, not seen on a 5k vault again.
+- Not done: a throttled network (a limiter on Windows, weak signal on the phone).
 ### B3. Failure injection (S) — done 2026-12-02 with the fakes
 Cut the network mid-push; let the token expire during a long sync; close the app mid-sync; make the server answer 500 twice; unplug a
 vault's drive. Expected for each: no note lost or duplicated, state file consistent (`save` runs after each page and batch), the next
@@ -338,7 +341,7 @@ Needed because the data sits in the EU and the owner will collect email addresse
 4. App: **Delete account and synced copies** with a confirm bar; the local vaults stay. All of `.graphene/sync.json` is removed.
 5. Test: SQL test for the cascade; live check that the email can sign up again.
 
-### C6. Cheaper polling (S)
+### C6. Cheaper polling (S) — done 2026-12-02 except the measurement of compute hours
 The 2-minute poll runs a full `pull` and keeps the free plan's compute awake [C]. Compute hours are the free plan's second limit.
 1. Measure the CU-hours of one idle window left open for a day.
 2. Add `head(scope)`: a function that returns only the scope's newest `seq` (one indexed read). `useSync` calls it first and runs the
@@ -346,12 +349,24 @@ The 2-minute poll runs a full `pull` and keeps the free plan's compute awake [C]
 3. Back off: 2 minutes after activity, 10 minutes when the window has been idle for an hour. Stop while the window is hidden (done).
 Done when: an idle open window costs about one tiny query per 10 minutes.
 
+Result: migration 004 (`server/migrations/004_head.sql`, `public.head(scope)`, tried on a branch and applied to `main`, see `server/README.md`).
+`syncVault(..., { quick: true })` first asks the vault what changed here (the stamp-based scan a full sync does anyway, no server call), and
+only when nothing did asks `head`; a cursor equal to it ends the poll there, with a zero report. A change here is sent without asking
+`head` at all, and a cursor that is behind makes a full sync, so a failed sync is retried by the next poll too. `useSync` polls with
+`syncVaultNow(vault, true)` on `pollDelay` (`src/lib/sync/pollDelay.ts`): 2 minutes, and 10 minutes once an hour has passed without a key,
+a click, a change or a sync that brought news. A poll that meets a running sync adds no extra pass. Triggers other than the poll (start,
+focus, change, sign-in) stay full syncs. A poll that finds nothing still moves "Synced at" to now. Tests: `engine.test.ts` (head call
+only, a moved head, a change here, the cursor after our own push), `service.test.ts`, `pollDelay.test.ts`, `neonClient.test.ts`.
+Not done: step 1 (the compute hours of an idle window over a day) and a live look at a 10-minute idle window; the only live numbers are
+the smoke test in `server/README.md`. What stays: Neon's compute suspends after 5 minutes without a query, so a 10-minute poll keeps it
+awake about half the time, not never.
+
 ## Phase D: sharing
 
 Sharing adds a second kind of scope (`share`) that the schema already has: `scopes.kind`, `members(role owner|editor)` [C]. What it
 needs is invites, mounting on the device, a UI, and the rename that makes "shared" mean sharing with people.
 
-### D1. Server: invites and members (M) — migration 004 (003 is the hardening of A4)
+### D1. Server: invites and members (M) — migration 005 (003 is the hardening of A4, 004 is C6's `head`)
 - Table `sync.invites(id, scope_id, email, role, invited_by, created_at)`; at most one open invite per scope and email.
 - Functions (all `security definer`, `search_path = ''`, same error codes):
   `create_share(name)` (owner's plan gates it, as `create_vault` does), `invite(scope, email)`, `list_invites()` (invites for the
@@ -467,7 +482,7 @@ Rough total for one developer: phases A to C about 6 to 8 weeks, phase D about 6
 - **Invite mail can be abused** to send mail from the owner's domain to strangers. Limits in D1, and a separate sending subdomain so a
   spam complaint cannot hurt the domain's normal mail or the website.
 - **First downloads of big vaults** are 200 docs a page, about 75 docs a second on Windows (5,510 docs in 72 s, B2). Slower on the
-  phone, not measured there; a progress line would help.
+  phone, not measured there; the Vaults row now shows the progress.
 
 ## Not in this plan
 

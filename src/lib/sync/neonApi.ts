@@ -96,13 +96,14 @@ export function createApi(
     remote(scope: string): Remote {
       return {
         async pull(since) {
-          const r = await rpc<{ docs: RemoteDoc[]; more: boolean }>("pull", {
-            p_scope: scope,
-            p_since: since,
-            p_limit: PAGE,
-          });
-          return { docs: r.docs, more: r.more };
+          const r = await rpc<{
+            docs: RemoteDoc[];
+            more: boolean;
+            head: number;
+          }>("pull", { p_scope: scope, p_since: since, p_limit: PAGE });
+          return { docs: r.docs, more: r.more, head: r.head };
         },
+        head: () => rpc<number>("head", { p_scope: scope }),
         async push(changes: Change[]) {
           return rpc<PushResult>("push", {
             p_scope: scope,

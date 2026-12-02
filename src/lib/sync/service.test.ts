@@ -123,6 +123,60 @@ test("a picture over the limit is named in the status, which stays idle", async 
   assert.equal(service.getStatus("/a").message, null);
 });
 
+test("a poll with nothing new is one head call and keeps the status", async () => {
+  const vault = new FakeIo();
+  vault.note("a1");
+  vault.state = state();
+  h.ios.set("/a", vault);
+  await service.syncVaultNow("/a");
+  const server = h.server as FakeServer;
+  const pulls = h.pulls;
+  server.heads = 0;
+  const at = service.getStatus("/a").at ?? 0;
+  const report = await service.syncVaultNow("/a", true);
+  assert.deepEqual([report?.pulled, report?.pushed], [0, 0]);
+  assert.deepEqual([server.heads, h.pulls], [1, pulls]);
+  assert.equal(service.getStatus("/a").state, "idle");
+  assert.ok((service.getStatus("/a").at ?? 0) >= at);
+
+  // a change here makes the poll a real sync
+  vault.note("a2");
+  assert.equal((await service.syncVaultNow("/a", true))?.pushed, 1);
+});
+
+test("a poll during a sync adds no pass, a call that is not a poll does", async () => {
+  const vault = new FakeIo();
+  vault.state = state();
+  h.ios.set("/a", vault);
+  const first = service.syncVaultNow("/a");
+  assert.equal(service.syncVaultNow("/a", true), first);
+  await first;
+  assert.equal(h.pulls, 1);
+});
+
+test("a long sync puts how far it is into the status, and the sentence for each phase is right", async () => {
+  const vault = new FakeIo();
+  for (let i = 0; i < 250; i++) vault.note(`n${i}`);
+  vault.state = state();
+  h.ios.set("/a", vault);
+  const seen: (string | null)[] = [];
+  const off = service.subscribeStatus(() =>
+    seen.push(service.getStatus("/a").message),
+  );
+  await service.syncVaultNow("/a");
+  off();
+  assert.ok(seen.includes("Sending 100 of 250…"));
+  assert.equal(service.getStatus("/a").message, null);
+  assert.equal(
+    service.progressText({ phase: "receiving", done: 100, total: 250 }),
+    "Receiving 40%…",
+  );
+  assert.equal(
+    service.progressText({ phase: "receiving", done: 250, total: 250 }),
+    "Receiving 99%…",
+  );
+});
+
 test("a call during a sync asks for one more pass, not a second run", async () => {
   const vault = new FakeIo();
   vault.state = state();

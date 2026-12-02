@@ -10,6 +10,8 @@ export class FakeServer {
   revs = new Map<string, string>();
   blobs = new Map<string, string>();
   seq = 0;
+  /** How many times `head` was asked (a test checks that a poll asks only this). */
+  heads = 0;
   /** Runs before a push is applied: a test uses it to make another device get there first. */
   beforePush?: () => void;
   /** Makes the next push land on the server but fail for the caller, like a lost answer. */
@@ -35,7 +37,12 @@ export class FakeServer {
         return {
           docs: all.slice(0, this.pageSize),
           more: all.length > this.pageSize,
+          head: this.seq,
         };
+      },
+      head: async () => {
+        this.heads++;
+        return this.seq;
       },
       push: async (changes: Change[]): Promise<PushResult> => {
         this.beforePush?.();

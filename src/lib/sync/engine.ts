@@ -13,6 +13,7 @@ import type {
   LocalStore,
   Remote,
   RemoteDoc,
+  SyncProgress,
   SyncReport,
   SyncState,
 } from "./types";
@@ -46,12 +47,18 @@ export interface SyncDeps {
   local: LocalStore;
   /** Ids for the notes a clash makes. */
   newId: () => string;
+  /** Told how far a long sync has got (more than one page to receive, more than one batch to send). */
+  progress?: (p: SyncProgress) => void;
 }
 
-/** Syncs until nothing is left to push. `state` is changed in place (and handed to `local.save` as it goes). */
+/**
+ * Syncs until nothing is left to push. `state` is changed in place (and handed to `local.save` as it goes). `quick` is for a poll of a
+ * window left open: when nothing changed here and the server's newest seq is the cursor, that one cheap `head` call is all it costs.
+ */
 export async function syncVault(
-  { remote, local, newId }: SyncDeps,
+  { remote, local, newId, progress }: SyncDeps,
   state: SyncState,
+  { quick = false }: { quick?: boolean } = {},
 ): Promise<SyncReport> {
   const report: SyncReport = {
     pulled: 0,
@@ -136,6 +143,7 @@ export async function syncVault(
   }
 
   async function pullAll() {
+    const from = state.cursor;
     for (;;) {
       const page = await remote.pull(state.cursor);
       for (const doc of page.docs) {
@@ -144,6 +152,11 @@ export async function syncVault(
       }
       await local.save(state);
       if (!page.more || page.docs.length === 0) return;
+      progress?.({
+        phase: "receiving",
+        done: state.cursor - from,
+        total: page.head - from,
+      });
     }
   }
 
@@ -218,11 +231,21 @@ export async function syncVault(
       if (seqs.every((q, k) => q === state.cursor + 1 + k))
         state.cursor += seqs.length;
       await local.save(state);
+      if (all.length > PUSH_COUNT)
+        progress?.({ phase: "sending", done: i, total: all.length });
     }
     return refused;
   }
 
   try {
+    if (quick) {
+      const { changed, gone } = await local.changes(state, sha256);
+      if (
+        changed.length + gone.length === 0 &&
+        (await remote.head()) === state.cursor
+      )
+        return report;
+    }
     for (let round = 0; round < MAX_ROUNDS; round++) {
       await pullAll();
       if ((await pushAll()) === 0) return report;

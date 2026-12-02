@@ -13,7 +13,14 @@ import {
   parseNotePayload,
   trashedPayload,
 } from "./payload";
-import type { Change, DocKind, LocalDoc, LocalStore, SyncState } from "./types";
+import type {
+  Change,
+  DocKind,
+  LocalDoc,
+  LocalStore,
+  SyncProgress,
+  SyncState,
+} from "./types";
 
 // ── Fakes ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -705,4 +712,95 @@ test("a picture over the server's limit is left out, and the notes of the vault 
   assert.equal(again.pushed, 2);
   assert.equal(again.skippedImages, 1);
   assert.equal(server.docs.get("other")?.rev, 2);
+});
+
+// ── Polls and progress ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("a poll with nothing changed here and nothing new there is one head call, and anything else is a full sync", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  const b = device(server);
+  a.v.put("n1");
+  await a.sync();
+  const real = server.remote();
+  let pulls = 0;
+  let pushes = 0;
+  const remote = {
+    ...real,
+    pull: async (since: number) => {
+      pulls++;
+      return real.pull(since);
+    },
+    push: async (changes: Change[]) => {
+      pushes++;
+      return real.push(changes);
+    },
+  };
+  const poll = () =>
+    syncVault({ remote, local: a.v, newId }, a.v.state, { quick: true });
+  server.heads = 0;
+
+  assert.deepEqual(await poll(), {
+    pulled: 0,
+    pushed: 0,
+    merged: 0,
+    copies: 0,
+    skippedImages: 0,
+  });
+  assert.deepEqual([server.heads, pulls, pushes], [1, 0, 0]);
+
+  // another device got there: the head has moved, so the poll syncs for real
+  b.v.put("n2");
+  await b.sync();
+  assert.equal((await poll()).pulled, 1);
+  assert.equal(pulls > 0, true);
+  assert.ok(a.v.docs.has("n2"));
+
+  // a change here is sent without asking for the head at all
+  const heads = server.heads;
+  a.v.edit("n1", (p) => ({ ...p, body: "changed" }));
+  assert.equal((await poll()).pushed, 1);
+  assert.equal(server.heads, heads);
+
+  // and our own push left the cursor at the head, so the next poll is a head call again
+  const before = pulls;
+  await poll();
+  assert.equal(pulls, before);
+});
+
+test("a long sync tells how far it is, once per page and per batch", async () => {
+  const server = new FakeServer();
+  server.pageSize = 100;
+  const a = device(server);
+  const b = device(server);
+  for (let i = 0; i < 250; i++) a.v.put(`n${i}`);
+  const seen: string[] = [];
+  const progress = (p: SyncProgress) =>
+    seen.push(`${p.phase} ${p.done}/${p.total}`);
+  await syncVault(
+    { remote: server.remote(), local: a.v, newId, progress },
+    a.v.state,
+  );
+  assert.deepEqual(seen, [
+    "sending 100/250",
+    "sending 200/250",
+    "sending 250/250",
+  ]);
+
+  seen.length = 0;
+  await syncVault(
+    { remote: server.remote(), local: b.v, newId, progress },
+    b.v.state,
+  );
+  // the last page says nothing: the sync is over
+  assert.deepEqual(seen, ["receiving 100/250", "receiving 200/250"]);
+
+  // a short sync is quiet
+  seen.length = 0;
+  a.v.put("extra");
+  await syncVault(
+    { remote: server.remote(), local: a.v, newId, progress },
+    a.v.state,
+  );
+  assert.deepEqual(seen, []);
 });

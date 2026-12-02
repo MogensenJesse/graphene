@@ -8,7 +8,7 @@ import { api, getSession } from "./account";
 import { SyncIncomplete, syncVault } from "./engine";
 import { ApiError, type ScopeInfo } from "./neonApi";
 import { AuthError } from "./neonAuth";
-import type { SyncReport, SyncState } from "./types";
+import type { SyncProgress, SyncReport, SyncState } from "./types";
 import { clearSyncState, vaultIoTauri } from "./vaultIoTauri";
 import { createVaultStore, loadSyncState, VaultLooksWiped } from "./vaultStore";
 
@@ -16,7 +16,7 @@ export interface SyncStatus {
   state: "idle" | "syncing" | "error";
   /** When the last sync finished well (ms since 1970), or null. */
   at: number | null;
-  /** The sentence for the person when `state` is "error" (or a note beside "idle": what was left out). */
+  /** The sentence for the person when `state` is "error"; beside "idle" what was left out, beside "syncing" how far a long sync is. */
   message: string | null;
 }
 
@@ -52,6 +52,12 @@ export const tooBigImages = (n: number) =>
     ? "One picture is over 6 MB and is not synced; the notes that use it are."
     : `${n} pictures are over 6 MB and are not synced; the notes that use them are.`;
 
+/** What a long sync says while it runs (see `SyncProgress`). */
+export const progressText = ({ phase, done, total }: SyncProgress) =>
+  phase === "sending"
+    ? `Sending ${done.toLocaleString()} of ${total.toLocaleString()}…`
+    : `Receiving ${Math.min(99, Math.round((done / Math.max(total, 1)) * 100))}%…`;
+
 /** The sentence for a failure; what the person can do is in it. */
 export function explain(err: unknown): string {
   if (err instanceof ApiError) {
@@ -84,7 +90,7 @@ export function expectDownload(vault: string, scope: string) {
 
 const fresh = (scope: string): SyncState => ({ scope, cursor: 0, docs: {} });
 
-async function once(vault: string): Promise<SyncReport | null> {
+async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
   const io = vaultIoTauri(vault);
   let state: SyncState | null;
   try {
@@ -116,15 +122,23 @@ async function once(vault: string): Promise<SyncReport | null> {
     });
     return null;
   }
-  setStatus(vault, { ...before, state: "syncing" });
+  // No message while it runs: the one of the last sync (a left-out picture) comes back with the next result, and a long sync puts its progress here
+  setStatus(vault, { ...before, state: "syncing", message: null });
   try {
     const report = await syncVault(
       {
         remote: api().remote(state.scope),
         local: createVaultStore(vault, io),
         newId: nanoid,
+        progress: (p) =>
+          setStatus(vault, {
+            ...before,
+            state: "syncing",
+            message: progressText(p),
+          }),
       },
       state,
+      { quick },
     );
     // The note about left-out pictures stays through syncs that do nothing (the one that sent the note is followed by one that
     // finds nothing to send), and goes with the next sync that does something
@@ -154,21 +168,27 @@ const again = new Set<string>();
 
 /**
  * Syncs one vault, if it is one that syncs and this device is signed in. A call while one runs does not start a second: it asks for
- * one more pass when the running one ends, so a change made during a sync is not left until the next trigger.
+ * one more pass when the running one ends, so a change made during a sync is not left until the next trigger. `quick` is the poll of
+ * a window left open: with nothing changed here and nothing new on the server it costs one `head` call (see `syncVault`).
  */
-export function syncVaultNow(vault: string): Promise<SyncReport | null> {
+export function syncVaultNow(
+  vault: string,
+  quick = false,
+): Promise<SyncReport | null> {
   const key = pathKey(vault);
   const active = running.get(key);
   if (active) {
-    again.add(key);
+    if (!quick) again.add(key); // a poll has nothing to add to a sync that is running
     return active;
   }
   const run = (async () => {
     let last: SyncReport | null = null;
+    let first = quick;
     try {
       do {
         again.delete(key);
-        last = await once(vault);
+        last = await once(vault, first);
+        first = false; // the pass that was asked for during this one is a full one
       } while (again.has(key) && last !== null);
     } finally {
       running.delete(key);

@@ -253,6 +253,7 @@ test("the remote for a scope sends the server's argument names and maps its answ
   const page = await remote.pull(2);
   assert.equal(page.docs[0].seq, 3);
   assert.equal(page.more, false);
+  assert.equal(page.head, 3);
   assert.deepEqual(JSON.parse(s.calls[0].init?.body ?? ""), {
     p_scope: "scope-1",
     p_since: 2,
@@ -327,4 +328,14 @@ test("a call that never answers is cut off at the time limit, and one that answe
     await (await withTimeout(quick, 20)("https://x.test")).text(),
     "ok",
   );
+});
+
+test("head asks for the vault's newest seq and nothing else", async () => {
+  const s = scripted(reply(41));
+  const remote = createApi(s.http, tokenOf().token, () => {}).remote("scope-1");
+  assert.equal(await remote.head(), 41);
+  assert.ok(s.calls[0].url.endsWith("/rpc/head"));
+  assert.deepEqual(JSON.parse(s.calls[0].init?.body ?? ""), {
+    p_scope: "scope-1",
+  });
 });

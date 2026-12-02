@@ -32,8 +32,12 @@ export interface PushResult {
 
 /** The server, scoped to one synced vault (or, later, one shared folder). */
 export interface Remote {
-  /** The docs changed after `since`, oldest first; `more` says to ask again from the last `seq`. */
-  pull(since: number): Promise<{ docs: RemoteDoc[]; more: boolean }>;
+  /** The docs changed after `since`, oldest first; `more` says to ask again from the last `seq`; `head` is the newest `seq` there is. */
+  pull(
+    since: number,
+  ): Promise<{ docs: RemoteDoc[]; more: boolean; head: number }>;
+  /** The newest `seq` of the vault and nothing else: one cheap read, for asking whether anything is new before a full pull. */
+  head(): Promise<number>;
   push(changes: Change[]): Promise<PushResult>;
   /** A doc's payload at a past revision, or null when the server no longer has it. */
   getRev(id: string, rev: number): Promise<string | null>;
@@ -96,6 +100,13 @@ export interface LocalStore {
   writeImage(name: string, base64: string): Promise<void>;
   /** Keeps `state` (after each page and batch, so a stop in the middle loses little). */
   save(state: SyncState): Promise<void>;
+}
+
+/** How far a long sync has got, told after each page or batch: receiving counts in `seq` steps of the server, sending in changes. */
+export interface SyncProgress {
+  phase: "receiving" | "sending";
+  done: number;
+  total: number;
 }
 
 export interface SyncReport {

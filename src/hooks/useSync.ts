@@ -3,14 +3,14 @@ import { useEffect, useRef } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { rescanDue } from "../lib/rescanGate";
 import { getSession, subscribeSession } from "../lib/sync/account";
+import { POLL_MS, pollDelay } from "../lib/sync/pollDelay";
 import { onApplied, syncVaultNow } from "../lib/sync/service";
 import { pathKey } from "../lib/vaultList";
 import { useLatest, useStable } from "./useLatest";
 
-// A change waits this long for more before it is sent, and a window left open asks for news now and then. The server is a free
-// database that sleeps when nobody asks, so this is not made faster.
+// A change waits this long for more before it is sent, and a window left open asks for news now and then (lib/sync/pollDelay). The
+// server is a free database that sleeps when nobody asks, so this is not made faster.
 const AFTER_CHANGE_MS = 5000;
-const POLL_MS = 120_000;
 
 interface SyncOptions {
   vaultPath: string;
@@ -22,8 +22,9 @@ interface SyncOptions {
 
 /**
  * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, a few seconds after a change,
- * when this device signs in, and every two minutes while the window is open. Everything stops while the window is hidden (Android: the
- * page is paused too).
+ * when this device signs in, and by a poll while the window is open: every two minutes, every ten after an hour in which nothing was
+ * done here (`pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server it is one small `head`
+ * call. Everything stops while the window is hidden (Android: the page is paused too).
  * A vault that does not sync, or a device that is signed out, makes each call a quick read of one small file.
  */
 export function useSync({
@@ -33,11 +34,14 @@ export function useSync({
 }: SyncOptions) {
   const apply = useLatest(applied);
   const last = useRef(0);
+  // When the person last did something here; a poll does not count
+  const active = useRef(Date.now());
 
-  const run = useStable(() => {
+  const run = useStable((poll?: boolean) => {
     if (document.hidden) return;
     last.current = Date.now();
-    void syncVaultNow(vaultPath);
+    if (!poll) active.current = last.current;
+    void syncVaultNow(vaultPath, poll);
   });
 
   useEffect(() => {
@@ -45,9 +49,21 @@ export function useSync({
     const stop = onAppFocus(() => {
       if (rescanDue(last.current, Date.now())) run();
     });
-    const poll = setInterval(() => run(), POLL_MS);
+    const touch = () => {
+      active.current = Date.now();
+    };
+    window.addEventListener("pointerdown", touch, { passive: true });
+    window.addEventListener("keydown", touch, { passive: true });
+    let poll: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      run(true);
+      poll = setTimeout(tick, pollDelay(Date.now() - active.current));
+    };
+    poll = setTimeout(tick, POLL_MS);
     const off = onApplied((vault) => {
-      if (pathKey(vault) === pathKey(vaultPath)) apply.current();
+      if (pathKey(vault) !== pathKey(vaultPath)) return;
+      touch();
+      apply.current();
     });
     // Signing in is a reason to sync now: a device that started signed out shows "signed out" on the vault until something runs a sync
     const signedIn = subscribeSession(() => {
@@ -55,7 +71,9 @@ export function useSync({
     });
     return () => {
       stop();
-      clearInterval(poll);
+      clearTimeout(poll);
+      window.removeEventListener("pointerdown", touch);
+      window.removeEventListener("keydown", touch);
       off();
       signedIn();
     };
