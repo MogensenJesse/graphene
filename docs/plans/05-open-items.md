@@ -58,8 +58,19 @@ your DNS) or a phone setting that I do not change.
 - **V10. A big, heavily edited vault against the 250 MB limit:** how fast the kept revisions grow in a vault that is edited for weeks. The
   cost model is measured (a revision costs its payload plus 256 bytes per row; `used_bytes` counts the logical bytes, so the 5k vault is
   42.4 MB logical and about 31 MB in the database), the limit itself was not run. [M] [04 A3, A4]
-- **V18. The Android release build, what is left:** another keyboard such as Gboard (a phone setting), measuring the keyboard animation,
-  split-screen, and the rest of plan 02's checklist on a real device. [S] [02]
+- **V18. The Android release build, what is left** (the rest ran on the OnePlus on 2026-12-03 with Gboard, now its default keyboard;
+  SwiftKey is installed too and was used before): done were a 30-line note typed with the keyboard open (the caret stays above it, the
+  toolbar sits on it, Undo and Redo work), the app killed 2.5 s after typing (the text is there, three notes, no copy), Back from the
+  note, the row menu, "Move to" into a new folder, Search with its highlighted hit above the keyboard, and the Dark theme (list and
+  note). Also done: rotating to landscape (the sidebar becomes a drawer, the note takes the width, the state is kept), the app in the
+  background for about 1.7 hours (it came back on the open note), and split-screen in landscape (the phone layout in a pane of about
+  370 by 354 dp: header, editor, toolbar and bottom bar all visible, typing scrolls; Gboard was floating, so it covers the other half and
+  does not resize the pane); the same in portrait split-screen (top half, about 354 by 350 dp, the docked keyboard covers the other
+  pane and leaves the toolbar and caret alone), and back to full-screen with the note and its text intact. Left: a look at the launcher icon and the Recents
+  card (**you**, I do not screenshot your app list), a 1,000-note vault on the phone (the release build cannot be seeded: do it with a
+  debug build or skip it), and "a newer APK over an older one keeps the data" (with V23's release). The keyboard animation was measured with raw
+  screen captures (235 ms apart, the phone does not allow `screenrecord`): the editor takes its final height in one step as the keyboard
+  starts to slide, nothing is ever covered (A8). [S] [02]
 - **V23. F15 on the OnePlus, with the release that has the fix:** a debug build cannot be installed over the signed release APK without
   uninstalling (which would delete the phone's `Notes` vault), so this waits for the next release. Then: a synced vault, Wi-Fi and
   mobile data off, edit a note, both on again; the sync mark must go back to idle by itself. Also check in the app info that the
@@ -161,7 +172,9 @@ extra "+" on the Tasks list screen), a note opens without the keyboard (done), a
   - moving a task to another list by drag (the menu's "Move to list" does it);
   - a drag with a pen on a tablet, and landscape;
   - the `FORTIFY: pthread_mutex_lock` abort in the crash log when Back leaves the app (in every exit, not investigated);
-  - the "Download" rows of "Add synced vault" sit loosely beside the vault name at 354 px.
+  - the "Download" rows of "Add synced vault" sit loosely beside the vault name at 354 px;
+  - when the keyboard opens the editor takes its final height at once while the keyboard slides in, so a blank band shows between the
+    toolbar and the rising keyboard for about a quarter second (Gboard, OnePlus; nothing is covered; going back is the same in reverse).
 - **A9. The code audit's leftovers:** the recommendations of #21, the one flag shared by the drawer and the list screen when the window
   rotates across 600 px, the shell leftovers of #12. Details in `docs/audits/2026-11-27-android-code-audit.md`, "Left alone, and why",
   "Recommendations" and "To check".
