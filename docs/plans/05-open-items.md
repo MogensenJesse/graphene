@@ -52,7 +52,7 @@ done, with what was seen. What is left needs you (your inbox, your DNS, your pub
   Windows and the emulator: the ring showed idle ("Synced at 08:57."), syncing and the error state (the free-plan sentence, back to idle
   once the plan was paid again). A same-line edit on both devices (the emulator offline) kept the local text in "Alpha" and the other in
   "Alpha (conflict copy)", with the notice; both devices converged. On the phone: V15.
-- **V3. C6 live:** an idle poll (every 10 minutes now) that makes one `head` call and nothing else. Measured on the Windows debug build by counting the app's IPC calls across a poll: a poll made **one `head` call, plus one `/token` call** when the 15-minute token had expired (2 HTTP calls, no `pull`, no `push`, no note read), **and one write of `.graphene/sync.json`** (see F14). It is not "nothing else", but it is cheap and as designed. A second 10-minute window was disturbed by window events (a minimise and a drag that were not mine, each a focus sync), so it only agrees. [S] [04 C6]
+- **V3. C6 live:** an idle poll (every 10 minutes now) that makes one `head` call and nothing else. Measured on the Windows debug build by counting the app's IPC calls across a poll: a poll made **one `head` call, plus one `/token` call** when the 15-minute token had expired (2 HTTP calls, no `pull`, no `push`, no note read), **and one write of `.graphene/sync.json`** (F14, fixed since). It is not "nothing else", but it is cheap and as designed. A second 10-minute window was disturbed by window events (a minimise and a drag that were not mine, each a focus sync), so it only agrees. [S] [04 C6]
 - ~~**V4. The progress line on a 5k vault**~~ Done: seen on the 5,510-document vault; the upload took 33 s.
 - ~~**V5. The whole `server/tests/sync.test.sql`**~~ Done: it passed on a fresh Neon branch with 001 to 004 and no `FAILED`; the branch is
   deleted.
@@ -143,14 +143,17 @@ done, with what was seen. What is left needs you (your inbox, your DNS, your pub
   gets the lock and the insert fails on a null. Nothing is stored; the app shows an error until the next sync, which then gets PT403.
   Fix [S]: in `push` and `put_blob`, `if not found then raise ... 'PT403'` after the `for update` select; fold it into migration 005 with
   C5. A transient 401 from the Data API was seen twice under that load (the app retries once). [V11]
-- **F10. Delete forever and Empty trash do not start the 5-second sync.** `syncKey` in `App.tsx` holds the notes, folders and tasks but
-  not the trash, so the removal goes up at the next focus or poll (the quick path sees it as `gone`). Fix [S]: call a sync request from
-  those two handlers, not a new dependency (a re-read of the trash changes the array identity and would loop). [V6]
+- ~~**F10. Delete forever and Empty trash did not start the 5-second sync.**~~ Fixed 2026-12-03: `useSync` returns `syncSoon`, which asks for the same
+  sync a moment later, and `App` calls it after Delete forever and Empty trash (the trash stays out of `syncKey`: it is also read again after a
+  sync and when its bodies load, which would ask for more). Seen live on the emulator: Delete forever confirmed at 09:58:19 UTC, the server held the
+  doc as deleted at 09:58:27, with no focus or poll in between. Empty trash is the same call; a trash big enough that emptying takes over 5
+  seconds goes up in two syncs. [V6]
 - **F11. The other device keeps the picture of a note that a sync deleted** until a sweep runs. Harmless (phone storage only). [V6]
 - ~~**F12. Tasks of the default list did not sync in a vault with no custom list or group** (no `.tasks/index.json`).~~ Found in V6 and
   fixed in `9a07ef0`: the engine always lists the default list's file; a test is added. A vault that had such tasks catches up at its next sync.
 - ~~**F13. Edit on a phone opened the editor with no focus and no keyboard** (V20).~~ Fixed in `9a07ef0`; checked on the emulator.
-- **F14. A quick poll rewrites `.graphene/sync.json` every time**, with the same content: `syncVault` saves the state in its `finally`, even when the quick path returned after one `head` call (V3). Harmless on a desktop, a needless write on a phone every 10 minutes. Fix [S]: save in the quick path only when something changed (`engine.ts`, the `finally` block). [V3]
+- ~~**F14. A quick poll rewrote `.graphene/sync.json` every time**~~ with the same content. Fixed 2026-12-03: `syncVault` saves in its `finally` only when
+  it did something; a poll that ends after its one `head` call (or fails before it) leaves the file alone. The poll test asserts it. [V3]
 
 ## Planned work (ids of plan 04, and P and A ids of this file)
 

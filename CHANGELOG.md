@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- **Trash:** Delete forever and Empty trash reach your other devices within seconds, not at the next focus
+
 ## v1.9.0
 
 ### New

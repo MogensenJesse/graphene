@@ -716,7 +716,7 @@ test("a picture over the server's limit is left out, and the notes of the vault 
 
 // ── Polls and progress ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test("a poll with nothing changed here and nothing new there is one head call, and anything else is a full sync", async () => {
+test("a poll with nothing changed here and nothing new there is one head call and writes no state, and anything else is a full sync", async () => {
   const server = new FakeServer();
   const a = device(server);
   const b = device(server);
@@ -739,6 +739,7 @@ test("a poll with nothing changed here and nothing new there is one head call, a
   const poll = () =>
     syncVault({ remote, local: a.v, newId }, a.v.state, { quick: true });
   server.heads = 0;
+  a.v.saved = null;
 
   assert.deepEqual(await poll(), {
     pulled: 0,
@@ -748,12 +749,14 @@ test("a poll with nothing changed here and nothing new there is one head call, a
     skippedImages: 0,
   });
   assert.deepEqual([server.heads, pulls, pushes], [1, 0, 0]);
+  assert.equal(a.v.saved, null); // the state file is not rewritten for a look
 
   // another device got there: the head has moved, so the poll syncs for real
   b.v.put("n2");
   await b.sync();
   assert.equal((await poll()).pulled, 1);
   assert.equal(pulls > 0, true);
+  assert.ok(a.v.saved); // a real sync saves
   assert.ok(a.v.docs.has("n2"));
 
   // a change here is sent without asking for the head at all

@@ -1,5 +1,5 @@
 // src/hooks/useSync.ts
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { rescanDue } from "../lib/rescanGate";
 import { getSession, subscribeSession } from "../lib/sync/account";
@@ -27,6 +27,8 @@ interface SyncOptions {
  * done here (`pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server it is one small `head`
  * call. Everything stops while the window is hidden (Android: the page is paused too).
  * A vault that does not sync, or a device that is signed out, makes each call a quick read of one small file.
+ * Returns `syncSoon`, for a change that `changeKey` does not see (the trash: Delete forever, Empty trash): it asks for the same sync a
+ * moment later. The trash is not in the key because it is also read again after a sync and when its bodies load, which would ask for more.
  */
 export function useSync({
   vaultPath,
@@ -80,8 +82,11 @@ export function useSync({
     };
   }, [vaultPath, apply, run]);
 
+  const [asked, setAsked] = useState(0);
+  const syncSoon = useCallback(() => setAsked((n) => n + 1), []);
+
   const first = useRef(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey is the trigger, not a value read here
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and asked are the triggers, not values read here
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -89,5 +94,7 @@ export function useSync({
     }
     const timer = setTimeout(() => run(), AFTER_CHANGE_MS);
     return () => clearTimeout(timer);
-  }, [changeKey, run]);
+  }, [changeKey, asked, run]);
+
+  return syncSoon;
 }

@@ -740,7 +740,7 @@ function MainApp({
     () => ({}),
     [items, folders, tasksApi.index, tasksApi.tasks],
   );
-  useSync({
+  const syncSoon = useSync({
     vaultPath,
     changeKey: syncKey,
     onApplied: (report) => {
@@ -822,6 +822,7 @@ function MainApp({
   const handleEmptyTrash = () => {
     setTrashToast(null);
     emptyTrash();
+    syncSoon(); // the trash is not in `syncKey`
   };
 
   const handleRename = useStable((id: string, title: string) => {
@@ -1055,7 +1056,7 @@ function MainApp({
           trashed={trashed}
           folders={folders}
           onRestore={handleRestore}
-          onDeleteForever={deleteForever}
+          onDeleteForever={(id) => deleteForever(id).then(syncSoon)}
           onEmpty={handleEmptyTrash}
           onLeave={handleLeaveTrash}
         />

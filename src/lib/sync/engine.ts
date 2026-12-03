@@ -237,6 +237,7 @@ export async function syncVault(
     return refused;
   }
 
+  let touched = !quick; // a poll that ends after its one look has done nothing, so the state file stays as it is
   try {
     if (quick) {
       const { changed, gone } = await local.changes(state, sha256);
@@ -245,6 +246,7 @@ export async function syncVault(
         (await remote.head()) === state.cursor
       )
         return report;
+      touched = true;
     }
     for (let round = 0; round < MAX_ROUNDS; round++) {
       await pullAll();
@@ -253,6 +255,6 @@ export async function syncVault(
     throw new SyncIncomplete();
   } finally {
     // A stop in the middle (no network, a failed write) keeps what was done, so the next round starts from there
-    await local.save(state);
+    if (touched) await local.save(state);
   }
 }
