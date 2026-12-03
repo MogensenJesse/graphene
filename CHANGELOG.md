@@ -4,6 +4,7 @@
 
 ### Fixes
 - **Trash:** Delete forever and Empty trash reach your other devices within seconds, not at the next focus
+- **Sync:** after the network was off, the vault syncs again by itself when it comes back (on Android the app now also asks for the network-state permission, which has no prompt)
 
 ## v1.9.0
 

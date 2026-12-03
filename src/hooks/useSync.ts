@@ -22,8 +22,8 @@ interface SyncOptions {
 }
 
 /**
- * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, a few seconds after a change,
- * when this device signs in, and by a poll while the window is open: every ten minutes, every thirty after an hour in which nothing was
+ * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, when the network comes back, a few
+ * seconds after a change, when this device signs in, and by a poll while the window is open: every ten minutes, every thirty after an hour in which nothing was
  * done here (`pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server it is one small `head`
  * call. Everything stops while the window is hidden (Android: the page is paused too).
  * A vault that does not sync, or a device that is signed out, makes each call a quick read of one small file.
@@ -52,6 +52,9 @@ export function useSync({
     const stop = onAppFocus(() => {
       if (rescanDue(last.current, Date.now())) run();
     });
+    // The network coming back is a reason to sync now: a sync that failed offline otherwise waits for the next poll
+    const online = () => run();
+    window.addEventListener("online", online);
     const touch = () => {
       active.current = Date.now();
     };
@@ -75,6 +78,7 @@ export function useSync({
     return () => {
       stop();
       clearTimeout(poll);
+      window.removeEventListener("online", online);
       window.removeEventListener("pointerdown", touch);
       window.removeEventListener("keydown", touch);
       off();
