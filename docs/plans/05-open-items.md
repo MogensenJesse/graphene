@@ -242,9 +242,8 @@ on 2026-12-03, so look again at what exists then.
   nothing of mine should be in `/data/local/tmp` or in `adb forward --list`.
 - **The PC:** the Windows debug build and its config swap (`owner-session.bak.json`) are gone from your profile and the Credential
   Manager entry is your own session; delete old `target\debug` builds if you want the disk back.
-- **Neon:** no test branches or snapshots left (two earlier test branches were deleted on 2026-12-03; the C5 work made `c5-delete-account`
-  and `c5-f9-before` the same day, which are still there until you say they can go), the free plan kept, and `history_retention_seconds`
-  still what the privacy policy says. The test profiles left in `sync.profiles` (`spike-1@graphene.test`, `spike-3@graphene.test` and
+- **Neon:** no test branches or snapshots left (four test branches were deleted on 2026-12-03, the last two, `c5-delete-account` and
+  `c5-f9-before`, with your yes), the free plan kept, and `history_retention_seconds` still what the privacy policy says. The test profiles left in `sync.profiles` (`spike-1@graphene.test`, `spike-3@graphene.test` and
   `android-check@graphene.test`, with their users in `neon_auth.user`) are from the first tests with made-up addresses: remove them too. The
   rows of `sync.deleted_users` (one per deleted account) are forgotten by the next account delete after a day; nothing to do.
 - **Release page:** only real releases and their tags; no draft left over.
