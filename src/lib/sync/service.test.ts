@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 import { FakeIo } from "./fakeIo";
 import { FakeServer } from "./fakeServer";
+import { clearSyncLog, recentSyncs } from "./syncLog";
 
 const h = vi.hoisted(() => ({
   signedIn: true,
@@ -300,4 +301,29 @@ test("a folder that waits for a download gets its state at the first sync, once"
   await service.stopSyncing("/new");
   assert.equal(await service.syncVaultNow("/new"), null); // not made again
   assert.equal(vault.state, null);
+});
+
+test("the diagnostics log has a sync that did something and each failure, but not a poll that found nothing", async () => {
+  clearSyncLog();
+  const vault = new FakeIo();
+  vault.note("a1");
+  vault.state = state("sx");
+  h.ios.set("/a", vault);
+  await service.syncVaultNow("/a");
+  assert.match(recentSyncs()[0].outcome, /^pulled 0, pushed 1/);
+  assert.equal(recentSyncs()[0].scope, "sx");
+  await service.syncVaultNow("/a", true); // nothing changed
+  assert.equal(recentSyncs().length, 1);
+
+  h.signedIn = false;
+  await service.syncVaultNow("/a");
+  assert.equal(recentSyncs()[0].outcome, "error signed out");
+  assert.match(
+    service.failureCode(new ApiError("x", 403, "PT403")),
+    /HTTP 403, PT403/,
+  );
+  assert.doesNotMatch(
+    service.failureCode(new Error("C:/Users/jesse/secret")),
+    /secret|jesse/,
+  );
 });

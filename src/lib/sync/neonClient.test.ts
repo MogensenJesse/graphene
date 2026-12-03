@@ -278,6 +278,49 @@ test("the remote for a scope sends the server's argument names and maps its answ
   assert.equal(await remote.getBlob("a.png"), "QUJD");
 });
 
+test("the version list is asked for by doc and comes back in the app's names", async () => {
+  const s = scripted(
+    reply([
+      {
+        rev: 3,
+        updated_at: "2026-12-03T10:00:00+00:00",
+        updated_by: "jesse",
+        size: 12,
+        current: true,
+      },
+      {
+        rev: 2,
+        updated_at: "2026-12-02T10:00:00+00:00",
+        updated_by: "jesse",
+        size: 9,
+        current: false,
+      },
+    ]),
+  );
+  const remote = createApi(s.http, tokenOf().token, () => {}).remote("scope-1");
+  assert.deepEqual(await remote.listRevs("n1"), [
+    {
+      rev: 3,
+      updatedAt: "2026-12-03T10:00:00+00:00",
+      updatedBy: "jesse",
+      size: 12,
+      current: true,
+    },
+    {
+      rev: 2,
+      updatedAt: "2026-12-02T10:00:00+00:00",
+      updatedBy: "jesse",
+      size: 9,
+      current: false,
+    },
+  ]);
+  assert.ok(s.calls[0].url.endsWith("/rpc/list_revs"));
+  assert.deepEqual(JSON.parse(s.calls[0].init?.body ?? ""), {
+    p_scope: "scope-1",
+    p_id: "n1",
+  });
+});
+
 test("the storage-limit refusal is recognised, and the profile and delete calls use the server's names", async () => {
   const s = scripted(
     reply({ code: "PT413", message: "storage limit reached" }, 413),

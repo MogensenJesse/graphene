@@ -1,5 +1,5 @@
 // src/lib/sync/neonApi.ts
-// The server's functions (server/migrations/001_sync.sql) called over the Neon Data API (POST /rpc/<name> with the JWT), and the
+// The server's functions (server/migrations/) called over the Neon Data API (POST /rpc/<name> with the JWT), and the
 // `Remote` the sync engine uses, made from them for one scope.
 import { API_URL, type Http } from "./neonAuth";
 import type { Change, PushResult, Remote, RemoteDoc } from "./types";
@@ -118,6 +118,24 @@ export function createApi(
             p_id: id,
             p_rev: rev,
           }),
+        async listRevs(id) {
+          const rows = await rpc<
+            {
+              rev: number;
+              updated_at: string;
+              updated_by: string;
+              size: number;
+              current: boolean;
+            }[]
+          >("list_revs", { p_scope: scope, p_id: id });
+          return rows.map((r) => ({
+            rev: r.rev,
+            updatedAt: r.updated_at,
+            updatedBy: r.updated_by,
+            size: r.size,
+            current: r.current,
+          }));
+        },
         missingBlobs: (names) =>
           rpc<string[]>("missing_blobs", { p_scope: scope, p_names: names }),
         async putBlob(name, base64) {

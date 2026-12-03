@@ -42,6 +42,7 @@ import {
   CopyIcon,
   FolderInputIcon,
   GearIcon,
+  HistoryIcon,
   PlusIcon,
   SearchIcon,
   TrashIcon,
@@ -65,6 +66,7 @@ import { useStable } from "./hooks/useLatest";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
 import { useSync } from "./hooks/useSync";
+import { useSyncedScope } from "./hooks/useSyncedScope";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
 import { useUpdater } from "./hooks/useUpdater";
@@ -89,6 +91,7 @@ import {
   loadVault,
   writeState,
 } from "./lib/storage";
+import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/service";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
 import { toggleTaskAt } from "./lib/tasks";
@@ -103,6 +106,9 @@ const SettingsDialog = lazy(
   () => import("./components/dialogs/SettingsDialog"),
 );
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
+const VersionHistory = lazy(
+  () => import("./components/dialogs/VersionHistory"),
+);
 
 type Mode = "new" | "detail" | "edit" | "trash";
 
@@ -750,6 +756,26 @@ function MainApp({
     },
   });
 
+  // Version history of the open note (only a vault that syncs has one): the dialog is a script of its own, opened in a transition
+  const syncedScope = useSyncedScope(vaultPath);
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const openHistory = useCallback(
+    (id: string) => startTransition(() => setHistoryId(id)),
+    [],
+  );
+  const closeHistory = useCallback(() => setHistoryId(null), []);
+  // The note whose history is open; it is gone from the list when a sync deleted it meanwhile, and the dialog goes with it
+  const historyItem = historyId
+    ? items.find((i) => i.id === historyId)
+    : undefined;
+  // A version is brought back as an ordinary edit of the note (the next sync sends it as a new version). The editor is left first, so
+  // it neither keeps the old text nor saves it over the restored one; the note opens in the reading view.
+  const handleRestoreVersion = useStable((id: string, version: NoteVersion) => {
+    handleSelect(id);
+    updateItem(id, { title: version.title, body: version.body });
+    setHistoryId(null);
+  });
+
   // Pictures dropped on the window are copied into the vault's attachments folder and linked at the
   // cursor of the open editor; with no editor open there is nowhere to put them
   const insertImagesRef = useRef<((files: string[]) => void) | null>(null);
@@ -920,6 +946,20 @@ function MainApp({
           handleDuplicate(selectedId);
         },
       },
+      ...(syncedScope
+        ? [
+            {
+              label: "Version history…",
+              icon: <HistoryIcon size={14} />,
+              disabled: !selectedItem,
+              onSelect: () => {
+                if (!selectedId) return;
+                flushRef.current?.(); // the note as it is now, with what was typed a moment ago
+                openHistory(selectedId);
+              },
+            },
+          ]
+        : []),
       ...revealEntries(
         () => selectedItem && handleRevealItem(selectedItem),
         () => selectedItem && handleCopyItemPath(selectedItem),
@@ -943,6 +983,8 @@ function MainApp({
       selectedItem,
       selectedId,
       flushRef,
+      syncedScope,
+      openHistory,
       handleDuplicate,
       handleRevealItem,
       handleCopyItemPath,
@@ -1339,6 +1381,17 @@ function MainApp({
               setOpenTaskId(taskId);
             }}
             onClose={closeSearch}
+          />
+        )}
+        {historyItem && syncedScope && (
+          <VersionHistory
+            vaultPath={vaultPath}
+            scope={syncedScope}
+            item={historyItem}
+            onRestore={(version) =>
+              handleRestoreVersion(historyItem.id, version)
+            }
+            onClose={closeHistory}
           />
         )}
       </Suspense>

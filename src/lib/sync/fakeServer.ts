@@ -95,6 +95,30 @@ export class FakeServer {
           ? d.payload
           : (this.revs.get(`${id}@${rev}`) ?? null);
       },
+      listRevs: async (id) => {
+        const d = this.docs.get(id);
+        const at = (rev: number) =>
+          new Date(Date.UTC(2026, 0, 1, 0, 0, rev)).toISOString();
+        const old = [...this.revs.keys()]
+          .filter((k) => k.startsWith(`${id}@`))
+          .map((k) => Number(k.slice(id.length + 1)));
+        const rows = old.map((rev) => ({
+          rev,
+          updatedAt: at(rev),
+          updatedBy: "tester",
+          size: (this.revs.get(`${id}@${rev}`) ?? "").length,
+          current: false,
+        }));
+        if (d && !d.deleted)
+          rows.push({
+            rev: d.rev,
+            updatedAt: at(d.rev),
+            updatedBy: "tester",
+            size: d.payload.length,
+            current: true,
+          });
+        return rows.sort((a, b) => b.rev - a.rev);
+      },
       missingBlobs: async (names) => names.filter((n) => !this.blobs.has(n)),
       putBlob: async (n, data) => {
         if (this.blobs.has(n)) return;

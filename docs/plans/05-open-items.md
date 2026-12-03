@@ -20,7 +20,7 @@ Items the owner skipped are not listed.
 |---|---|---|---|
 | 1 | **What is left of wave 1** (it ran 2026-12-03): V9, V10, V18, V22, V23 (the F15 re-test, after the next release) | you, and me where a phone is needed | the DNS to arrive (V22), phone settings (V18, V23) |
 | 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), ~~C5 account delete (with the F9 fix)~~ (built 2026-12-03, in the next release), A1 step 3 mail text | you and me | the website (O4) |
-| 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, P2, P3, ~~A6 zip export~~ (built 2026-12-03, in the next release) | me | |
+| 3 | C2 devices, ~~C3 version history, C4 diagnostics~~ (built 2026-12-03, in the next release), P1 stable folder ids, P2, P3, ~~A6 zip export~~ (built 2026-12-03, in the next release) | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
 | last | **Clean up the test leftovers** (the last section of this file) | me, with your yes | everything above built and checked |
@@ -142,9 +142,23 @@ Wave 3:
 
 - **C2. Device list and "sign out other devices"** [M]. Spike first: do `list-sessions`, `revoke-session`, `revoke-other-sessions` exist on
   this Neon Auth and work with the cookie from `plugin-http`. [04 C2]
-- **C3. Version history and restore** [M]: migration `list_revs`, a "Version history..." dialog, Restore as a normal local edit. [04 C3]
-- **C4. Diagnostics** [S]: "Copy diagnostics" in Account, and a section in `server/README.md` on what to look at when someone reports a
-  missing note. [04 C4]
+- **C3. Version history and restore** [M] (built 2026-12-03; in the app it ships with the next release). What was done: migration 006
+  (`list_revs(scope, id)`: the current version and the kept old ones, newest first, with who pushed it and its size; members only; tried
+  on a Neon branch, applied to `main`, the Data API schema refreshed), `Remote.listRevs`, and in the app **Version history…** in the
+  "…" menu of a note (only when the vault syncs): a list of the versions, the text of the chosen one beside the note now, and **Restore
+  this version**. Restore first syncs, fetches the pictures that version links (so none is missing), then puts the old title and text in
+  the note as an ordinary edit, so it syncs as a new version and the text it replaced stays in the list. Tried on the emulator with the
+  debug build and a throwaway paid account (made, used and deleted again through the app): five edits gave six kept versions, the dialog
+  listed them, Restore put the first text back and the server held it as version 7. **Left out on purpose:** a diff view (two plain texts
+  are shown), restoring a deleted note's version (the Trash does that), and restoring one picture. A version is one sync, not one
+  keystroke, which the dialog says. **Left:** the real apps with the release that has it. [04 C3]
+- **C4. Diagnostics** [S] (built 2026-12-03; in the app it ships with the next release): **Copy diagnostics** in Settings, Account puts
+  a few plain lines on the clipboard: app version, the webview, the time, the account id with plan and storage, each vault that syncs on
+  this device (its server id, how many things it tracks, state, last good sync) and the last 20 syncs of this run with their result
+  (`src/lib/sync/syncLog.ts`, `diagnostics.ts`). No note text, titles, paths or email address. `server/README.md` has a section on what
+  to look at when someone reports a missing note (the account id finds the account, then `sync.docs`, `sync.doc_revs` and the
+  trash flag). Tried on the emulator: the paste showed the vault and seven syncs. **Left:** the real apps with the release that has
+  it. [04 C4]
 - **P1. Stable folder ids** [M], from F3 and plan 03's prerequisite 4. A folder gets an id of its own in the folder list, and a note
   points to the id, so a rename is one change to one record and the later rename wins. On disk nothing changes (a folder is still a
   directory). Sketch [M]: the id is kept in the sync state, and a rename is recognised when the notes of a vanished folder turn up
@@ -168,7 +182,7 @@ Wave 3:
 
 Phase D, sharing, after A to C and the website:
 
-- **D1. Invites and members** [M], migration 006 (005 is C5), plus the invite mail from the Vercel function (O4). [04 D1]
+- **D1. Invites and members** [M], migration 007 (005 is C5, 006 is C3), plus the invite mail from the Vercel function (O4). [04 D1]
 - **D4. Rename `shared` to `assistantAccess`** [S]: read either key, write both for good (an installed MCP bundle reads only `shared`); the
   UI text stays "Share with AI assistants". Not started: the new name is nowhere in the code yet. [04 D4]
 - **D2. Mounts** [L], the riskiest piece: the partition spike first, then one engine run per shared folder, with a random multi-user test
@@ -250,7 +264,7 @@ on 2026-12-03, so look again at what exists then.
 - **The PC:** the Windows debug build and its config swap (`owner-session.bak.json`) are gone from your profile and the Credential
   Manager entry is your own session; delete old `target\debug` builds if you want the disk back.
 - **Neon:** no test branches or snapshots left (four test branches were deleted on 2026-12-03, the last two, `c5-delete-account` and
-  `c5-f9-before`, with your yes), the free plan kept, and `history_retention_seconds` still what the privacy policy says. The test profiles left in `sync.profiles` (`spike-1@graphene.test`, `spike-3@graphene.test` and
+  `c5-f9-before`, with your yes; the branch `scratch-c3-list-revs` where migration 006 was tried is still there and goes with your yes), the free plan kept, and `history_retention_seconds` still what the privacy policy says. The test profiles left in `sync.profiles` (`spike-1@graphene.test`, `spike-3@graphene.test` and
   `android-check@graphene.test`, with their users in `neon_auth.user`) are from the first tests with made-up addresses: remove them too. The
   rows of `sync.deleted_users` (one per deleted account) are forgotten by the next account delete after a day; nothing to do.
 - **Release page:** only real releases and their tags; no draft left over.

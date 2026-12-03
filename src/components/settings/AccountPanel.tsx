@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useClipboard } from "../../hooks/useClipboard";
 import {
   accountInfo,
   getSession,
@@ -13,6 +14,7 @@ import {
   signIn,
   subscribeSession,
 } from "../../lib/sync/account";
+import { buildDiagnostics } from "../../lib/sync/diagnostics";
 import { ApiError, type Tier } from "../../lib/sync/neonApi";
 import { AuthError } from "../../lib/sync/neonAuth";
 import { deleteAccount, explain } from "../../lib/sync/service";
@@ -41,6 +43,7 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  const { copy, copied } = useClipboard();
   const [tier, setTier] = useState<Tier | null>(null);
   const [storage, setStorage] = useState<{
     used: number;
@@ -151,6 +154,15 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
             <Button
               variant="link"
               disabled={busy}
+              onClick={() =>
+                void run(async () => copy(await buildDiagnostics(vaultPaths)))
+              }
+            >
+              {copied ? "Copied" : "Copy diagnostics"}
+            </Button>
+            <Button
+              variant="link"
+              disabled={busy}
               onClick={() => {
                 setError(null);
                 setDeleting(true);
@@ -160,6 +172,11 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
             </Button>
           </div>
         )}
+        <p className="settings__muted">
+          Copy diagnostics puts a few lines about syncing on this device on the
+          clipboard, to paste into a message when something is missing. It has
+          no notes, names or email address in it.
+        </p>
         {error && (
           <p className="settings__error" role="alert">
             {error}

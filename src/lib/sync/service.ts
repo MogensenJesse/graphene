@@ -8,6 +8,7 @@ import { api, getSession, leave } from "./account";
 import { SyncIncomplete, syncVault } from "./engine";
 import { ApiError, type ScopeInfo } from "./neonApi";
 import { AuthError } from "./neonAuth";
+import { logSync } from "./syncLog";
 import type { SyncProgress, SyncReport, SyncState } from "./types";
 import { clearSyncState, vaultIoTauri } from "./vaultIoTauri";
 import { createVaultStore, loadSyncState, VaultLooksWiped } from "./vaultStore";
@@ -86,6 +87,18 @@ export function explain(err: unknown): string {
   return "Could not reach the sync service. Your notes stay as they are here and sync when it is back.";
 }
 
+/** What goes into the diagnostics for a failure: the kind and the server's code, never its message (that can hold a path). */
+export function failureCode(err: unknown): string {
+  if (err instanceof ApiError)
+    return `the server refused (HTTP ${err.status}${err.code ? `, ${err.code}` : ""})`;
+  if (err instanceof AuthError) return "sign-in problem";
+  if (err instanceof VaultLooksWiped) return "the vault looks wiped";
+  if (err instanceof SyncIncomplete)
+    return "incomplete (a read or a write failed)";
+  if (err instanceof VaultMissingError) return "the vault folder is missing";
+  return `not reached or unexpected (${err instanceof Error ? err.name : typeof err})`;
+}
+
 // Folders chosen to download a server vault into, before the vault is on the list: the first sync of the folder makes its state
 const expected = new Map<string, string>();
 
@@ -126,6 +139,7 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
       state: "error",
       message: "You are signed out. Sign in under Account to keep syncing.",
     });
+    logSync(state.scope, "error signed out");
     return null;
   }
   // No message while it runs: the one of the last sync (a left-out picture) comes back with the next result, and a long sync puts its progress here
@@ -160,11 +174,17 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
             ? before.message
             : null,
     });
+    if (!quiet)
+      logSync(
+        state.scope,
+        `pulled ${report.pulled}, pushed ${report.pushed}, merged ${report.merged}, copies ${report.copies}${report.skippedImages > 0 ? `, pictures left out ${report.skippedImages}` : ""}`,
+      );
     if (report.pulled + report.merged + report.copies > 0)
       for (const listener of appliedListeners) listener(vault, report);
     return report;
   } catch (err) {
     setStatus(vault, { ...before, state: "error", message: explain(err) });
+    logSync(state.scope, `error: ${failureCode(err)}`);
     return null;
   }
 }

@@ -1,0 +1,141 @@
+// src/assets/styles/components/_VersionHistory.scss
+@use '../base/mixins' as mixins;
+
+// Version history of a note: the header, footer and buttons are the Modal's; this is the list of versions and the two texts
+.history-dialog {
+  --modal-width: 820px;
+  height: min(620px, calc(86vh - 20px));
+
+  &__sub {
+    margin-top: var(--space-2);
+    font-size: var(--fs-md);
+    color: var(--color-text-tertiary);
+    @include mixins.ellipsis;
+  }
+
+  &__main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    overflow-y: auto;
+    border-right: 0.5px solid var(--color-border-secondary);
+    @include mixins.custom-scrollbar;
+  }
+
+  &__version {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    color: var(--color-text-secondary);
+    border-radius: var(--border-radius-row);
+
+    &:hover {
+      background: var(--color-background-hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-background-active);
+      color: var(--color-text-primary);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring(-2px);
+    }
+  }
+
+  &__when {
+    font-size: var(--fs-md);
+    font-weight: var(--fw-medium);
+  }
+
+  &__meta {
+    font-size: var(--fs-sm);
+    color: var(--color-text-tertiary);
+  }
+
+  // The chosen version and the note as it is now, side by side while there is room
+  &__panes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-5);
+    padding: var(--space-5);
+    overflow-y: auto;
+    align-content: start;
+    @include mixins.custom-scrollbar;
+  }
+
+  &__pane {
+    min-width: 0;
+  }
+
+  &__label {
+    margin-bottom: var(--space-2);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--color-text-tertiary);
+  }
+
+  &__title {
+    margin-bottom: var(--space-3);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-medium);
+    color: var(--color-text-primary);
+    word-break: break-word;
+  }
+
+  &__text {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-relaxed);
+    color: var(--color-text-secondary);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  &__note {
+    padding: var(--space-3);
+    font-size: var(--fs-sm);
+    color: var(--color-text-tertiary);
+  }
+
+  &__error {
+    font-size: var(--fs-sm);
+    color: var(--color-text-danger);
+  }
+}
+
+// A phone: a screen of its own (as Settings is), the list above the texts
+@media (pointer: coarse) {
+  .modal:has(> .history-dialog) {
+    padding: 0;
+  }
+
+  .modal__panel.history-dialog {
+    width: 100vw;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+
+    .history-dialog__main {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
+    }
+
+    .history-dialog__list {
+      border-right: none;
+      border-bottom: 0.5px solid var(--color-border-secondary);
+    }
+  }
+}

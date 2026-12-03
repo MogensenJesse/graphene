@@ -8,12 +8,49 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 `migrations/NNN_name.sql`, applied in order to the project's database. Nothing runs them automatically: try a change on a Neon branch,
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
 functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete_account`, `list_scopes`, `pull`, `push`, `get_rev`,
-`missing_blobs`, `put_blob`, `get_blob`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
+`list_revs`, `missing_blobs`, `put_blob`, `get_blob`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
-`authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02) and 005
-(2026-12-03). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+`authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
+and 006 (2026-12-03). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
+
+## Version history (migration 006, plan 05 C3)
+
+`list_revs(scope, id)` lists the versions the server keeps of one note, newest first: `rev`, `updated_at`, `updated_by` (the local part of
+the email of whoever pushed it), `size` (bytes of its payload) and `current` (true for the doc row, false for a kept old revision). The
+text of one comes from `get_rev`, which is older. A deleted note lists only its last live revision (the one its delete kept), never as
+current. Members only, like the others. The app's "Version history…" (a note's menu, only in a vault that syncs) shows the list and the
+chosen text beside the note, and **Restore** is an ordinary local edit that the next sync sends as a new version, so nothing is
+rewritten on the server. A version is a *push*, not a keystroke: a note edited offline for a week is one version, and the server keeps
+the newest 30 old ones (see Storage limit). Tried on a branch (the `list_revs` assertions of `tests/sync.test.sql`, as a cut-down copy
+through the Neon tools: order, `current`, size, who, 31 entries after 40 edits, a deleted note, PT403 for a stranger, PT401 signed
+out, callable by `authenticated` only), then applied to `main`.
+
+## When someone reports a missing note (plan 05 C4)
+
+Ask for **Copy diagnostics** (Settings, Account): the app's version and platform, the account id, the plan and storage, each vault that
+syncs on that device (the server's vault id and how many things it tracks), and the last 20 syncs since the app started with their
+results ("pulled 1, pushed 0...", or `error: the server refused (HTTP 403, PT403)`, "the vault looks wiped", "incomplete", "signed out"; a
+failure that repeats is one line with a count). There are no note texts, vault names, paths or email addresses in it. Then, as the owner
+of the project, in the Neon SQL editor (read only; **never change `main` by hand**, see below):
+
+1. The account: `select user_id, email, tier, used_bytes, quota_bytes from sync.profiles where user_id = '<account id>'` (or `where email = ...`).
+   Over the limit (`used_bytes` near `quota_bytes`) means pushes are refused with PT413; a free `tier` means PT402.
+2. Their vaults: `select s.id, s.name, s.seq, m.role from sync.scopes s join sync.members m on m.scope_id = s.id where m.user_id = '<account id>'`.
+3. The note on the server, by its title (the payload is JSON text with a `title`):
+   `select id, rev, deleted, updated_at, updated_by, octet_length(payload) as bytes from sync.docs where scope_id = '<vault id>' and kind = 'note' and payload::json ->> 'title' = '<title>'`.
+   No row: it never reached the server (the device that wrote it did not sync, see its last syncs). `deleted = true`: it was deleted on
+   some device (`updated_by` is the account that did it); its last text is the newest row of `sync.doc_revs` for that `id`.
+4. Its earlier texts: `select rev, updated_at, octet_length(payload) from sync.doc_revs where scope_id = '<vault id>' and id = '<note id>' order by rev desc`,
+   and `select payload from sync.doc_revs where ... and rev = <n>` for one (JSON: `title`, `body`...). The person can do the same without
+   you from the note's "Version history…". A note whose `doc_revs` are gone (more than 30 edits ago) is not on the server any more.
+5. A device that stopped syncing: the last syncs say why. PT403 is "no access" (the vault was deleted from another device, or the
+   account was), PT413 the limit, PT429 a pause of a minute, "the vault looks wiped" at least 10 notes and 90% of the synced ones gone from the
+   folder at once (an emptied or unplugged vault: the app refuses to send that as deletions; look at the folder on that device).
+6. Last resort: Neon keeps **6 hours** of history on this project. Make a branch of `main` at a time inside the window (Neon console >
+   Branches > Create branch > a past time), read the row there and give the text back through the
+   app; do not restore `main` over everyone's work. Neon's query logs and `list_slow_queries` show what ran and what was slow.
 
 ## Leaving: delete account (migration 005, plan 05 C5)
 

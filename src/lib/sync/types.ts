@@ -30,6 +30,19 @@ export interface PushResult {
   conflicts: { id: string }[];
 }
 
+/** One version of a doc the server keeps (`list_revs`, migration 006). */
+export interface RevInfo {
+  rev: number;
+  /** When it was saved on the server (ISO time). */
+  updatedAt: string;
+  /** Who saved it: the local part of their email. */
+  updatedBy: string;
+  /** Bytes of its payload. */
+  size: number;
+  /** The newest one: what the doc is now. */
+  current: boolean;
+}
+
 /** The server, scoped to one synced vault (or, later, one shared folder). */
 export interface Remote {
   /** The docs changed after `since`, oldest first; `more` says to ask again from the last `seq`; `head` is the newest `seq` there is. */
@@ -41,6 +54,8 @@ export interface Remote {
   push(changes: Change[]): Promise<PushResult>;
   /** A doc's payload at a past revision, or null when the server no longer has it. */
   getRev(id: string, rev: number): Promise<string | null>;
+  /** The versions the server keeps of a doc, newest first (the first is the current one); empty for a doc it does not have. */
+  listRevs(id: string): Promise<RevInfo[]>;
   missingBlobs(names: string[]): Promise<string[]>;
   putBlob(name: string, base64: string): Promise<void>;
   getBlob(name: string): Promise<string | null>;

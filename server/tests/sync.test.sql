@@ -1,5 +1,5 @@
 -- server/tests/sync.test.sql
--- Tests of the sync functions (migrations 001 to 005). Run it on a Neon BRANCH of the project, never on main by hand:
+-- Tests of the sync functions (migrations 001 to 006). Run it on a Neon BRANCH of the project, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql
 --
@@ -12,6 +12,8 @@ begin
   perform set_config('request.jwt.claims',
     case when p_user is null then '{}'
          else jsonb_build_object('sub', p_user, 'email', p_user || '@test.invalid')::text end, true);
+  -- on a direct connection (the Neon tools) the security-definer functions only see the claims once this was called outside them
+  if p_user is not null then perform auth.user_id(); end if;
 end $$;
 
 create function pg_temp.assert_ok(p_ok boolean, p_what text) returns void language plpgsql as $$
@@ -91,6 +93,14 @@ begin
   perform pg_temp.assert_ok(public.head(v_scope) = 3, 'head moves with a push that was accepted');
   perform pg_temp.assert_ok(public.get_rev(v_scope, 'a', 1) = 'one' and public.get_rev(v_scope, 'a', 2) = 'one!'
                         and public.get_rev(v_scope, 'a', 9) is null, 'get_rev gives an old and the current revision, and null for none');
+  r := public.list_revs(v_scope, 'a');
+  perform pg_temp.assert_ok(jsonb_array_length(r) = 2
+                        and (r -> 0 ->> 'rev')::int = 2 and (r -> 0 ->> 'current')::boolean and (r -> 0 ->> 'size')::int = 4
+                        and (r -> 1 ->> 'rev')::int = 1 and not (r -> 1 ->> 'current')::boolean and (r -> 1 ->> 'size')::int = 3
+                        and r -> 0 ->> 'updated_by' = 'test-paid' and r -> 1 ->> 'updated_by' = 'test-paid'
+                        and (r -> 0 ->> 'updated_at')::timestamptz is not null,
+                        'list_revs gives the current revision first, then the old ones, with who saved them and how big they are');
+  perform pg_temp.assert_ok(public.list_revs(v_scope, 'no-such-doc') = '[]'::jsonb, 'list_revs of a doc that is not there is empty');
 
   -- all or nothing
   perform pg_temp.expect_error('PT400', format('select public.push(%L, %L::jsonb)', v_scope,
@@ -120,6 +130,7 @@ begin
     format('select public.pull(%L)', v_scope),
     format('select public.push(%L, %L::jsonb)', v_scope, '[]'),
     format('select public.get_rev(%L, %L, 1)', v_scope, 'a'),
+    format('select public.list_revs(%L, %L)', v_scope, 'a'),
     format('select public.missing_blobs(%L, %L::text[])', v_scope, '{x}'),
     format('select public.put_blob(%L, %L, %L)', v_scope, 'x.png', 'AAAA'),
     format('select public.get_blob(%L, %L)', v_scope, 'x.png'),
@@ -152,6 +163,9 @@ begin
                                                                     'payload', '', 'deleted', true)));
   perform pg_temp.assert_ok((select count(*) from sync.doc_revs where scope_id = v_scope and id = 'r') = 1
                         and public.get_rev(v_scope, 'r', 41) = 'v40', 'a delete keeps just the last live revision');
+  r := public.list_revs(v_scope, 'r');
+  perform pg_temp.assert_ok(jsonb_array_length(r) = 1 and (r -> 0 ->> 'rev')::int = 41 and not (r -> 0 ->> 'current')::boolean,
+                        'a deleted doc lists only its last live revision, which is not the current one');
 
   -- ── Images and the push size ────────────────────────────────────────────────────────────────────────────────────────────
   perform public.put_blob(v_scope, 'a.png', 'QUJD');
@@ -319,7 +333,7 @@ begin
   -- ── Who may call the functions, and who may read the tables ─────────────────────────────────────────────────────────────
   for v_fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                where n.nspname = 'public' and p.proname in ('ensure_profile', 'create_vault', 'delete_vault', 'delete_account', 'list_scopes',
-                                                            'pull', 'push', 'get_rev', 'missing_blobs', 'put_blob', 'get_blob', 'head') loop
+                                                            'pull', 'push', 'get_rev', 'list_revs', 'missing_blobs', 'put_blob', 'get_blob', 'head') loop
     perform pg_temp.assert_ok(has_function_privilege('authenticated', v_fn, 'execute'), v_fn || ' can be called by a signed-in user');
     perform pg_temp.assert_ok(not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = v_fn::regprocedure and a.grantee = 0),
                           v_fn || ' is not open to PUBLIC');
