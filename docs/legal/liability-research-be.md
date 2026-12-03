@@ -1,8 +1,8 @@
 # Limiting liability in Belgium: what I found (2026-12-03)
 
 > **Research notes, not legal advice.** Made by searching the web on 2026-12-03, mostly from law-firm summaries; I did not read the
-> official consolidated texts. Every point below says how sure it is. Have a Belgian lawyer who knows consumer and contract law read
-> `terms.md` section 9 before it goes live.
+> official consolidated texts. Every point below says how sure it is. A read of `terms.md` section 9 by a Belgian lawyer who knows
+> consumer and contract law is planned for later (the owner's decision of 2026-12-03: it does not hold up publishing).
 
 The question: how far may Graphene's terms limit liability (for lost notes, an outage, a bug) toward the people who use the app and the
 sync service? Who uses it today: consumers (private people) and possibly a few small businesses.
@@ -42,7 +42,7 @@ sync service? Who uses it today: consumers (private people) and possibly a few s
 
 ## Decisions that are the owner's
 
-- The cap amount (EUR 100 floor, or another figure).
+- The cap amount (EUR 100 floor, or another figure). Decided 2026-12-03: the greater of what was paid in 12 months and EUR 100.
 - Whether to offer the service to businesses at all in the testing phase (the B2B rules differ a little, and the terms are written to
   stay inside both).
 - When payments start, the whole commercial side (business registration, VAT, the right to withdraw, out-of-court dispute resolution

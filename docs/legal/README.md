@@ -1,0 +1,37 @@
+# Legal texts: notes for the owner (not published)
+
+`privacy-policy.md` and `terms.md` are the public texts, exactly as they appear on the website (the website has its own copy of them;
+change both). `liability-research-be.md` is the research behind section 9 of the terms. This file and the research are not published.
+
+## Decided on 2026-12-03
+
+- **Contact address:** `hello@jessemogensen.be`, in both texts. It must be an address you read: the texts promise an answer to
+  deletion requests and questions.
+- **Liability cap** (terms, section 9): for a fault that nothing in section 9 takes out of the limit, liability is for direct damage only
+  and at most **the greater of what the person paid in the last 12 months and EUR 100**; no liability for indirect damage. Why this
+  number: a cap tied to the price, with a floor, is the usual shape and the one the research found defensible; a cap that is too low
+  risks being struck out as unfair toward consumers, which would leave no cap at all, so a higher floor protects the users more and a
+  lower one protects you less. With no payments yet, the floor of EUR 100 is the cap. Revisit it when payments start.
+- **Date:** both texts say "Last updated: 3 December 2026". Change the date with every change of the text, and tell the users (in the
+  app or by email) before a change that matters applies (terms 10, policy 9).
+- **Lawyer's read:** planned for later; not a condition for publishing (your call, 2026-12-03).
+- **Account delete:** the policy says "in version 1.10.0 and later" for the **Delete account…** button. Keep that number in step with
+  the release that ships it.
+
+## What the texts rely on (keep it true)
+
+The history window of the database is 6 hours (`history_retention_seconds` 21600 on the free plan); the server keeps the newest 30
+versions of a note (at least 5) and a deleted note keeps only its last text; the region is Frankfurt; the session is kept in the
+system's secure store; mail is sent through Resend from `graphene-mail.jessemogensen.be`; the website sets no cookies and has no
+analytics, no third-party scripts, fonts or embeds; the minimum age is 16. If one of these changes, change the text first.
+
+## Still open
+
+- **Processors:** accept (or confirm) the standard data processing terms of Neon, Resend, Vercel and GitHub in their dashboards and note
+  which transfer mechanism each relies on. The policy says only that they must rely on a lawful one; once you know which, it can name them.
+- **When payments start:** rewrite terms sections 3, 5 and 8 (price, renewal, cancelling, refunds, notice, what happens to the synced
+  copy when a plan ends: plan 04, D7); and, in Belgium, a business registration (an enterprise number, VAT), the identification of the
+  business in the terms, the consumer's right to withdraw from a digital service and the out-of-court dispute resolution details. Check
+  each with an accountant or lawyer first. Also revisit the cap and whether to insure the liability.
+- **When sharing arrives:** the policy must mention the invitation email (Vercel function, Resend) and what an invited person's address
+  is used for.

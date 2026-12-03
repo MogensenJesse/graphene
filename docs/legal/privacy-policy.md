@@ -1,26 +1,6 @@
-# Graphene privacy policy (draft)
+# Graphene privacy policy
 
-> **Draft, updated 2026-12-03. This is not legal advice.** It was written from what the code and the project's plans say the service does,
-> and checked against the live setup on 2026-12-03. Before it goes on the website, fill in what is still in square brackets and have it
-> read by someone who knows Belgian data protection law.
->
-> **Filled in on 2026-12-03 (the owner's answers and what was checked):**
-> - **Controller:** Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent, Belgium.
-> - **Authority:** Belgium; the Gegevensbeschermingsautoriteit (GBA) / Autorité de protection des données (APD), Drukpersstraat 35, 1000 Brussels
->   (contact details as the Flemish government and the authority publish them; look at its own site before the policy goes live).
-> - **History:** the database history is **6 hours** (the Neon project's `history_retention_seconds` is 21600, the free plan's window), and
->   there are no snapshots and no snapshot schedule. If the plan or that setting changes, change section 5.
-> - **Email provider:** unchanged, Resend, sending from `graphene-mail.jessemogensen.be`.
->
-> **Still to fill in or confirm:**
-> - **[contact address]** an email address for privacy questions (the owner has not named one yet).
-> - **[date]** the date the policy goes live.
-> - **[Processors]** that a data processing agreement is in place with Neon, Resend, Vercel and GitHub, and which transfer mechanism each
->   one relies on (section 3).
-> - Account deletion inside the app does not exist yet (plan 04, C5). Until it does, section 6 says to ask by email. Change it when it ships.
-> - The terms are in `terms.md`; keep the two in step.
-
-*Last updated: [date]*
+*Last updated: 3 December 2026*
 
 ## 1. Who we are, and the short version
 
@@ -39,6 +19,9 @@ This policy explains what is stored and who handles it.
 the releases page of the project); GitHub sees the usual details of such a request (your IP address and the app's version). The Android
 app does not check for updates.
 
+**The website.** The website is hosted on Vercel, which, like any host, sees the usual details of a request (your IP address, the page
+asked for, your browser's type). The website sets no cookies and uses no analytics. The download links lead to GitHub.
+
 **With an account.**
 
 | What | Why | Where |
@@ -46,7 +29,7 @@ app does not check for updates.
 | Your email address | To sign you in with a one-time code, and to tell your account apart | Neon (sign-in service) |
 | A sign-in session | To keep you signed in; on your device it is kept in the system's secure store (Windows Credential Manager, Android Keystore) | Your device; Neon |
 | The vaults you choose to sync: notes, tasks, folders, pictures, and their dates | To keep your devices in step and to restore them | Neon (database), Frankfurt, Germany |
-| Older versions of each note (the newest 30, and always at least the newest 5) | So that two devices can merge edits, and so that changes are not lost | Neon (database) |
+| Older versions of each note (the newest 30, and always at least the newest 5) | So that two devices can merge edits, so that changes are not lost, and so that you can look back at an older version in the app and restore it | Neon (database) |
 | Your plan (free or paid) and how much storage you use | To apply the plan and its limits | Neon (database) |
 | How many changes your devices sent in the last minute | To keep one account from overloading the service | Neon (database) |
 
@@ -62,17 +45,16 @@ only to run the service for you.
 
 - **Neon** (database and sign-in), region AWS Frankfurt (EU).
 - **Resend** sends the sign-in code email from our sending domain. It sees your email address and the message.
-- **Vercel** hosts the website [and, once sharing exists, the function that sends invitation emails; it sees the address that is invited].
+- **Vercel** hosts the website.
 - **GitHub** hosts the downloads and the update check.
 
-Each of them has its own privacy policy and acts on our instructions. [Confirm that a data processing agreement is in place with each.]
-These are US companies; where data leaves the EU, they rely on the EU-US Data Privacy Framework or on standard contractual clauses
-[confirm which, for each provider].
+Each of them handles the data on our behalf, under its own terms and privacy policy, and only to provide its service to us. These are US
+companies; where data leaves the EU, they must rely on a lawful transfer mechanism, such as the EU-US Data Privacy Framework or standard
+contractual clauses: each provider's own terms say which.
 
 ## 4. What we do not do
 
-We do not sell your data, show ads, build profiles, or send you marketing. The only emails are the sign-in codes you ask for [and, later,
-an invitation that another user sends to your address].
+We do not sell your data, show ads, build profiles, or send you marketing. The only emails are the sign-in codes you ask for.
 
 ## 5. How long we keep it
 
@@ -93,9 +75,10 @@ supervisory authority, the **Gegevensbeschermingsautoriteit (GBA) / Autorité de
 de la Presse 35, 1000 Brussels, www.gegevensbeschermingsautoriteit.be, contact@apd-gba.be, or to the authority of the country where you live.
 
 - **Access and portability.** Your notes are plain files on your own devices, so you already hold them. A synced copy is the same files.
-- **Deleting.** You can stop syncing a vault, and delete its synced copy, in the app. To delete your whole account, write to [contact
-  address] [until the app has a "Delete account" button].
-- **Questions.** Write to [contact address].
+- **Deleting.** You can stop syncing a vault, and delete its synced copy, in the app (Settings, Vaults). You can delete your whole account
+  in the app too (Settings, Account, Delete account…, in version 1.10.0 and later), which deletes your vaults, your email address and
+  your session from the server. In any version you can also write to hello@jessemogensen.be and we will do it.
+- **Questions.** Write to hello@jessemogensen.be.
 
 ## 7. Security
 
@@ -115,4 +98,4 @@ date of the latest version.
 
 ## 10. Contact
 
-Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent, Belgium, [contact address].
+Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent, Belgium, hello@jessemogensen.be.

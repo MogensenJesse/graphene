@@ -27,19 +27,15 @@ Items the owner skipped are not listed.
 
 ## O. Only you can do these
 
-- **O2. Privacy policy and terms** (decision 9). Drafted 2026-12-02 in `docs/legal/privacy-policy.md` and `docs/legal/terms.md`, filled in 2026-12-03
-  with your answers: controller Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent; country Belgium, authority the
-  Gegevensbeschermingsautoriteit (GBA / APD, Drukpersstraat 35, 1000 Brussel; I looked it up, you were not sure); history: the Neon project
-  keeps **6 hours** of change history (its restore window; checked in the project settings, no snapshots and no schedule), the server keeps
-  the newest 30 versions of a note (at least 5) and a deleted note keeps only its last text, and the policy says exactly that; the email
-  provider stays Resend. The terms copy the provider details, and their liability section follows `docs/legal/liability-research-be.md`
-  (what Belgian law lets a provider limit: research from law-firm summaries, with sources and the points a lawyer should check).
-  **Still open, yours:** (a) a contact email address for both texts (none named yet; the Neon account's `hello@jessemogensen.be` is one you
-  could use); (b) the cap in the terms (proposal: what a person paid in the last 12 months, at least EUR 100); (c) the processors: a data
-  processing agreement and the transfer mechanism with Neon, Resend, Vercel and GitHub (usually accepting their standard terms in each
-  dashboard); (d) a read by a Belgian lawyer if you can; (e) put both on the website (O4) with the date; (f) when payments start: business
-  registration, VAT, the right to withdraw and the dispute-resolution details (the note at the top of `terms.md`). They must exist
-  before the first people outside you use the sync. [04 decisions; 03 Accounts]
+- **O2. Privacy policy and terms** (decision 9). **Both texts are final since 2026-12-03** and are in `docs/legal/` (`privacy-policy.md`,
+  `terms.md`; the owner notes, with what was decided and what they rely on, are in `docs/legal/README.md`): controller Jesse Mogensen,
+  Jan Furnièrestraat 39, 9050 Gent; Belgian law; authority the GBA / APD; contact `hello@jessemogensen.be`; the liability cap is the
+  greater of what the person paid in the last 12 months and EUR 100; both are dated 3 December 2026.
+  **Still open:** (a) put both on the website (O4, V22) with that date; the website session builds the
+  pages from these two files; (b) the processors, **yours**: accept or confirm the standard data processing terms of Neon, Resend, Vercel
+  and GitHub in their dashboards and note which transfer mechanism each relies on, so that the policy can name them; (c) when payments
+  start: business registration, VAT, the right to withdraw, the dispute-resolution details, and a rewrite of terms 3, 5 and 8 (see the
+  README). They must be on the website before the first people outside you use the sync. [04 decisions; 03 Accounts]
 - **O4. The website.** Made 2026-12-02, in its own folder `D:\graphene-website\` (its own git repository, no remote yet): a static page with a
   download link to the newest GitHub release, and placeholder pages for the privacy policy and the terms, linked from the footer. It is the Vercel project `graphene-website`, live at
   https://graphene-website-mogensenjesses-projects.vercel.app, and the domain `graphene.jessemogensen.be` is added to it. **You add one DNS
@@ -87,8 +83,8 @@ your DNS) or a phone setting that I do not change.
 - **V25. C3, C4 and A6 in the real apps, with the release that has them:** on Windows and on the OnePlus, a synced note's **Version
   history…** lists its versions and **Restore this version** puts the old text back (a new version appears); **Copy diagnostics** pastes
   only the lines it should (no email, no note text); **Save as zip…** on Windows (the Save As dialog of a built app was never run, only the
-  shared file code) and on the OnePlus (the system's Save As screen; a release build runs R8, so check that `ExportBridge` survives it, the
-  keep rule is in `proguard-rules.pro`), and the zip opens as a vault. [S] [04 C3, C4; 02 open 2]
+  shared file code) and on the OnePlus (the system's Save As screen; R8 keeps `ExportBridge.save` under its name, read in the mapping of a
+  local release build on 2026-12-03, but that build was not run on a device), and the zip opens as a vault. [S] [04 C3, C4; 02 open 2]
 - **V22. The website** after the DNS record (O4). Checked 2026-12-03 afternoon: the CNAME resolves from `1.1.1.1` to Vercel, the domain is
   verified and "configured by CNAME, not misconfigured" in the project, `http://graphene.jessemogensen.be` answers 200, and there is no CAA
   record in the way. **Left: the HTTPS certificate.** About 40 minutes after the record arrived the TLS handshake still fails (the server

@@ -1,25 +1,6 @@
-# Graphene terms of use (draft)
+# Graphene terms of use
 
-> **Draft, updated 2026-12-03. This is not legal advice.** It was written from what the code and the project's plans say the service does.
-> Fill in what is still in square brackets and have it read by someone who knows Belgian contract and consumer law before it goes live.
->
-> **Filled in on 2026-12-03 (the owner's answers):**
-> - **Provider:** Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent, Belgium (the same details as the privacy policy).
-> - **Country:** Belgian law.
-> - **Liability:** section 9 follows `liability-research-be.md` (what Belgian law lets a provider limit, with sources and the points to
->   check with a lawyer). The one number in it, the cap, is a proposal for the owner to decide.
->
-> **Still to fill in or confirm:**
-> - **[contact address]** an email address for questions (the owner has not named one yet).
-> - **[date]** the date the terms go live.
-> - **[cap]** the amount in section 9 (proposal: what you paid in the last 12 months, and at least EUR 100).
-> - The service is in a **testing phase**: no payments exist yet, and the paid plan is switched on by hand. Rewrite sections 3, 5 and 8
->   when payments arrive (price, renewal, refund, what happens when a plan ends: plan 04, D7). Taking money also needs, in Belgium, a
->   business registration (an enterprise number, VAT), the identification of the business in the terms, the consumer's right to withdraw
->   from a digital service and the out-of-court dispute resolution details: check each with an accountant or lawyer first.
-> - Keep this file in step with `privacy-policy.md`.
-
-*Last updated: [date]*
+*Last updated: 3 December 2026*
 
 ## 1. The service
 
@@ -29,7 +10,8 @@ Belgium. This text covers two things:
 - **The app.** It is free software under the Apache 2.0 license (see the LICENSE file in the project). Notes and tasks live as files on
   your own device. The app works without an account.
 - **Sync.** If you make an account and switch it on for a vault, a copy of that vault is stored on our server so that your devices stay in
-  step. Sync is a separate service, offered on a paid plan [for now switched on by hand for testers].
+  step. Sync is a separate service. It is in a testing phase (section 3), and for now the paid plan is switched on by hand for the people
+  who test it.
 
 ## 2. Your account
 
@@ -54,8 +36,9 @@ you reach one, the app tells you, and your notes on your devices are not affecte
 
 ## 5. Plans and payment
 
-[Testing phase: no payment is taken. When payments start: the price, how it renews, how to cancel, your right to withdraw, and what
-happens to the synced copy when a plan ends. Your notes on your devices stay yours either way.]
+During the testing phase no payment is taken. Before payments start we will update these terms with the price, how it renews, how to
+cancel, your right to withdraw, and what happens to the synced copy when a plan ends, and we will tell you before they apply (section
+10). Your notes on your devices stay yours either way.
 
 ## 6. What you may do
 
@@ -70,9 +53,9 @@ We do not use them for anything else. See the privacy policy.
 
 ## 8. Ending
 
-You can stop syncing at any time and delete a vault's synced copy in the app, or ask us to delete your account. We may end the service or
-your access with reasonable notice, and we will give you the chance to keep your notes (they are already files on your devices). [When
-payments start: describe the notice for a paid plan.]
+You can stop syncing at any time and delete a vault's synced copy in the app, or delete your account (in the app, or by asking us). We
+may end the service or your access with reasonable notice, and we will give you the chance to keep your notes (they are already files on
+your devices). When payments start, these terms will say how much notice a paid plan gets.
 
 ## 9. Warranty and liability
 
@@ -85,17 +68,17 @@ the law gives you for digital content and digital services; these terms do not t
 
 **The sync service.** During the testing phase the sync service is offered as it is, without a promise that it is always available or
 free of faults (section 3). To the extent the law allows, for a fault of ours that is not listed above, we are liable only for direct
-damage and for no more than [cap: what you paid for the service in the 12 months before the event, and at least EUR 100]. We are not liable
+damage and for no more than the greater of what you paid for the service in the 12 months before the event and EUR 100. We are not liable
 for indirect damage such as lost income or profit. Your notes are files on your own devices and the service holds a copy: please keep
 your own copies of what matters to you.
 
 ## 10. Changes
 
 We may change these terms. If the change matters, we will tell you in the app or by email before it applies, and you can stop using the
-service if you do not agree.
+service if you do not agree. The date at the top is the date of the latest version.
 
 ## 11. Law and contact
 
 These terms follow Belgian law. If you use the service as a consumer in another country, the mandatory consumer protection of that
 country still applies to you, and you may bring a dispute to the courts where you live. For anyone else, the courts of Ghent (Gent) are
-competent. Questions: Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent, Belgium, [contact address].
+competent. Questions: Jesse Mogensen, Jan Furnièrestraat 39, 9050 Gent, Belgium, hello@jessemogensen.be.
