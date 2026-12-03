@@ -23,6 +23,7 @@ Items the owner skipped are not listed.
 | 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, P2, P3, A6 zip export | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
+| last | **Clean up the test leftovers** (the last section of this file) | me, with your yes | everything above built and checked |
 
 ## O. Only you can do these
 
@@ -98,7 +99,7 @@ your DNS) or a phone setting that I do not change.
   Fix [S]: in `push` and `put_blob`, `if not found then raise ... 'PT403'` after the `for update` select; fold it into migration 005 with
   C5. A transient 401 from the Data API was seen twice under that load (the app retries once).
 - **F11. The other device keeps the picture of a note that a sync deleted** until a sweep runs. Harmless (phone storage only).
-- **F15 (fixed in the working tree, not committed or released): a sync that failed for lack of network was not started again when the
+- **F15 (fixed in `fa25e1b`, not released yet): a sync that failed for lack of network was not started again when the
   network came back.** Found by you in V15 on the OnePlus, 2026-12-03: data and Wi-Fi off, a note made, data on; the mark stayed on "could
   not reach the sync service" and "Sync now" settled it (the note arrived on the server). Two causes: `useSync` had no trigger for the
   network coming back (it starts at mount, focus, 5 s after a change, sign-in and the 10-minute poll), and on Android the WebView never
@@ -164,6 +165,7 @@ extra "+" on the Tasks list screen), a note opens without the keyboard (done), a
 - **A5. Vaults:** order by hand, an icon or colour, moving a note between vaults. [audit Round 8]
 - **A6.** is the zip export, listed under Planned work.
 - **A7. A monochrome layer** for the themed icons of Android 13 and later. [02 App icon]
+  - The owner designs the custom logo and icons by hand in the Figma draft "Graphene app icons (draft)" (https://www.figma.com/design/d3eILSsuPnQ79HH0jPHEUT), which holds the current icons as editable vectors; the monochrome layer is designed there too, then everything is regenerated (see the page's notes).
 - **A8. Small things from the audits:**
   - the status-bar icons do not follow the app's Theme setting (#33);
   - a tapped toolbar button keeps its hover look until the next tap (#20);
@@ -204,3 +206,26 @@ Small commits that each pass `npx tsc --noEmit`, `npx vitest run` and `npx biome
 first; tests sign in only as `delivered@resend.dev`; nothing is pushed or tagged except what you approve (the go-ahead of 2026-12-02 covered the branch and the tag of v1.9.0); the Resend key never goes
 into chat or the repo; and while I use the Windows debug build your own Graphene must be closed, because every Graphene build on the PC
 shares one stored sign-in.
+
+## Last step: clean up the test leftovers
+
+**Only when everything above is implemented and checked and the release is ready to go** (you asked for this on 2026-12-03). Until then
+the leftovers stay, because later passes reuse them. Nothing here is deleted without your yes at that moment; the list is what was known
+on 2026-12-03, so look again at what exists then.
+
+- **The `V15test` vault** (a folder "Box" and a few test notes) on the OnePlus and on your account: delete it in the app (Settings,
+  Vaults, Delete), which also removes the server copy; then check `sync.scopes` for your account (`8050c7b1-…`) shows only your own
+  `Notes` vaults and `sync.profiles.used_bytes` matches (`sync.recount`).
+- **The test account `delivered@resend.dev`:** delete the vaults it still owns, and decide whether the account itself stays as the test
+  identity (it is paid, by hand) or goes too (the account delete of C5 does it, and is a good last test of C5).
+- **The emulator** (`Medium_Phone_API_37.0`): sign out, uninstall the debug build, `adb forward --remove`, `adb emu kill`, and reset
+  `wm size`, `wm density` and `font_scale` if a pass left them changed.
+- **The OnePlus:** only your own things remain on it (the release app, the `Notes` vault, the hotmail sign-in if you want to keep it);
+  nothing of mine should be in `/data/local/tmp` or in `adb forward --list`.
+- **The PC:** the Windows debug build and its config swap (`owner-session.bak.json`) are gone from your profile and the Credential
+  Manager entry is your own session; delete old `target\debug` builds if you want the disk back.
+- **Neon:** no test branches or snapshots left (both test branches were deleted on 2026-12-03), the free plan kept, and
+  `history_retention_seconds` still what the privacy policy says.
+- **Release page:** only real releases and their tags; no draft left over.
+- **Vercel and Resend:** the website serves the real policy and terms (O2), not the placeholders; no test key or test address remains in
+  either dashboard.
