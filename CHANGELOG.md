@@ -4,6 +4,7 @@
 
 ### New
 - **Account:** Settings, Account, **Delete account…** removes your account and everything it has on the server, and the address can sign up again. A synced vault has **Delete synced copy…** for its copy on the server alone. Your notes stay in your vaults either way
+- **Vaults:** **Save as zip…** keeps a vault's notes, tasks and pictures in a .zip, and on a phone **Delete** offers it first
 
 ### Fixes
 - **Sync:** a change that reached the server just as its vault was deleted from another device is turned away with the usual "no access" message, not an unclear error

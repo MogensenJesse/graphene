@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { pickVaultPath } from "../../lib/vault";
+import { exportVault } from "../../lib/vaultExport";
 import {
   nameTaken,
   type VaultEntry,
@@ -27,8 +28,9 @@ interface VaultsPanelProps {
   onOpenAccount: () => void;
 }
 
-// Add, open, rename, order and remove vaults, choose which ones AI assistants may use and which ones sync. On Android the vaults are folders the app
-// keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a name, and deleting one deletes its notes.
+// Add, open, rename, order, export and remove vaults, choose which ones AI assistants may use and which ones sync. On Android the vaults are
+// folders the app keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a name, and deleting one
+// deletes its notes, so its Delete offers a zip of them first.
 function VaultsPanel({
   vaults,
   initialMessage,
@@ -40,6 +42,9 @@ function VaultsPanel({
   const [removing, setRemoving] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const [message, setMessage] = useState<string | null>(initialMessage);
+  const [notice, setNotice] = useState<string | null>(null);
+  // The vault whose zip is being made (one at a time: the phone's "Save as" screen is one screen)
+  const [exporting, setExporting] = useState<string | null>(null);
 
   // A folder may have been deleted, or a drive connected, since the list was last looked at
   useEffect(() => {
@@ -78,6 +83,21 @@ function VaultsPanel({
       setMessage(
         `"${vault.name}" is gone from the list, but its files could not be deleted.`,
       );
+  };
+
+  const exportZip = async (vault: VaultEntry) => {
+    setMessage(null);
+    setNotice(null);
+    setExporting(vault.path);
+    try {
+      if ((await exportVault(vault)) === "saved")
+        setNotice(`Saved a zip of "${vault.name}".`);
+    } catch (err) {
+      console.error("[VaultsPanel]", err);
+      setMessage(`"${vault.name}" could not be saved as a zip.`);
+    } finally {
+      setExporting(null);
+    }
   };
 
   const rename = (vault: VaultEntry, name: string) => {
@@ -179,7 +199,22 @@ function VaultsPanel({
                       : `Remove "${vault.name}" from Graphene? The folder and its notes stay on your computer.`
                   }
                   confirmLabel={IS_ANDROID ? "Delete" : "Remove"}
+                  confirmDisabled={exporting === vault.path}
+                  extra={
+                    IS_ANDROID && (
+                      <Button
+                        size="sm"
+                        disabled={exporting !== null || missing}
+                        onClick={() => exportZip(vault)}
+                      >
+                        {exporting === vault.path
+                          ? "Saving…"
+                          : "Save as zip first…"}
+                      </Button>
+                    )
+                  }
                   onConfirm={() => {
+                    setNotice(null);
                     setRemoving(null);
                     if (IS_ANDROID) erase(vault);
                     else vaults.remove(vault.path);
@@ -187,31 +222,38 @@ function VaultsPanel({
                   onCancel={() => setRemoving(null)}
                 />
               ) : (
-                // On Android with one vault there is nothing to open or delete
-                (!IS_ANDROID || vaults.vaults.length > 1) && (
-                  <div className="settings__vault-foot">
-                    {!IS_ANDROID && (
-                      // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
-                      <label className="settings__check">
-                        <Checkbox
-                          checked={vault.shared}
-                          onChange={(e) =>
-                            vaults.setShared(vault.path, e.target.checked)
-                          }
-                        />
-                        Share with AI assistants
-                      </label>
+                // On Android the last vault has no Delete (the app always has one), but it can be saved as a zip
+                <div className="settings__vault-foot">
+                  {!IS_ANDROID && (
+                    // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
+                    <label className="settings__check">
+                      <Checkbox
+                        checked={vault.shared}
+                        onChange={(e) =>
+                          vaults.setShared(vault.path, e.target.checked)
+                        }
+                      />
+                      Share with AI assistants
+                    </label>
+                  )}
+                  <span className="settings__vault-actions">
+                    {!current && (
+                      <Button
+                        variant="link"
+                        disabled={missing}
+                        onClick={() => open(vault)}
+                      >
+                        Open
+                      </Button>
                     )}
-                    <span className="settings__vault-actions">
-                      {!current && (
-                        <Button
-                          variant="link"
-                          disabled={missing}
-                          onClick={() => open(vault)}
-                        >
-                          Open
-                        </Button>
-                      )}
+                    <Button
+                      variant="link"
+                      disabled={missing || exporting !== null}
+                      onClick={() => exportZip(vault)}
+                    >
+                      {exporting === vault.path ? "Saving…" : "Save as zip…"}
+                    </Button>
+                    {(!IS_ANDROID || vaults.vaults.length > 1) && (
                       <Button
                         variant="link"
                         onClick={() => {
@@ -221,9 +263,9 @@ function VaultsPanel({
                       >
                         {IS_ANDROID ? "Delete" : "Remove"}
                       </Button>
-                    </span>
-                  </div>
-                )
+                    )}
+                  </span>
+                </div>
               )}
             </li>
           );
@@ -233,6 +275,11 @@ function VaultsPanel({
       {message && (
         <p className="settings__error" role="alert">
           {message}
+        </p>
+      )}
+      {notice && (
+        <p className="settings__text" role="status">
+          {notice}
         </p>
       )}
 

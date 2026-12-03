@@ -6,6 +6,10 @@ interface ConfirmBarProps {
   question: ReactNode;
   /** The button that goes ahead (Delete by default) */
   confirmLabel?: string;
+  /** Holds the yes back while something the question is about is still going on */
+  confirmDisabled?: boolean;
+  /** Another way out of the question, before the yes (Delete a vault offers to save a zip of it first) */
+  extra?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -14,6 +18,8 @@ interface ConfirmBarProps {
 function ConfirmBar({
   question,
   confirmLabel = "Delete",
+  confirmDisabled = false,
+  extra,
   onConfirm,
   onCancel,
 }: ConfirmBarProps) {
@@ -21,7 +27,13 @@ function ConfirmBar({
     <div className="confirm-bar" role="alert">
       <span>{question}</span>
       <div className="confirm-bar__actions">
-        <Button variant="danger" size="sm" onClick={onConfirm}>
+        {extra}
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={confirmDisabled}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </Button>
         <Button size="sm" onClick={onCancel}>

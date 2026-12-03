@@ -20,7 +20,7 @@ Items the owner skipped are not listed.
 |---|---|---|---|
 | 1 | **What is left of wave 1** (it ran 2026-12-03): V9, V10, V18, V22, V23 (the F15 re-test, after the next release) | you, and me where a phone is needed | the DNS to arrive (V22), phone settings (V18, V23) |
 | 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), ~~C5 account delete (with the F9 fix)~~ (built 2026-12-03, in the next release), A1 step 3 mail text | you and me | the website (O4) |
-| 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, P2, P3, A6 zip export | me | |
+| 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, P2, P3, ~~A6 zip export~~ (built 2026-12-03, in the next release) | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
 | last | **Clean up the test leftovers** (the last section of this file) | me, with your yes | everything above built and checked |
@@ -155,9 +155,16 @@ Wave 3:
   version. Needed before a second app version writes new keys. [03]
 - **P3. The server collects unused pictures** [M], from prerequisite 9: the local sweep removes pictures no note links, but the server
   never does, so they count against the 250 MB until the vault is deleted. [03]
-- **A6. Zip export** [M], decided 2026-12-02: a vault can be exported as a .zip (notes, tasks, pictures), and **Delete** on a vault offers
-  it first. On a phone the zip has to be handed to the share sheet or saved to Downloads, which needs a small piece on the Android side.
-  [02 open 2; audit #2 and Round 8]
+- **A6. Zip export** [M], decided 2026-12-02, built 2026-12-03 (in the app it ships with the next release): a vault can be exported as a
+  .zip, and **Delete** on a vault offers it first. What was done: Settings, Vaults has **Save as zip…** on every vault (also the only
+  vault of a phone); on a phone **Delete** has **Save as zip first…** beside it, and its Delete button waits while the zip is made.
+  `src/lib/vaultZip.ts` (tested with a fake disk and fflate's unzip) zips the folder as it is on disk, file by file, so unzipping gives a
+  vault the app opens: notes, `.tasks`, `.trash`, pictures and empty folders, but not `.graphene` (this device's sync state and the
+  vault's id), `*.tmp` or links; a file that cannot be read stops the export. On a computer a Save As dialog
+  (`dialog:allow-save`); on a phone the zip is built in the app's storage and `ExportBridge` in `MainActivity.kt` opens the system's
+  "Save as" screen (Downloads, Drive, ...) and copies it there, with no manifest change and no storage permission. **Not checked:** the
+  desktop Save As dialog in a built Windows app (only the shared file code was); **left out on purpose:** a share-sheet button, exporting
+  only a folder, and flushing the open editor first (the last 800 ms of typing can miss the zip). [02 open 2; audit #2 and Round 8]
 
 Phase D, sharing, after A to C and the website:
 
@@ -181,7 +188,7 @@ extra "+" on the Tasks list screen), a note opens without the keyboard (done), a
 - **A3. Swipes:** between the two tabs, from the note edge for Back. [02]
 - **A4. Quick capture and widgets** (deferred). [02]
 - **A5. Vaults:** order by hand, an icon or colour, moving a note between vaults. [audit Round 8]
-- **A6.** is the zip export, listed under Planned work.
+- **A6.** is the zip export, built 2026-12-03 (see Planned work).
 - **A7. A monochrome layer** for the themed icons of Android 13 and later. [02 App icon]
   - The owner designs the custom logo and icons by hand in the Figma draft "Graphene app icons (draft)" (https://www.figma.com/design/d3eILSsuPnQ79HH0jPHEUT), which holds the current icons as editable vectors; the monochrome layer is designed there too, then everything is regenerated (see the page's notes).
 - **A8. Small things from the audits:**

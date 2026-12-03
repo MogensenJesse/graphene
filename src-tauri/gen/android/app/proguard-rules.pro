@@ -10,6 +10,11 @@
    @android.webkit.JavascriptInterface <methods>;
 }
 
+# Same for window.grapheneExport.save (the zip of a vault, MainActivity.kt)
+-keepclassmembers class com.graphene.app.ExportBridge {
+   @android.webkit.JavascriptInterface <methods>;
+}
+
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable

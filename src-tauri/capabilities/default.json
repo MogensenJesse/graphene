@@ -55,6 +55,7 @@
       "allow": [{ "path": "$HOME/**" }]
     },
     "dialog:allow-open",
+    "dialog:allow-save",
     "opener:default",
     {
       "identifier": "opener:allow-open-path",
