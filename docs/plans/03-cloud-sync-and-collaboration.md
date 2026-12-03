@@ -195,23 +195,23 @@ Items 1 and 2 are already done (in the audit work, commit `7df88a1`) because the
    uses a plain `writeTextFile` [C].~~
 2. ~~**Rename order:** write the new file first and delete the old one after. Today `replaceItemFile` (`src/lib/storage.ts:193`) deletes
    first [C]. Also make the duplicate-id tiebreak deterministic (newest revision wins) instead of "last in scan order".~~
-3. **Vault identity and sync state:** `.graphene/vault.json` holding a vault id, plus the sync-state file (the vaults an Android phone makes since 2026-11-27 already have the file, with their `nanoid` as the id: `makePrivateVaultFolder`; `Notes` and the desktop vaults do not yet). Hash canonical text; do
-   not trust `updatedAt`.
-4. **Stable folder ids:** a folder manifest with id, name and rank. A folder's id is its path today [C], so renaming a folder
+3. ~~**Vault identity and sync state:** `.graphene/vault.json` holding a vault id, plus the sync-state file (the vaults an Android phone makes since 2026-11-27 already have the file, with their `nanoid` as the id: `makePrivateVaultFolder`; `Notes` and the desktop vaults do not yet). Hash canonical text; do
+   not trust `updatedAt`.~~ Built in another shape (checked 2026-12-03, plan 05 V12): the vault's identity is the scope id in `.graphene/sync.json`, with the cursor and per-doc `{kind, rev, hash}` (the hash is of the canonical text); `.graphene/vault.json` exists only for the vaults an Android phone makes.
+4. **Stable folder ids** (open: plan 05 P1): a folder manifest with id, name and rank. A folder's id is its path today [C], so renaming a folder
    re-identifies its whole subtree.
-5. **Tombstones** instead of hard deletes (`deleteItemFile`, `emptyTrashFiles`, task `removeTask`), and rescan the trash too.
-6. **Keep unknown frontmatter keys** on rewrite and add a schema version. `parseNoteFile` drops unknown keys today; tasks keep them
+5. ~~**Tombstones** instead of hard deletes (`deleteItemFile`, `emptyTrashFiles`, task `removeTask`), and rescan the trash too.~~ Built in another shape (V12): a server doc has `deleted` and keeps its last text; locally a delete moves the file to `.trash`, and the trash syncs as trashed notes.
+6. **Keep unknown frontmatter keys** (open: plan 05 P2) on rewrite and add a schema version. `parseNoteFile` drops unknown keys today; tasks keep them
    (reported by the research pass, to be re-checked when the work starts).
-7. **Task merge** per task id, steps by step id, field-level last-writer-wins on a hybrid logical clock, with tombstones.
-8. **Fractional-index ranks** (above) for notes, folders, tasks, lists and groups.
-9. **Image sweep** (`sweepUnusedImages`) made sync-aware: it must not delete an image that a not-yet-synced note on another device
+7. ~~**Task merge** per task id, steps by step id, field-level last-writer-wins on a hybrid logical clock, with tombstones.~~ Built without a clock (V12): `mergeRecord` in `merge.ts` merges records with ids (tasks, steps, lists, groups, folders) by id and field by field; a field changed on both sides keeps the local value, the later `updatedAt` wins, a delete wins.
+8. ~~**Fractional-index ranks** (above) for notes, folders, tasks, lists and groups.~~ Built in another shape (V12): a number `order` (steps of 1024, the midpoint between neighbours, renumbered when the gap is under 1e-6, ties by name), `lib/order.ts`.
+9. **Image sweep** (`sweepUnusedImages`; open on the server: plan 05 P3) made sync-aware: it must not delete an image that a not-yet-synced note on another device
    still uses; the server collects unused images after a grace period.
-10. **Dirty editor:** the open editor keeps its base revision and three-way merges on save. Today its autosave silently overwrites
-    outside changes.
-11. **Reuse the focus rescan** and add the Android lifecycle triggers; the engine writes through `itemFilePath`.
-12. **A `VaultFs` interface:** generalise `TaskFs` (already a small file layer shared by the app and the MCP server) so the app,
-    Android, Node (MCP) and tests share one implementation.
-13. **Rename `vaults[].shared`** to `assistantAccess`, still reading the old key.
+10. ~~**Dirty editor:** the open editor keeps its base revision and three-way merges on save. Today its autosave silently overwrites
+    outside changes.~~ Built in another shape (V12): `editConflict.ts` holds the autosave and asks, Keep mine or Load theirs, so nothing is overwritten unseen; it does not merge the open note.
+11. ~~**Reuse the focus rescan** and add the Android lifecycle triggers; the engine writes through `itemFilePath`.~~ Built (V12).
+12. ~~**A `VaultFs` interface:** generalise `TaskFs` (already a small file layer shared by the app and the MCP server) so the app,
+    Android, Node (MCP) and tests share one implementation.~~ Built in another shape (V12): sync has its own `LocalStore` and `Remote` interfaces (`sync/types.ts`) with `fakeIo` and `vaultIoTauri`; the pieces the app and the MCP server must share are `AtomicFs` and `TaskFs`. No single `VaultFs`.
+13. **Rename `vaults[].shared`** (open, cosmetic: plan 05 K5) to `assistantAccess`, still reading the old key.
 
 The Rust `scan_vault` command (`src-tauri/src/vault_scan.rs`) is the natural place to compute hashes and modified times for the sync manifest.
 
