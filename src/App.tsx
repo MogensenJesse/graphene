@@ -1093,7 +1093,8 @@ function MainApp({
       );
     }
 
-    // One element for new + edit: the first save flips mode new -> edit without a remount
+    // One element for new + edit: the first save flips mode new -> edit without a remount. Edit is a wish to type, so the keyboard
+    // comes up on a phone too (a note opens read-only there: opening one raises none)
     return (
       <NoteEditor
         key={draft.key}
@@ -1105,7 +1106,7 @@ function MainApp({
         onDirtyChange={setIsDirtyEdit}
         onDone={handleDone}
         canLeave={mode === "edit" || draft.returnToId !== null}
-        focusOnMount={mode === "new" ? draft.focus !== false : !phone}
+        focusOnMount={mode !== "new" || draft.focus !== false}
         flushRef={editorFlush}
         findSignal={findSignal}
         insertImagesRef={insertImagesRef}

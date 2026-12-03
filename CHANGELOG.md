@@ -5,6 +5,10 @@
 ### New
 - **Accounts and sync** (paid plan): sign in with an email code under Settings, Account, then turn on **Sync this vault**. Another device downloads it with **Add synced vault**; clashes merge by line, or keep both as a "(conflict copy)"
 
+### Changed
+- **Desktop:** rows have no "..." button any more, right-click opens the menu
+- **Phone:** Edit opens the keyboard with the cursor in the note
+
 ## v1.8.0
 
 ### New

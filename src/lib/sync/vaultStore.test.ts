@@ -253,6 +253,38 @@ test("tasks: the index and each list are docs; a list file that disappears is go
   await store.remove("index", "taskindex"); // never removed by the other side
 });
 
+test("tasks: the default list syncs in a vault that has no index file yet", async () => {
+  io.taskFiles.set(
+    "/v/.tasks/tasks.json",
+    JSON.stringify({
+      version: 1,
+      tasks: [
+        {
+          id: "t1",
+          title: "x",
+          done: false,
+          steps: [],
+          createdAt: "c",
+          updatedAt: "u",
+        },
+      ],
+    }),
+  );
+  const store = createVaultStore(V, io);
+  const state = fresh();
+  const { changed } = await store.changes(state, sha256);
+  assert.deepEqual(
+    changed.map((d) => `${d.kind}:${d.id}`),
+    ["tasklist:tasks"],
+  );
+  // and with no file at all there is nothing to send, and nothing gone
+  io.taskFiles.clear();
+  assert.deepEqual(await store.changes(fresh(), sha256), {
+    changed: [],
+    gone: [],
+  });
+});
+
 test("folders: the list creates what is missing and removes only an empty folder it no longer has", async () => {
   io.folderList.add("Old");
   io.folderList.add("Used");

@@ -15,6 +15,7 @@ import {
   type TaskFs,
 } from "../taskFiles";
 import {
+  DEFAULT_LIST_ID,
   parseIndex,
   parseTasks,
   serializeIndex,
@@ -184,13 +185,15 @@ export function createVaultStore(vault: string, io: VaultIo): LocalStore {
           changed.push({ id: FOLDERS_ID, kind: "folders", payload });
       }
 
-      // The tasks: the index, and the file of every list it names or the state knows
+      // The tasks: the index, and the file of every list it names or the state knows. The default list is always one: until a
+      // second list or a group is made there is no index file, and its tasks would not sync
       const indexText = await readTaskDoc(INDEX_ID);
-      const listIds = new Set(
-        Object.entries(state.docs)
+      const listIds = new Set([
+        DEFAULT_LIST_ID,
+        ...Object.entries(state.docs)
           .filter(([, d]) => d.kind === "tasklist")
           .map(([id]) => id),
-      );
+      ]);
       if (indexText !== null) {
         if ((await hash(indexText)) !== known(INDEX_ID)?.hash)
           changed.push({ id: INDEX_ID, kind: "taskindex", payload: indexText });
