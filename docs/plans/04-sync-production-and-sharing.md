@@ -1,8 +1,8 @@
 # Sync: from working to production, and sharing
 
 Status: in progress, checked 2026-12-02. Text struck through is done; text left plain is open or done only in part (the headings say
-which). Open: A1 step 3 and the sign-in check on the Windows release app and the phone, A3's measurement, A5 on the real phone and in CI,
-what B1 to B3 list as not run, B6, C2 to C5, and all of phase D. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
+which). Open: A1 step 3 and the sign-in check on the Windows release app and the phone, A3's measurement, A5's mobile-data and keyboard checks,
+what B1 to B3 list as not run (wave 1 of 2026-12-03 ran most of it, see plan 05), B6's updater step, C2 to C5, and all of phase D. Written 2026-12-01, after personal sync was built and checked in the Windows release app against the
 live Neon project (see "What was built" in [03-cloud-sync-and-collaboration.md](03-cloud-sync-and-collaboration.md)).
 
 Out of scope on purpose: **payments** (provider, price, webhooks, what a lapsed plan does after a grace period). The plan flag stays
@@ -152,7 +152,7 @@ reads no (see the README for why and what to do instead). Not done:
   (details in `server/README.md`).
 - The lock order of `delete_vault` against a push at the same time is reasoned, not tested; the 256-byte row cost is an estimate (B2).
 
-### A5. Android build and phone check (M) — build and emulator done 2026-12-01 and 02, the real phone and CI open
+### A5. Android build and phone check (M) — build and emulator done 2026-12-01 and 02, CI done 2026-12-03 (draft v1.9.0), the real phone done 2026-12-03 except mobile data off/on and other keyboards
 The release workflow already builds the APK in CI (`.github/workflows/release.yml`, job `android`) [C]. `tauri-plugin-http` pulls in
 `ring`, which has not been compiled for Android [M].
 1. ~~Run the workflow's Android build from a branch without a tag (manual dispatch or a local `npx tauri android build --apk --target
@@ -234,7 +234,7 @@ task lists and 4 trashed notes; after every step both vault folders were compare
   files gone from `.trash`. Once the Windows sync ran before the phone's change had gone up and the next round brought it.
 - Seen, left: a folder that a sync renames, moves or deletes leaves an empty `.trash/<old folder>/` directory on the receiving device
   (`deleteFolderDir` keeps what is left of a folder in the trash); trashed notes keep the folder name they had when they were trashed.
-### B2. Big vault and slow network (M) — done 2026-12-02 except the throttled network
+### B2. Big vault and slow network (M) — done 2026-12-02; the throttled network (1.5 Mbit, 100 to 300 ms) done 2026-12-03 on the emulator: the first download of the 5k vault took about 17 minutes and the app stayed usable
 1. ~~Generate a vault of 5,000 notes with `gen-synthetic-vault.mjs`; time the first upload, the first download into an empty vault on
    Windows~~ and on the phone, ~~and watch memory~~.
 2. If the first download is slow (many IPC calls per note, one RPC per 200 docs [C]), raise the page size, read notes in larger
@@ -296,10 +296,15 @@ decision.~~
 
 Result: set to free, the vault showed the "paid feature" sentence, nothing local changed and nothing was uploaded; set back to
 paid, syncing resumed with no duplicate notes.
-### B6. Release pipeline (S) — go-ahead given 2026-12-02
+### B6. Release pipeline (S) — done 2026-12-03 except the updater from the previous version
 A signed Windows build and APK from a **draft** release (the tag was approved by the owner on 2026-12-02): the HTTP host scope in
 `capabilities/default.json` works in the signed build, the updater still updates from the previous version, and `latest.json` and the
 changelog text are right (the project's changelog style).
+
+Done 2026-12-03 (wave 1, V16 and V17 in plan 05): the branch and the tag v1.9.0 are pushed and the workflow made a **draft** release with the
+installer, its `.sig`, `latest.json`, the MCP bundle and the signed APK (versionCode 1009000, INTERNET permission only). The signature
+verifies against the public key in `tauri.conf.json`, and the changelog text is right. Not checkable on a draft: the updater from the previous
+version (a draft is invisible to it); that is the first look after the owner publishes. The draft is not published.
 
 ## Phase C: product polish for personal sync
 

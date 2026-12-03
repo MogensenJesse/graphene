@@ -211,7 +211,7 @@ Items 1 and 2 are already done (in the audit work, commit `7df88a1`) because the
 11. ~~**Reuse the focus rescan** and add the Android lifecycle triggers; the engine writes through `itemFilePath`.~~ Built (V12).
 12. ~~**A `VaultFs` interface:** generalise `TaskFs` (already a small file layer shared by the app and the MCP server) so the app,
     Android, Node (MCP) and tests share one implementation.~~ Built in another shape (V12): sync has its own `LocalStore` and `Remote` interfaces (`sync/types.ts`) with `fakeIo` and `vaultIoTauri`; the pieces the app and the MCP server must share are `AtomicFs` and `TaskFs`. No single `VaultFs`.
-13. **Rename `vaults[].shared`** (open, cosmetic: plan 05 K5) to `assistantAccess`, still reading the old key.
+13. **Rename `vaults[].shared`** (open, cosmetic: plan 05 D4) to `assistantAccess`, still reading the old key.
 
 The Rust `scan_vault` command (`src-tauri/src/vault_scan.rs`) is the natural place to compute hashes and modified times for the sync manifest.
 

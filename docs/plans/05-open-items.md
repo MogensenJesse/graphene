@@ -1,6 +1,6 @@
 # Open items: everything the plans, the audits and AGENTS.md leave open
 
-Status: written 2026-12-02 and updated the same day with the owner's answers. Struck through means done or settled; the rest is open.
+Status: written 2026-12-02, updated the same day with the owner's answers and on 2026-12-03 with the results of wave 1. Struck through means done or settled; the rest is open.
 Nothing in this file is built, except where an item says so. It adds no design: each item says who does it, how big it is, what it needs,
 and where the detail is. When an item is done, strike it through, as in the other plans.
 
@@ -16,7 +16,7 @@ Items the owner skipped are not listed.
 
 | Wave | What | Who | Needs |
 |---|---|---|---|
-| 1 | **One go:** every V item and B6, the signed draft release | me | your heads-up that the phone is connected (O3); your own Graphene closed while I use the debug build (it shares the stored sign-in) |
+| 1 | **One go:** every V item and B6, the signed draft release | me | **Ran 2026-12-03** (see V); left: V14 (your inbox), the data on/off and keyboard parts of V15 and V18, V22 (your DNS) and the updater step of V17 (after you publish) |
 | 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), C5 account export and delete, A1 step 3 mail text | you and me | the website (O4) |
 | 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, A6 zip export | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
@@ -30,8 +30,8 @@ Items the owner skipped are not listed.
   the top of each lists what only you can fill in or confirm (who the controller is, a contact address, the country, how long Neon keeps
   history). They are drafts, not legal advice. You review them and put them on the website (O4: its pages for them exist as placeholders, linked from the footer). They
   must exist before the first people outside you use the sync. [04 decisions; 03 Accounts]
-- **O3. The phone.** You attach the OnePlus and tell me; then I run wave 1 in one go (V14, V15, V18 and V19 need it). It did not show up
-  on USB on 2026-12-02.
+- ~~**O3. The phone.**~~ Done 2026-12-03: it dropped off USB once in the middle of wave 1 and came back; the signed v1.9.0 APK now runs on it (it
+  updated v1.8.0 in place, data kept) and I ran V15, V18, V19 and V20 (see V). I did not enter the lock code or change a phone setting.
 - **O4. The website.** Made 2026-12-02, in its own folder `D:\graphene-website\` (its own git repository, no remote yet): a static page with a
   download link to the newest GitHub release, and placeholder pages for the privacy policy and the terms, linked from the footer. It is the Vercel project `graphene-website`, live at
   https://graphene-website-mogensenjesses-projects.vercel.app, and the domain `graphene.jessemogensen.be` is added to it. **You add one DNS
@@ -44,44 +44,69 @@ Items the owner skipped are not listed.
 
 ## V. Verify what is built
 
-All of these run in wave 1, with the Windows debug build, the emulator and, once it is connected, the phone.
+Wave 1 ran on 2026-12-03 on the Windows debug build, the emulator (API 37, x86_64) and the draft release v1.9.0. A struck-through item is
+done, with what was seen. What is left needs you (your inbox, your DNS, your publish) or a phone setting that I do not change.
 
-- **V1. Rebuild** the Windows debug exe and the APK. Both are older than C6 and C1, so nothing below was seen in them. [S]
-- **V2. C1 in the running app:** the ring in its three states, Sync now, and the clash notice with a real same-line conflict between two
-  devices; later on the phone. [S] [04 C1]
-- **V3. C6 live:** an idle poll (every 10 minutes now) that makes one `head` call and nothing else. [S] [04 C6]
-- **V4. The progress line on a 5k vault** ("Sending 1,200 of 5,510...", "Receiving 40%..."); only the fakes ran it. [S] [04 B2]
-- **V5. The whole `server/tests/sync.test.sql`** on a fresh Neon branch with migration 004; only a cut-down copy with the head assertions
-  ran. I delete the branch afterwards. [S]
-- **V6. B1 rows not run:** image paste through the UI; steps and due dates; moving a task between lists; the same task field edited on both
-  devices; a note with a picture in a folder that is then renamed (the relinking); a note with a picture that is deleted; folder drag and
-  drop; what the other device shows for the over-6-MB picture; and that a folder a sync takes away leaves no empty directory in `.trash`
-  (F2). [M] [04 B1]
-- **V7. A throttled network** (a limiter on Windows, a weak signal on the phone) and the first download of a big vault on the phone. [S] [04 B2]
-- **V8. An unplugged drive** under a vault (`VaultLooksWiped`, the missing-folder bar). [S] [04 B3]
-- **V9. The session store:** a sync with the new credential storage, and a locked or broken store on a real device. [S] [04 A2]
-- **V10. A big, heavily edited vault against the 250 MB limit,** which also checks the 256-byte row cost and how fast kept revisions grow.
-  This sets whether the limit stays. [M] [04 A3, A4]
-- **V11. The lock order of `delete_vault`** against a push at the same time (reasoned, not tested). [S] [04 A4]
-- **V12. Plan 03's prerequisite refactors 3 to 13,** one by one against the code: strike through the ones that are built (many were built in
-  another shape), turn the rest into real items. [S] [03]
-- **V13. The desktop app after the Android work:** the table change and the `IS_ANDROID` rules, a narrow desktop window, the AI-assistants
-  section with real MCP data (its card was seen with a stub). [S] [audits]
-- **V14. Sign-in with a non-test address on the Windows release app and on the OnePlus** (done on the emulator only). [S] [04 A1]
-- **V15. The OnePlus at 354 px with its real 90 % font:** the real Back and Home presses, mobile data off and on, a change from another
-  device arriving, the sign-in form at a small size. [S] [04 A5]
-- **V16. The CI release build of the APK** (`--ci`, the signing) from the draft release (O1). [S] [04 A5; 02 build step 4]
-- **V17. B6 itself:** the HTTP host scope works in the signed build, the updater updates from the previous version, `latest.json` and the
-  changelog text are right. [S] [04 B6]
-- **V18. The Android release build:** a look at its permissions, the soft keyboard with other keyboards, the IME animation, split-screen,
-  and the whole verification checklist of plan 02 on a real device. [S] [02 "Still to do" and checklist]
-- **V19. The app icon on a real phone:** the Recents card and the Android 12 start screen show the Graphene logo. [S] [02 App icon]
-- **V20. Opening a note on a phone** shows it without the keyboard (decided 2026-12-02, audit #23); tapping the Edit icon opens the
-  editor with the keyboard up and the caret in the text. [S] [audit #23]
-- **V21. The "..." change (A1):** on the desktop the rows of notes, folders, lists and groups draw no "...", right-click and the menu key
-  still open the menu, and a touch screen still shows it. [S]
-- **V22. The website** after the DNS record (O4): `graphene.jessemogensen.be` loads with a certificate, the Download link goes to the
-  newest release, and the footer links work. [S]
+- ~~**V1. Rebuild** the Windows debug exe and the APK.~~ Done: both rebuilt (35 s each with a warm cache).
+- ~~**V2. C1 in the running app:** the ring in its three states, Sync now, and the clash notice with a real same-line conflict.~~ Done on
+  Windows and the emulator: the ring showed idle ("Synced at 08:57."), syncing and the error state (the free-plan sentence, back to idle
+  once the plan was paid again). A same-line edit on both devices (the emulator offline) kept the local text in "Alpha" and the other in
+  "Alpha (conflict copy)", with the notice; both devices converged. On the phone: V15.
+- **V3. C6 live:** an idle poll (every 10 minutes now) that makes one `head` call and nothing else. Measured on the Windows debug build by counting the app's IPC calls across a poll: a poll made **one `head` call, plus one `/token` call** when the 15-minute token had expired (2 HTTP calls, no `pull`, no `push`, no note read), **and one write of `.graphene/sync.json`** (see F14). It is not "nothing else", but it is cheap and as designed. A second 10-minute window was disturbed by window events (a minimise and a drag that were not mine, each a focus sync), so it only agrees. [S] [04 C6]
+- ~~**V4. The progress line on a 5k vault**~~ Done: seen on the 5,510-document vault; the upload took 33 s.
+- ~~**V5. The whole `server/tests/sync.test.sql`**~~ Done: it passed on a fresh Neon branch with 001 to 004 and no `FAILED`; the branch is
+  deleted.
+- ~~**V6. B1 rows not run**~~ Done, and it found three bugs (F10 to F13 below): image paste through the UI (the note links
+  `attachments/<id>.png` and the other device shows it); steps and due dates; a task moved between lists; the same task field edited on
+  both devices; a note with a picture in a folder that is renamed (the link becomes `../attachments/...` and renders on both); a note with
+  a picture that is trashed and deleted (the picture is swept); folder drag and drop with real mouse events; the over-6-MB picture (the
+  sender's status sentence names it; the other device shows the "image" placeholder); and F2 (no empty directory in `.trash`).
+- ~~**V7. A throttled network and the first download of a big vault**~~ Done on the emulator throttled to 1.5 Mbit with 100 to 300 ms of
+  delay: the first download of the 5k vault took about 17 minutes, the app stayed usable and the progress line moved. A weak signal on the
+  phone itself is not tried.
+- ~~**V8. An unplugged drive**~~ Done.
+- **V9. The session store:** done on Windows (Credential Manager entry `sync-session.com.graphene.app`) and on the emulator (the keyring
+  file `keyring-default.xml`); a broken store falls back to `localStorage` and is moved back at the next start. A locked store on a real
+  device is not tried.
+- **V10. A big, heavily edited vault against the 250 MB limit.** Measured, not run to the limit: the server counts payload plus 256
+  bytes per row for a revision, `used_bytes` counts the logical bytes (the 5k vault is 42.4 MB logical and about 31 MB in the database).
+  So the limit is a count of what the user wrote, not of what Neon stores. Still open: how fast kept revisions grow in a vault that is
+  edited for weeks. [M] [04 A3, A4]
+- ~~**V11. The lock order of `delete_vault`** against a push at the same time~~ Done: both lock the scope row, then the owner's profile row
+  (003 lines 83 to 85 and 259 and 260), so no deadlock is possible. A live race of 20 runs, in both orders, against the Data API: the
+  delete waits for a push that started first; a push after a delete gets 403 (and sometimes 400, F9). Nothing was stored.
+- ~~**V12. Plan 03's prerequisite refactors 3 to 13**~~ Done: 3, 5, 7, 8, 10, 11 and 12 are built in another shape and are struck in plan
+  03; 4 (P1), 6 (P2), 9 (P3) and 13 (D4) are open and listed in this file.
+- ~~**V13. The desktop app after the Android work**~~ Done.
+- **V14. Sign-in with a non-test address on the Windows release app and on the OnePlus.** Open, **you:** it needs your own inbox. [S] [04 A1]
+- **V15. The OnePlus at 354 px with its real 90 % font.** Done on the phone (2026-12-03, the signed v1.9.0 APK installed over v1.8.0 with
+  `adb install -r`: same signing certificate, the `Notes` vault kept, first-install date unchanged): the sign-in form fits (the field and the
+  button stay above the keyboard; the code arrived and the sign-in worked); a vault downloaded from the server (the "Download" rows of
+  "Add synced vault" sit loosely beside the name, a small look nit); a change from the Windows signed exe arrived on the phone, and a line typed on
+  the phone reached the server (seq 27) and the Windows vault; the real Back key goes editor to read view to list and, at the list root,
+  leaves the app; Home in the middle of typing saves at once (the text reached the server as seq 28) and the app comes back where it was.
+  **Not done:** mobile data off and on (a phone setting, so I leave it to you: turn data off in the notification shade, edit, turn it on,
+  and watch the sync mark settle). I cleaned up: the test vault is deleted from the phone, the test account is signed out there, only
+  `Notes` is left. [S] [04 A5]
+- ~~**V16. The CI release build of the APK**~~ Done: the draft release v1.9.0 has the signed APK (versionCode 1009000, only the INTERNET
+  permission, v3 signature, arm64).
+- **V17. B6 itself:** the draft release v1.9.0 exists (branch and tag pushed, O1) with the installer, its `.sig`, `latest.json`, the MCP
+  bundle and the APK; the signature verifies against the public key in `tauri.conf.json` and the changelog text is right. The HTTP host scope works in the signed Windows exe from the draft (the unpacked installer, run under
+  the harness): it synced at start with the stored test sign-in, and a note edited on disk went up on the focus (seq 26, rev 2 on the server). Not
+  possible: the updater from the previous version, because a draft is invisible to it; it is checked after you publish. [S] [04 B6]
+- **V18. The Android release build:** permissions looked at (INTERNET only). On the phone's own keyboard (Microsoft SwiftKey, AZERTY) the
+  editor and its format bar sit above the keyboard and the caret stays in view. **Not done:** another keyboard such as Gboard (a phone
+  setting), measuring the keyboard animation, split-screen, and the rest of plan 02's checklist on a real device. [S] [02]
+- ~~**V19. The app icon on a real phone:** the Recents card and the Android 12 start screen show the Graphene logo.~~ Done on the emulator
+  and on the OnePlus: the start screen shows the hexagon mark in a rounded square while the app loads, and the Recents card shows the hexagon
+  beside the live list. [S] [02 App icon]
+- ~~**V20. Opening a note on a phone** shows it without the keyboard; tapping Edit opens the keyboard with the caret in the text.~~ It
+  failed first (Edit opened the editor with no focus: F13), fixed in `9a07ef0`, checked on the emulator with real taps and then on the OnePlus
+  (the signed v1.9.0): a note opens with no keyboard, Edit raises it with the caret at the end of the text.
+- ~~**V21. The "..." change (A1).**~~ Done: on the desktop no row draws a "..." (notes, folders, lists, groups), right-click, the menu key
+  and Shift+F10 open the menu, and the touch emulator still shows it.
+- **V22. The website** after the DNS record (O4): the Vercel address loads (checked); `graphene.jessemogensen.be` waits for your CNAME at
+  Versio (no record seen on 2026-12-03), then check the certificate, the Download link and the footer links. [S]
 
 ## F. Found, and what was decided
 
@@ -113,12 +138,26 @@ All of these run in wave 1, with the Windows debug build, the emulator and, once
 - ~~**F8. `package.json` showed as modified.**~~ It was only Git's line-ending bookkeeping on Windows (the file is identical to the committed
   one); `git add` cleared it. The Tauri version trap (`@tauri-apps/api` must stay on the same minor as the Rust crate) is now a note in
   `AGENTS.md`, under "Gotchas".
+- **F9. A push or a picture upload that loses the race against `delete_vault` can answer 400 (SQLSTATE 23502) instead of 403.** Found
+  in V11: when the call has passed `require_member` and then waits on the scope row that `delete_vault` holds, the row is gone when it
+  gets the lock and the insert fails on a null. Nothing is stored; the app shows an error until the next sync, which then gets PT403.
+  Fix [S]: in `push` and `put_blob`, `if not found then raise ... 'PT403'` after the `for update` select; fold it into migration 005 with
+  C5. A transient 401 from the Data API was seen twice under that load (the app retries once). [V11]
+- **F10. Delete forever and Empty trash do not start the 5-second sync.** `syncKey` in `App.tsx` holds the notes, folders and tasks but
+  not the trash, so the removal goes up at the next focus or poll (the quick path sees it as `gone`). Fix [S]: call a sync request from
+  those two handlers, not a new dependency (a re-read of the trash changes the array identity and would loop). [V6]
+- **F11. The other device keeps the picture of a note that a sync deleted** until a sweep runs. Harmless (phone storage only). [V6]
+- ~~**F12. Tasks of the default list did not sync in a vault with no custom list or group** (no `.tasks/index.json`).~~ Found in V6 and
+  fixed in `9a07ef0`: the engine always lists the default list's file; a test is added. A vault that had such tasks catches up at its next sync.
+- ~~**F13. Edit on a phone opened the editor with no focus and no keyboard** (V20).~~ Fixed in `9a07ef0`; checked on the emulator.
+- **F14. A quick poll rewrites `.graphene/sync.json` every time**, with the same content: `syncVault` saves the state in its `finally`, even when the quick path returned after one `head` call (V3). Harmless on a desktop, a needless write on a phone every 10 minutes. Fix [S]: save in the quick path only when something changed (`engine.ts`, the `finally` block). [V3]
 
 ## Planned work (ids of plan 04, and P and A ids of this file)
 
 Wave 1:
 
-- **B6. Release pipeline** [S]: approved (O1); checks are V16 and V17.
+- ~~**B6. Release pipeline** [S]~~ Done 2026-12-03: the draft release v1.9.0 is built and signed (V16, V17). **You** decide when to publish it;
+  the updater from the previous version can only be checked after that.
 
 Before anyone else signs in:
 
@@ -140,6 +179,11 @@ Wave 3:
   directory). Sketch [M]: the id is kept in the sync state, and a rename is recognised when the notes of a vanished folder turn up
   together under a new path. Spike first; extend the random multi-device test with two devices renaming the same folder, and do it
   before D2, which needs the same ids.
+- **P2. Keep unknown frontmatter keys** [S to M], from plan 03's prerequisite 6: the note parser keeps only `id`, `title`, `folderId`,
+  `createdAt`, `updatedAt` and `order`, so a key an older or newer build wrote is dropped on the next rewrite, and there is no schema
+  version. Needed before a second app version writes new keys. [V12]
+- **P3. The server collects unused pictures** [M], from prerequisite 9: the local sweep removes pictures no note links, but the server
+  never does, so they count against the 250 MB until the vault is deleted. [V12]
 - **A6. Zip export** [M], decided 2026-12-02: a vault can be exported as a .zip (notes, tasks, pictures), and **Delete** on a vault offers
   it first. On a phone the zip has to be handed to the share sheet or saved to Downloads, which needs a small piece on the Android side.
   [02 open 2; audit #2 and Round 8]
@@ -189,7 +233,8 @@ From `AGENTS.md`, "Open items and reference numbers".
 
 - **K1. Small bugs:** the image cache is keyed by path only (a replaced file keeps its old picture until a restart); an animated WebP over
   2000 px is scaled down to one frame; the 3-second poll cannot see an outside write that keeps the same time and size; `useTasks` of a vault
-  that vanished may read as no tasks while the missing-vault bar shows; `.app__sidebar` has the same hidden-visibility transition the task
+  that vanished may read as no tasks while the missing-vault bar shows (seen again in V6: after Try again on a missing vault the Tasks stay
+  empty until the next focus); `.app__sidebar` has the same hidden-visibility transition the task
   details pane had.
 - **K2. Seen once, never confirmed fixed:** a click on a dialog's backdrop leaves the focus on `<body>`; a blue focus ring round the whole
   sidebar tree after the first click on a note while a draft's textarea had the focus.
