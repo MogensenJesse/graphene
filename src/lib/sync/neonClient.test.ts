@@ -299,6 +299,21 @@ test("the storage-limit refusal is recognised, and the profile and delete calls 
   });
 });
 
+test("deleting the account is one call with no arguments, and a refusal to leave a shared vault comes through", async () => {
+  const s = scripted(
+    reply("", 204),
+    reply({ code: "PT409", message: "stop sharing your vaults first" }, 409),
+  );
+  const api = createApi(s.http, tokenOf().token, () => {});
+  await api.deleteAccount();
+  assert.ok(s.calls[0].url.endsWith("/rpc/delete_account"));
+  assert.deepEqual(JSON.parse(s.calls[0].init?.body ?? ""), {});
+  const err = await api.deleteAccount().catch((e) => e);
+  assert.ok(err instanceof ApiError);
+  assert.equal(err.status, 409);
+  assert.equal(err.code, "PT409");
+});
+
 test("the push-rate refusal is recognised", async () => {
   const s = scripted(
     reply({ code: "PT429", message: "too many changes" }, 429),

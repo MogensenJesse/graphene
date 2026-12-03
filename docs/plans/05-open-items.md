@@ -19,7 +19,7 @@ Items the owner skipped are not listed.
 | Wave | What | Who | Needs |
 |---|---|---|---|
 | 1 | **What is left of wave 1** (it ran 2026-12-03): V9, V10, V18, V22, V23 (the F15 re-test, after the next release) | you, and me where a phone is needed | the DNS to arrive (V22), phone settings (V18, V23) |
-| 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), C5 account export and delete (with the F9 fix), A1 step 3 mail text | you and me | the website (O4) |
+| 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), ~~C5 account delete (with the F9 fix)~~ (built 2026-12-03, in the next release), A1 step 3 mail text | you and me | the website (O4) |
 | 3 | C2 devices, C3 version history, C4 diagnostics, P1 stable folder ids, P2, P3, A6 zip export | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
@@ -76,8 +76,17 @@ your DNS) or a phone setting that I do not change.
   uninstalling (which would delete the phone's `Notes` vault), so this waits for the next release. Then: a synced vault, Wi-Fi and
   mobile data off, edit a note, both on again; the sync mark must go back to idle by itself. Also check in the app info that the
   permission list now shows "view network connections". [S] [04 A5]
-- **V22. The website** after the DNS record (O4): the Vercel address loads (checked); `graphene.jessemogensen.be` waits for the CNAME you added to arrive (still "non-existent" from `1.1.1.1` at
-  11:35 on 2026-12-03); then check the certificate, the Download link and the footer links. [S]
+- **V24. C5 in the real apps, with the release that has it:** on Windows and on the OnePlus, make a free or test account, sync a vault,
+  use **Delete synced copy…** (the server copy goes, the notes stay, "Sync this vault" is off) and **Delete account…** (back to the sign-in
+  form, the vault stays, the same address signs up again). Use a test address (`delivered+<label>@resend.dev` works: Resend's sink with a
+  label), never your own account. Also: a second device of the deleted account says it is signed out at its next sync. [S] [04 C5]
+- **V22. The website** after the DNS record (O4). Checked 2026-12-03 afternoon: the CNAME resolves from `1.1.1.1` to Vercel, the domain is
+  verified and "configured by CNAME, not misconfigured" in the project, `http://graphene.jessemogensen.be` answers 200, and there is no CAA
+  record in the way. **Left: the HTTPS certificate.** About 40 minutes after the record arrived the TLS handshake still fails (the server
+  closes the connection: no certificate yet), so the Download link and the footer links were not checked over HTTPS. Vercel issues it by
+  itself; I tried to ask it to issue one now (`issue_cert`) and was not allowed to, so: look at the project's Domains page in the Vercel
+  dashboard (it says whether the certificate is pending, or why not), or give me the go-ahead to request it. Then check the Download link and the
+  footer links. [S]
 
 ## F. Found, and what was decided
 
@@ -93,11 +102,12 @@ your DNS) or a phone setting that I do not change.
   older version, hence so many. They also feed a later "Version history". Pictures are kept as text inside the database. Both use the
   free plan's 1 GB. Nothing to do now: V10 shows how fast it grows. If it grows too fast, a device could keep the text it last synced
   itself (more local state) and the server could keep only a few versions, or pictures could move to file storage. [04 A3, Not in this plan]
-- **F9. A push or a picture upload that loses the race against `delete_vault` can answer 400 (SQLSTATE 23502) instead of 403.** When the
-  call has passed `require_member` and then waits on the scope row that `delete_vault` holds, the row is gone when it gets the lock and the
-  insert fails on a null. Nothing is stored; the app shows an error until the next sync, which then gets PT403.
-  Fix [S]: in `push` and `put_blob`, `if not found then raise ... 'PT403'` after the `for update` select; fold it into migration 005 with
-  C5. A transient 401 from the Data API was seen twice under that load (the app retries once).
+- **F9 (fixed in migration 005, applied 2026-12-03): a push or a picture upload that loses the race against `delete_vault` answered 400
+  (SQLSTATE 23502) instead of 403.** When the call had passed `require_member` and then waited on the scope row that `delete_vault` holds,
+  the row was gone when it got the lock and the insert failed on a null (the picture failed on a foreign key, 23503 = 409). Nothing was stored.
+  Fixed in `push` and `put_blob` (PT403 when the vault is not there after the lock) and checked with two connections on a Neon branch
+  (`server/tests/race.mjs`): before the fix 23502 and 23503, after it PT403, also against `delete_account`. A transient 401 from the Data API
+  was seen twice under that load (the app retries once).
 - **F11. The other device keeps the picture of a note that a sync deleted** until a sweep runs. Harmless (phone storage only).
 - **F15 (fixed in `fa25e1b`, not released yet): a sync that failed for lack of network was not started again when the
   network came back.** Found by you in V15 on the OnePlus, 2026-12-03: data and Wi-Fi off, a note made, data on; the mark stayed on "could
@@ -114,10 +124,18 @@ your DNS) or a phone setting that I do not change.
 
 Before anyone else signs in:
 
-- **C5. Account export and delete** [M], first of phase C, because a person must be able to leave before their address is collected.
-  Spike: can a user delete themselves in Neon Auth (`delete-user`) and does it need switching on. Then migration 005 `delete_account()`
-  (D1 then becomes 006), the app's "Delete account and synced copies" with a confirm bar, a button for `delete_vault` (not built yet),
-  an SQL test for the cascade, and a live check that the address can sign up again. [04 C5, A3]
+- **C5. Account delete** [M] (built 2026-12-03; in the app it ships with the next release), first of phase C, because a person must be able
+  to leave before their address is collected. What was done: the spike (Neon Auth's own `delete-user` answers 404 to a signed-in session
+  and has no setting, so the database function deletes the Neon Auth user itself), migration 005 (`delete_account()`, a one-day list of
+  deleted ids so a token that is still valid cannot make the profile again, and the F9 fix), applied to `main` and checked live with a
+  throwaway address (it deleted itself and signed up again as a new account), the SQL tests (`server/tests/sync.test.sql`: cascade, the
+  Neon Auth user, a refused delete, a free account, tokens), and in the app **Delete account…** (Settings, Account) and **Delete synced
+  copy…** (a synced vault in Settings, Vaults, calls `delete_vault`), both with a confirm bar. Tried on the emulator with the debug
+  build: both buttons did what they say, the app went back to the sign-in form with a one-line notice and the vault showed "Sign in to
+  sync this vault". The details are in `server/README.md`. **Left out on purpose:** "Download my synced copy" (the notes are plain files on
+  every device; the Account panel does not offer it). **Left:** the real apps (Windows and the OnePlus) with the release that has it
+  (V24); the other devices of a deleted account learn of it at their next sync ("This account no longer has access to this synced
+  vault", then signed out); sharing (D1) must stop a delete while another member is in a vault, which PT409 already does. [04 C5, A3]
 - **A1 step 3. The mail text of the sign-in code** [S]: needs O4. [04 A1]
 
 Wave 3:
@@ -143,7 +161,7 @@ Wave 3:
 
 Phase D, sharing, after A to C and the website:
 
-- **D1. Invites and members** [M], migration 005 (006 if C5 is built first), plus the invite mail from the Vercel function (O4). [04 D1]
+- **D1. Invites and members** [M], migration 006 (005 is C5), plus the invite mail from the Vercel function (O4). [04 D1]
 - **D4. Rename `shared` to `assistantAccess`** [S]: read either key, write both for good (an installed MCP bundle reads only `shared`); the
   UI text stays "Share with AI assistants". Not started: the new name is nowhere in the code yet. [04 D4]
 - **D2. Mounts** [L], the riskiest piece: the partition spike first, then one engine run per shared folder, with a random multi-user test
@@ -224,8 +242,11 @@ on 2026-12-03, so look again at what exists then.
   nothing of mine should be in `/data/local/tmp` or in `adb forward --list`.
 - **The PC:** the Windows debug build and its config swap (`owner-session.bak.json`) are gone from your profile and the Credential
   Manager entry is your own session; delete old `target\debug` builds if you want the disk back.
-- **Neon:** no test branches or snapshots left (both test branches were deleted on 2026-12-03), the free plan kept, and
-  `history_retention_seconds` still what the privacy policy says.
+- **Neon:** no test branches or snapshots left (two earlier test branches were deleted on 2026-12-03; the C5 work made `c5-delete-account`
+  and `c5-f9-before` the same day, which are still there until you say they can go), the free plan kept, and `history_retention_seconds`
+  still what the privacy policy says. The test profiles left in `sync.profiles` (`spike-1@graphene.test`, `spike-3@graphene.test` and
+  `android-check@graphene.test`, with their users in `neon_auth.user`) are from the first tests with made-up addresses: remove them too. The
+  rows of `sync.deleted_users` (one per deleted account) are forgotten by the next account delete after a day; nothing to do.
 - **Release page:** only real releases and their tags; no draft left over.
 - **Vercel and Resend:** the website serves the real policy and terms (O2), not the placeholders; no test key or test address remains in
   either dashboard.

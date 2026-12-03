@@ -13,27 +13,34 @@ import {
   signIn,
   subscribeSession,
 } from "../../lib/sync/account";
-import type { Tier } from "../../lib/sync/neonApi";
+import { ApiError, type Tier } from "../../lib/sync/neonApi";
 import { AuthError } from "../../lib/sync/neonAuth";
+import { deleteAccount, explain } from "../../lib/sync/service";
 import Button from "../ui/Button";
+import ConfirmBar from "../ui/ConfirmBar";
 
 const sentence = (err: unknown) =>
   err instanceof AuthError
     ? err.message
-    : "Could not reach the sync service. Check your connection and try again.";
+    : err instanceof ApiError
+      ? explain(err)
+      : "Could not reach the sync service. Check your connection and try again.";
 
 const megabytes = (bytes: number) =>
   `${(bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 })} MB`;
 
 // The account that syncing needs: a code mailed to an email address signs in, or makes the account the first time (no password).
-// What is synced is chosen per vault, in the Vaults section.
-function AccountPanel() {
+// What is synced is chosen per vault, in the Vaults section. `vaultPaths` are the vaults of this device, which stop syncing when the
+// account is deleted.
+function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
   const session = useSyncExternalStore(subscribeSession, getSession);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const [tier, setTier] = useState<Tier | null>(null);
   const [storage, setStorage] = useState<{
     used: number;
@@ -86,6 +93,7 @@ function AccountPanel() {
     void run(async () => {
       setTier(await signIn(email, code));
       setSent(false);
+      setDeleted(false);
     });
   };
 
@@ -122,11 +130,36 @@ function AccountPanel() {
           Turn syncing on for a vault in the Vaults section. Your notes stay in
           your vault's folder as plain files; sync only copies them.
         </p>
-        <div className="settings__row">
-          <Button disabled={busy} onClick={() => void run(leave)}>
-            Sign out
-          </Button>
-        </div>
+        {deleting ? (
+          <ConfirmBar
+            question="Delete your account and everything it has on the server? Your notes stay in your vaults here and on your other devices, but nothing syncs any more. This cannot be undone."
+            confirmLabel="Delete account"
+            onConfirm={() => {
+              setDeleting(false);
+              void run(async () => {
+                await deleteAccount(vaultPaths);
+                setDeleted(true);
+              });
+            }}
+            onCancel={() => setDeleting(false)}
+          />
+        ) : (
+          <div className="settings__row">
+            <Button disabled={busy} onClick={() => void run(leave)}>
+              Sign out
+            </Button>
+            <Button
+              variant="link"
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                setDeleting(true);
+              }}
+            >
+              Delete account…
+            </Button>
+          </div>
+        )}
         {error && (
           <p className="settings__error" role="alert">
             {error}
@@ -137,6 +170,12 @@ function AccountPanel() {
 
   return (
     <>
+      {deleted && (
+        <p className="settings__text">
+          Your account and its synced copies are deleted. The notes in your
+          vaults are still there.
+        </p>
+      )}
       <p className="settings__text">
         Sign in to keep a vault in step across your devices. Enter your email
         address and Graphene sends a six-digit code; the first time, that makes

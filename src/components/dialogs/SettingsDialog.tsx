@@ -131,7 +131,9 @@ function SettingsDialog({
                 onOpenAccount={() => setTab("account")}
               />
             )}
-            {tab === "account" && <AccountPanel />}
+            {tab === "account" && (
+              <AccountPanel vaultPaths={vaults.vaults.map((v) => v.path)} />
+            )}
             {tab === "assistants" && (
               <AssistantsPanel version={updater.version} />
             )}

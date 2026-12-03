@@ -4,7 +4,7 @@
 import { nanoid } from "nanoid";
 import { pathKey } from "../vaultList";
 import { VaultMissingError } from "../vaultRoot";
-import { api, getSession } from "./account";
+import { api, getSession, leave } from "./account";
 import { SyncIncomplete, syncVault } from "./engine";
 import { ApiError, type ScopeInfo } from "./neonApi";
 import { AuthError } from "./neonAuth";
@@ -231,6 +231,22 @@ export async function stopSyncing(vault: string) {
   await clearSyncState(vault);
   statuses.delete(pathKey(vault));
   for (const listener of statusListeners) listener();
+}
+
+/** Deletes this vault's copy on the server, with its history and pictures, then stops syncing it here. The notes stay on every device. */
+export async function deleteSyncedCopy(vault: string, scope: string) {
+  await api().deleteVault(scope);
+  await stopSyncing(vault);
+}
+
+/**
+ * Deletes the account and every synced copy on the server, then forgets it here: each of `vaults` stops syncing (its notes stay) and this
+ * device signs out. The server goes first: when it refuses, nothing here has changed. The other devices find out at their next sync.
+ */
+export async function deleteAccount(vaults: string[]) {
+  await api().deleteAccount();
+  await Promise.all(vaults.map(stopSyncing));
+  await leave();
 }
 
 /** The vaults of this account on the server (shared folders come later). */

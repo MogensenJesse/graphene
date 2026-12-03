@@ -88,6 +88,8 @@ export function createApi(
     /** Removes a vault of the account from the server, with everything in it; the copies on the devices stay. */
     deleteVault: (scope: string) =>
       rpc<null>("delete_vault", { p_scope: scope }),
+    /** Removes the account and everything it has on the server (vaults, history, pictures, the sign-in itself); the copies on the devices stay. */
+    deleteAccount: () => rpc<null>("delete_account"),
     createVault: (name: string) =>
       rpc<string>("create_vault", { p_name: name }),
     listScopes: () => rpc<ScopeInfo[]>("list_scopes"),

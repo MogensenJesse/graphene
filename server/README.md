@@ -7,9 +7,42 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 
 `migrations/NNN_name.sql`, applied in order to the project's database. Nothing runs them automatically: try a change on a Neon branch,
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
-functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `list_scopes`, `pull`, `push`, `get_rev`, `missing_blobs`,
-`put_blob`, `get_blob`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier. Only
-`authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02) and 004 (2026-12-02).
+functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete_account`, `list_scopes`, `pull`, `push`, `get_rev`,
+`missing_blobs`, `put_blob`, `get_blob`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
+(`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
+`authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02) and 005
+(2026-12-03). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
+`NOTIFY pgrst, 'reload schema'` did not.
+
+## Leaving: delete account (migration 005, plan 05 C5)
+
+`delete_account()` removes everything the caller has on the server, in the lock order of a push (the vaults by id, then the profile row):
+the vaults they own (docs, kept revisions and images go by cascade), their place in other people's vaults, the profile, and the sign-in
+account itself, `neon_auth."user"` (its sessions and linked accounts go by cascade; the codes that were asked for and not used are deleted
+too). Afterwards the address signs up again as a new, empty, free account. **Neon Auth's own `delete-user` is switched off** (`POST
+/delete-user` answers 404 to a signed-in session, 2026-12-03, and the Neon tools have no setting for it), and the admin API needs a key the app
+must not hold, so the database function does it; its owner (`neondb_owner`) may delete from `neon_auth`. It does not touch the notes on the
+person's devices. A vault that other people are members of stops it with PT409 (`stop sharing your vaults first`; sharing is not built yet,
+the check is there for D1).
+
+A sign-in token lives 15 minutes, so a device that still holds one could call `ensure_profile` after the delete and make an empty profile
+with the address again. The id of a deleted account stays for a day in `sync.deleted_users` (no policies, like the other tables; every delete
+removes the ones older than a day), and `ensure_profile` answers PT401 "this account was deleted" for it, which the app takes as a
+signed-out session. The other functions already answer PT403 for it (it is a member of nothing).
+
+Checked live on `main` (2026-12-03) with a throwaway address (`delivered+c5spike@resend.dev`, Resend's sink): a paid account with a
+vault, a note and an image deleted itself (204); its vault, doc, image and profile were gone, the Neon Auth user, its session and its code
+too; the old cookie gave 401 from `/token`; the old JWT gave PT401 "this account was deleted" from `ensure_profile`; the same address
+signed in with a new code as a new user (a new id, free, empty) and deleted itself again; the other accounts' `used_bytes` still equalled
+`sync.recount`. The throwaway user was created through the app's own flow (send code, read the hash from `neon_auth.verification`).
+
+**F9, fixed in the same migration.** A `push` or `put_blob` that had passed `require_member` and then waited for the lock of a vault that
+`delete_vault` or `delete_account` was deleting found the row gone and failed on a null (`push`, 23502 = 400) or on a foreign key
+(`put_blob`, 23503 = 409). Now `push` says PT403 when the vault's row is not there after the lock, and `put_blob` looks again after taking the
+owner's lock (every delete takes it first). `tests/race.mjs` runs it with two connections on a branch: on a branch with 004 only, the
+push gave 23502 and the image 23503; with 005 all four races (push and image against `delete_vault` and `delete_account`) wait for the
+delete and then answer PT403.
 
 ## Cheaper polling (migration 004)
 
@@ -76,7 +109,8 @@ Not changed, and why:
 - **The row cost of 256 bytes is an estimate** (row header, key and the two indexes), to be checked on a big vault with
   `pg_total_relation_size` (plan 04, B2).
 - **The counters are per owner.** When sharing comes (D1) a member's pushes use the owner's allowance; decide then whether it should be per caller.
-- Not tested: the `delete_vault` lock order against a push at the same time (the SQL tests run in one transaction). The Data API's own cap
+- The `delete_vault` / `delete_account` lock order against a push or an image at the same time cannot be tested in one transaction: `tests/race.mjs`
+  does it with two connections (see above). The Data API's own cap
   on a request body is not known [M]; the functions cap a push at 16 MB themselves.
 
 Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothing is delivered):
@@ -102,8 +136,11 @@ Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothi
 Run it on a **branch**, never by hand on `main`: make a branch of the project, apply the migrations to it, then run the file with
 `psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql` or, as was done on 2026-12-01, through the Neon tools
 (`run_sql_transaction` with the three helper functions and the `do` block as separate statements; it passed on a branch and again on
-2026-12-02 for 003; for 004 only the `head` assertions were run, on a branch, as a cut-down copy of the file). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
-doc ids, non-members, revisions, images, the limit and the row cost, the push rate, the 20 vaults, `delete_vault`, the 4 MB window of
+2026-12-02 for 003; for 004 only the `head` assertions were run, on a branch, as a cut-down copy of the file; the whole file, with the new
+`delete_account` part, passed on a branch for 005 on 2026-12-03, run with the `pg` package: no `psql` on the owner's PC). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
+doc ids, non-members, revisions, images, the limit and the row cost, the push rate, the 20 vaults, `delete_vault`, `delete_account` (a refused
+delete removes nothing, a real one removes the vaults, docs, revisions, images, memberships, profile, the Neon Auth user, its session and its
+code, and leaves what belongs to others; a free account can leave; the tombstone and the old-id cleanup), the 4 MB window of
 `pull` in bytes, the counter against `recount`, and who may call the functions and read the tables. To call the functions by hand as a
 test user (a timing, say) use `run_sql_transaction` with `select set_config('request.jwt.claims', '{"sub":"test-x"}', true)` as its first
 statement; setting it from inside a function in a single `run_sql` call gave PT401.

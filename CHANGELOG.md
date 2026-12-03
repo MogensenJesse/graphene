@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+### New
+- **Account:** Settings, Account, **Delete account…** removes your account and everything it has on the server, and the address can sign up again. A synced vault has **Delete synced copy…** for its copy on the server alone. Your notes stay in your vaults either way
+
 ### Fixes
+- **Sync:** a change that reached the server just as its vault was deleted from another device is turned away with the usual "no access" message, not an unclear error
 - **Trash:** Delete forever and Empty trash reach your other devices within seconds, not at the next focus
 - **Sync:** after the network was off, the vault syncs again by itself when it comes back (on Android the app now also asks for the network-state permission, which has no prompt)
 

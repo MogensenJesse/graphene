@@ -1,5 +1,5 @@
 -- server/tests/sync.test.sql
--- Tests of the sync functions (migrations 001 to 004). Run it on a Neon BRANCH of the project, never on main by hand:
+-- Tests of the sync functions (migrations 001 to 005). Run it on a Neon BRANCH of the project, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql
 --
@@ -44,9 +44,14 @@ declare
   i       integer;
   v_fn    text;
   v_head  bigint;
+  v_auth  uuid;
+  v_gone  text;
+  v_mail  text;
+  v_keep  uuid;
 begin
   delete from sync.scopes where owner_id like 'test-%';
   delete from sync.profiles where user_id like 'test-%';
+  delete from sync.deleted_users where user_id like 'test-%';
 
   -- ── Signing in and the plan ─────────────────────────────────────────────────────────────────────────────────────────────
   perform pg_temp.as_user(null);
@@ -239,21 +244,95 @@ begin
                         and (select used_bytes from sync.profiles where user_id = 'test-other') = sync.recount('test-other'),
                         'used_bytes equals what is really stored');
 
+  -- ── Deleting an account (005) ───────────────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user(null);
+  perform pg_temp.expect_error('PT401', 'select public.delete_account()');
+
+  -- A person with a real sign-in account (a user, a session and an unused code in Neon Auth), two vaults (one with an image and an old
+  -- revision), and a place in test-paid's vault
+  v_auth := gen_random_uuid();
+  v_gone := v_auth::text;
+  v_mail := 'test-gone-' || v_gone || '@test.invalid';
+  insert into neon_auth."user" (id, name, email, "emailVerified") values (v_auth, '', v_mail, true);
+  insert into neon_auth.session (token, "expiresAt", "updatedAt", "userId")
+    values ('test-token-' || v_gone, now() + interval '7 days', now(), v_auth);
+  insert into neon_auth.verification (identifier, value, "expiresAt") values ('sign-in-otp-' || v_mail, 'x:0', now() + interval '5 minutes');
+  perform pg_temp.as_user(v_gone);
+  perform public.ensure_profile();
+  update sync.profiles set tier = 'paid' where user_id = v_gone;
+  v_scope := public.create_vault('Gone 1');
+  v_q := public.create_vault('Gone 2');
+  perform public.push(v_scope, '[{"id":"g1","kind":"note","base_rev":0,"payload":"bye","deleted":false}]');
+  perform public.push(v_scope, '[{"id":"g1","kind":"note","base_rev":1,"payload":"bye again","deleted":false}]');
+  perform public.put_blob(v_scope, 'g.png', 'AAAA');
+  perform public.push(v_q, '[{"id":"g2","kind":"note","base_rev":0,"payload":"x","deleted":false}]');
+  v_keep := (select id from sync.scopes where owner_id = 'test-paid' and name = 'Notes');
+  insert into sync.members (scope_id, user_id, role) values (v_keep, v_gone, 'editor');
+
+  -- a vault that someone else is a member of stops the delete, and nothing is removed
+  insert into sync.members (scope_id, user_id, role) values (v_q, 'test-other', 'editor');
+  perform pg_temp.expect_error('PT409', 'select public.delete_account()');
+  perform pg_temp.assert_ok(exists (select 1 from sync.scopes where id = v_scope) and exists (select 1 from sync.scopes where id = v_q)
+                        and exists (select 1 from sync.profiles where user_id = v_gone)
+                        and exists (select 1 from neon_auth."user" where id = v_auth)
+                        and not exists (select 1 from sync.deleted_users where user_id = v_gone), 'a refused account delete removes nothing');
+  delete from sync.members where scope_id = v_q and user_id = 'test-other';
+
+  perform public.delete_account();
+  perform pg_temp.assert_ok(not exists (select 1 from sync.scopes where owner_id = v_gone)
+                        and not exists (select 1 from sync.docs where scope_id in (v_scope, v_q))
+                        and not exists (select 1 from sync.doc_revs where scope_id in (v_scope, v_q))
+                        and not exists (select 1 from sync.blobs where scope_id in (v_scope, v_q))
+                        and not exists (select 1 from sync.members where user_id = v_gone or scope_id in (v_scope, v_q))
+                        and not exists (select 1 from sync.profiles where user_id = v_gone),
+                        'deleting an account removes its vaults, docs, revisions, images, memberships and profile');
+  perform pg_temp.assert_ok(not exists (select 1 from neon_auth."user" where id = v_auth)
+                        and not exists (select 1 from neon_auth.session where "userId" = v_auth)
+                        and not exists (select 1 from neon_auth.verification where identifier = 'sign-in-otp-' || v_mail),
+                        'deleting an account removes the sign-in account, its sessions and its unused codes');
+  perform pg_temp.assert_ok(exists (select 1 from sync.scopes where id = v_keep)
+                        and (select count(*) from sync.members where scope_id = v_keep) = 1
+                        and (select used_bytes from sync.profiles where user_id = 'test-paid') = sync.recount('test-paid'),
+                        'what belongs to others is untouched');
+  -- a token that is still valid cannot bring the profile back
+  perform pg_temp.expect_error('PT401', 'select public.ensure_profile()');
+  perform pg_temp.expect_error('PT403', format('select public.pull(%L)', v_scope));
+  perform pg_temp.as_user('test-paid');
+  perform pg_temp.expect_error('PT403', format('select public.pull(%L)', v_scope));
+
+  -- F9: a push or an image for a vault that is gone says PT403. Here that is `require_member` answering; the case of a call that has
+  -- passed it and then waits on the lock while the vault is deleted cannot happen in one transaction (see "Race" in server/README.md)
+  perform pg_temp.as_user(v_gone);
+  perform pg_temp.expect_error('PT403', format('select public.push(%L, %L::jsonb)', v_scope, '[]'));
+  perform pg_temp.expect_error('PT403', format('select public.put_blob(%L, %L, %L)', v_scope, 'late.png', 'AAAA'));
+
+  -- a free account can leave too, and the id of an account deleted more than a day ago is forgotten
+  insert into sync.deleted_users (user_id, deleted_at) values ('test-old', now() - interval '2 days');
+  perform pg_temp.as_user('test-free');
+  perform public.delete_account();
+  perform pg_temp.assert_ok(not exists (select 1 from sync.profiles where user_id = 'test-free')
+                        and exists (select 1 from sync.deleted_users where user_id = 'test-free')
+                        and not exists (select 1 from sync.deleted_users where user_id = 'test-old'),
+                        'a free account can be deleted, and old ids are forgotten');
+  perform pg_temp.expect_error('PT401', 'select public.ensure_profile()');
+
   -- ── Who may call the functions, and who may read the tables ─────────────────────────────────────────────────────────────
   for v_fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-               where n.nspname = 'public' and p.proname in ('ensure_profile', 'create_vault', 'delete_vault', 'list_scopes', 'pull', 'push',
-                                                            'get_rev', 'missing_blobs', 'put_blob', 'get_blob', 'head') loop
+               where n.nspname = 'public' and p.proname in ('ensure_profile', 'create_vault', 'delete_vault', 'delete_account', 'list_scopes',
+                                                            'pull', 'push', 'get_rev', 'missing_blobs', 'put_blob', 'get_blob', 'head') loop
     perform pg_temp.assert_ok(has_function_privilege('authenticated', v_fn, 'execute'), v_fn || ' can be called by a signed-in user');
     perform pg_temp.assert_ok(not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = v_fn::regprocedure and a.grantee = 0),
                           v_fn || ' is not open to PUBLIC');
     perform pg_temp.assert_ok(not exists (select 1 from pg_roles where rolname = 'anonymous') or not has_function_privilege('anonymous', v_fn, 'execute'),
                           v_fn || ' cannot be called without signing in');
   end loop;
-  for v_fn in select unnest(array['sync.profiles', 'sync.scopes', 'sync.members', 'sync.docs', 'sync.doc_revs', 'sync.blobs']) loop
+  for v_fn in select unnest(array['sync.profiles', 'sync.scopes', 'sync.members', 'sync.docs', 'sync.doc_revs', 'sync.blobs',
+                                  'sync.deleted_users']) loop
     perform pg_temp.assert_ok(not has_table_privilege('authenticated', v_fn, 'select, insert, update, delete'), v_fn || ' is closed to signed-in users');
   end loop;
 
   delete from sync.scopes where owner_id like 'test-%';
   delete from sync.profiles where user_id like 'test-%';
+  delete from sync.deleted_users where user_id like 'test-%' or user_id = v_gone;
   raise notice 'all sync tests passed';
 end $$;

@@ -11,14 +11,23 @@ const h = vi.hoisted(() => ({
   ios: new Map<string, unknown>(),
   server: undefined as unknown,
   createVault: async (_n: string): Promise<string> => "scope-1",
+  deleteAccount: async (): Promise<void> => {},
+  deletedVaults: [] as string[],
   pulls: 0,
 }));
 
 vi.mock("./account", () => ({
   getSession: () =>
     h.signedIn ? { cookie: "c", userId: "u", email: "e" } : null,
+  leave: async () => {
+    h.signedIn = false;
+  },
   api: () => ({
     createVault: (n: string) => h.createVault(n),
+    deleteAccount: () => h.deleteAccount(),
+    deleteVault: async (scope: string) => {
+      h.deletedVaults.push(scope);
+    },
     listScopes: async () => [],
     remote: () => {
       const r = (h.server as FakeServer).remote();
@@ -53,6 +62,8 @@ beforeEach(() => {
   h.server = new FakeServer();
   h.pulls = 0;
   h.createVault = async () => "scope-1";
+  h.deleteAccount = async () => {};
+  h.deletedVaults = [];
 });
 
 test("a vault that does not sync is left alone", async () => {
@@ -246,6 +257,38 @@ test("starting to sync makes a server vault once, and a free account is refused 
 
   await service.stopSyncing("/a");
   assert.equal(await service.pairedScope("/a"), null);
+});
+
+test("deleting the synced copy of a vault removes it from the server and stops syncing it here, and the notes stay", async () => {
+  const vault = new FakeIo();
+  vault.state = state("sc");
+  h.ios.set("/a", vault);
+  await service.deleteSyncedCopy("/a", "sc");
+  assert.deepEqual(h.deletedVaults, ["sc"]);
+  assert.equal(await service.pairedScope("/a"), null);
+  assert.equal(h.signedIn, true); // only the vault, not the account
+});
+
+test("deleting the account stops every vault syncing and signs out, and a refusal changes nothing here", async () => {
+  const a = new FakeIo();
+  const b = new FakeIo();
+  a.state = state("sa");
+  b.state = state("sb");
+  h.ios.set("/a", a);
+  h.ios.set("/b", b);
+  h.deleteAccount = async () => {
+    throw new ApiError("stop sharing your vaults first", 409, "PT409");
+  };
+  await assert.rejects(service.deleteAccount(["/a", "/b"]), ApiError);
+  assert.equal(await service.pairedScope("/a"), "sa");
+  assert.equal(await service.pairedScope("/b"), "sb");
+  assert.equal(h.signedIn, true);
+
+  h.deleteAccount = async () => {};
+  await service.deleteAccount(["/a", "/b"]);
+  assert.equal(await service.pairedScope("/a"), null);
+  assert.equal(await service.pairedScope("/b"), null);
+  assert.equal(h.signedIn, false);
 });
 
 test("a folder that waits for a download gets its state at the first sync, once", async () => {

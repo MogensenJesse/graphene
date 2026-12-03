@@ -7,6 +7,7 @@ import { IS_ANDROID } from "../../lib/platform";
 import { getSession, subscribeSession } from "../../lib/sync/account";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import {
+  deleteSyncedCopy,
   expectDownload,
   explain,
   getStatus,
@@ -22,6 +23,7 @@ import { pickVaultPath } from "../../lib/vault";
 import { addVault, type VaultEntry } from "../../lib/vaultList";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
+import ConfirmBar from "../ui/ConfirmBar";
 
 interface VaultSyncProps {
   vault: VaultEntry;
@@ -46,6 +48,7 @@ export function VaultSync({
   const [scope, setScope] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // The state file is also made when a vault downloads (its first sync), so look again when a status changes
   // biome-ignore lint/correctness/useExhaustiveDependencies: status is the trigger
@@ -64,6 +67,20 @@ export function VaultSync({
     try {
       if (on) await startSyncing(vault.path, vault.name);
       else await stopSyncing(vault.path);
+      setScope(await pairedScope(vault.path));
+    } catch (err) {
+      setError(explain(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const eraseCopy = async (id: string) => {
+    setDeleting(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteSyncedCopy(vault.path, id);
       setScope(await pairedScope(vault.path));
     } catch (err) {
       setError(explain(err));
@@ -110,12 +127,30 @@ export function VaultSync({
           {message}
         </p>
       )}
-      {scope !== null && session && status.state !== "syncing" && (
+      {scope !== null && session && status.state !== "syncing" && !deleting && (
         <div className="settings__row">
           <Button variant="link" onClick={() => void syncVaultNow(vault.path)}>
             Sync now
           </Button>
+          <Button
+            variant="link"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setDeleting(true);
+            }}
+          >
+            Delete synced copy…
+          </Button>
         </div>
+      )}
+      {scope !== null && session && deleting && (
+        <ConfirmBar
+          question={`Delete the copy of "${vault.name}" on the server, with its history and pictures? The notes stay here and on your other devices, but this vault stops syncing. This cannot be undone.`}
+          confirmLabel="Delete copy"
+          onConfirm={() => void eraseCopy(scope)}
+          onCancel={() => setDeleting(false)}
+        />
       )}
     </div>
   );
