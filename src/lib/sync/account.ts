@@ -3,14 +3,18 @@
 // src-tauri/src/session_store.rs; in localStorage where there is none), the server calls made with it, and the sign-in steps the Account
 // panel runs. One per app: every vault that syncs uses the same account.
 import { invoke } from "@tauri-apps/api/core";
+import { OS_NAME } from "../platform";
 import { readPref, writePref } from "../prefs";
 import { type Api, createApi, type Tier } from "./neonApi";
 import {
   appHttp,
   type Http,
+  listDevices,
   type Session,
+  SessionExpired,
   sendCode,
   signOut,
+  signOutOthers,
   tokenSource,
   verifyCode,
 } from "./neonAuth";
@@ -124,7 +128,7 @@ export function useHttpForTests(next: Http) {
 export const requestCode = (email: string) => sendCode(http, email.trim());
 
 export async function signIn(email: string, code: string): Promise<Tier> {
-  setSession(await verifyCode(http, email.trim(), code));
+  setSession(await verifyCode(http, email.trim(), code, OS_NAME));
   tokens.forget();
   return (await api().ensureProfile()).tier;
 }
@@ -135,6 +139,26 @@ export async function leave(): Promise<void> {
   tokens.forget();
   if (was) await signOut(http, was);
 }
+
+/** A call made with this device's session; a session the server does not accept any more signs this device out. */
+async function asSession<T>(job: (s: Session) => Promise<T>): Promise<T> {
+  if (!session) throw new SessionExpired();
+  try {
+    return await job(session);
+  } catch (err) {
+    if (err instanceof SessionExpired) {
+      setSession(null);
+      tokens.forget();
+    }
+    throw err;
+  }
+}
+
+/** The devices this account is signed in on (Account panel). */
+export const devices = () => asSession((s) => listDevices(http, s));
+
+/** Signs every other device out of this account. */
+export const leaveOthers = () => asSession((s) => signOutOthers(http, s));
 
 /** The account's plan and storage, read from the server (a plan is changed there by hand). */
 export async function accountInfo(): Promise<{

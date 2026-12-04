@@ -254,6 +254,7 @@ test("the scan of the fixture vault finds what the shared fixtures expect", asyn
         folderId: w.folderId,
         body: w.body,
         ...(w.order === undefined ? {} : { order: w.order }),
+        ...(w.extra === undefined ? {} : { extra: w.extra }),
         createdAt: "",
         updatedAt: "",
         kind: w.kind,

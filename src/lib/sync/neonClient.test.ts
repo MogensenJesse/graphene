@@ -7,11 +7,14 @@ import {
   AUTH_URL,
   AuthError,
   cookieFrom,
+  deviceName,
   type Http,
   jwtExpiry,
+  listDevices,
   type Session,
   SessionExpired,
   sendCode,
+  signOutOthers,
   tokenSource,
   verifyCode,
   withTimeout,
@@ -396,4 +399,81 @@ test("head asks for the vault's newest seq and nothing else", async () => {
   assert.deepEqual(JSON.parse(s.calls[0].init?.body ?? ""), {
     p_scope: "scope-1",
   });
+});
+
+test("signing in names the device in the user agent the server keeps", async () => {
+  const s = scripted(
+    reply({ user: { id: "u1", email: "a@b.c" } }, 200, {
+      "set-cookie": `${COOKIE}=v1; Path=/`,
+    }),
+  );
+  await verifyCode(s.http, "a@b.c", "123456", "Android");
+  assert.equal(s.calls[0].init?.headers?.["User-Agent"], "Graphene (Android)");
+  assert.equal(deviceName("Graphene (Android)"), "Android");
+  // a sign-in from before names, a missing agent and one that only looks alike
+  assert.equal(deviceName("tauri-plugin-http/2.9.0"), "Another device");
+  assert.equal(deviceName(null), "Another device");
+  assert.equal(deviceName("Graphene ()"), "Another device");
+});
+
+test("the devices are listed newest first, with this one marked and no token in the list", async () => {
+  const own: Session = { ...session, cookie: `${COOKIE}=tok2.sig%3D` };
+  const s = scripted(
+    reply([
+      {
+        token: "tok1",
+        userAgent: "Graphene (Windows)",
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+      {
+        token: "tok2",
+        userAgent: "Graphene (Android)",
+        createdAt: "2026-12-04T10:00:00.000Z",
+      },
+      { token: "tok3", userAgent: "tauri-plugin-http/2.9.0" },
+    ]),
+  );
+  const list = await listDevices(s.http, own);
+  assert.deepEqual(list, [
+    {
+      name: "Android",
+      signedInAt: Date.parse("2026-12-04T10:00:00Z"),
+      current: true,
+    },
+    {
+      name: "Windows",
+      signedInAt: Date.parse("2026-12-01T10:00:00Z"),
+      current: false,
+    },
+    { name: "Another device", signedInAt: 0, current: false },
+  ]);
+  assert.equal(s.calls[0].url, `${AUTH_URL}/list-sessions`);
+  assert.equal(s.calls[0].init?.headers?.Cookie, own.cookie);
+  assert.ok(!JSON.stringify(list).includes("tok"));
+  // an answer that is not a list is no devices, a refused cookie is a sign-out
+  assert.deepEqual(await listDevices(scripted(reply({})).http, own), []);
+  await assert.rejects(
+    listDevices(scripted(reply({ message: "Unauthorized" }, 401)).http, own),
+    SessionExpired,
+  );
+  await assert.rejects(
+    listDevices(scripted(reply({ message: "boom" }, 500)).http, own),
+    /Could not list your devices: boom/,
+  );
+});
+
+test("signing out the other devices asks the server with this session's cookie", async () => {
+  const s = scripted(reply({ status: true }));
+  await signOutOthers(s.http, session);
+  assert.equal(s.calls[0].url, `${AUTH_URL}/revoke-other-sessions`);
+  assert.equal(s.calls[0].init?.method, "POST");
+  assert.equal(s.calls[0].init?.headers?.Cookie, session.cookie);
+  await assert.rejects(
+    signOutOthers(scripted(reply({}, 401)).http, session),
+    SessionExpired,
+  );
+  await assert.rejects(
+    signOutOthers(scripted(reply({}, 503)).http, session),
+    /Could not sign out the other devices/,
+  );
 });

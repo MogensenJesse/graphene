@@ -10,6 +10,7 @@ import {
   mergeFolders,
   mergeItems,
   mergeTrash,
+  sameItem,
   stampsAfter,
 } from "./mergeScan";
 import { itemFromScan, type ScannedNote, stampOf } from "./vaultScan";
@@ -44,6 +45,14 @@ test("merging a scan into memory", () => {
   // leading newline in the body survives a round trip
   const lead = item("x", "t", "\nstarts blank");
   assert.deepEqual(parseNoteFile(serializeItem(lead)), lead);
+
+  // ── sameItem: a change of the extra frontmatter lines alone is a change (another editor's tags) ──
+  const tagged = { ...item("a"), extra: ["tags: [x]"] };
+  assert.equal(sameItem(tagged, { ...tagged, extra: ["tags: [x]"] }), true);
+  assert.equal(sameItem(tagged, { ...tagged, extra: ["tags: [y]"] }), false);
+  assert.equal(sameItem(tagged, item("a")), false);
+  assert.equal(sameItem(item("a"), { ...item("a"), extra: [] }), true);
+  assert.deepEqual(mergeItems([item("a")], [tagged], new Set()), [tagged]);
 
   // ── mergeItems ──
   const a = item("a");

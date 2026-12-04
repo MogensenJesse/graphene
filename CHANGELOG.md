@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v1.11.0
+
+### New
+- **Folders:** renaming a folder on one device renames it on your other devices too, with the notes in it
+- **Notes:** extra lines in a note's header, such as a tags list from another notes app, are kept when Graphene saves the note and when it syncs
+- **Account:** Settings, Account lists the devices you are signed in on, and **Sign out other devices** ends their sign-in
+
+### Changed
+- **Sync:** update every device that syncs a vault before syncing again; this version and an older one cannot share a synced vault
+- **Storage:** pictures no note uses any more are removed from the server 30 days after the note is gone, which frees space in your account
+
 ## v1.10.0
 
 ### New

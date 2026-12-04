@@ -106,6 +106,25 @@ test("a file that cannot be read now is not taken for a delete or a change", asy
   io.readNotes = read;
 });
 
+test("a note's extra frontmatter lines are written to its file and read back", async () => {
+  const store = createVaultStore(V, io);
+  const payload = noteJson({
+    title: "Plan",
+    folderId: null,
+    body: "x",
+    createdAt: "c",
+    updatedAt: "u",
+    extra: ["tags: [a]", "aliases:", "  - y"],
+  });
+  assert.equal(await store.write({ id: "e1", kind: "note", payload }), payload);
+  const file = io.files.get(itemFileName({ id: "e1", title: "Plan" } as never));
+  assert.match(
+    file?.text ?? "",
+    /\nupdatedAt: u\ntags: \[a\]\naliases:\n {2}- y\n---\nx$/,
+  );
+  assert.equal((await store.read("e1", "note"))?.payload, payload);
+});
+
 test("writing a note: what comes back is what reading it gives, and a move takes the old file along", async () => {
   const store = createVaultStore(V, io);
   const payload = noteJson({

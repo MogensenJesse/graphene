@@ -36,6 +36,8 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 vi.mock("../storage", () => ({
   createFolderDir: async (_v: string, f: { id: string }) =>
     void calls.log.push(`mkdir ${f.id}`),
+  moveFolderDir: async (_v: string, from: string, to: string) =>
+    void calls.log.push(`move ${from} ${to}`),
   deleteFolderDir: async (_v: string, id: string) => {
     calls.log.push(`rmdir ${id}`);
     return `/v/.trash/${id}`;
@@ -138,6 +140,11 @@ test("a note that moved leaves its old file; one that stayed does not", async ()
     "remove .trash/t-a1.md",
     "save a1",
   ]);
+});
+
+test("a folder renamed on another device is a move of the directory, in one call", async () => {
+  await vaultIoTauri(V).renameFolder("Work", "Docs/Work");
+  assert.deepEqual(calls.log, ["move Work Docs/Work"]);
 });
 
 test("folders: made, removed, and the ranks written whole", async () => {

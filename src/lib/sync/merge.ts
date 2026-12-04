@@ -101,6 +101,7 @@ const fieldsOf = (p: NotePayload) => ({
   createdAt: p.createdAt,
   updatedAt: p.updatedAt,
   order: p.order,
+  extra: p.extra,
   trashed: p.trashed,
 });
 

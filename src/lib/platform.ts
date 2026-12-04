@@ -4,6 +4,15 @@
 export const IS_ANDROID =
   typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 
+// What this device is called in the list of devices the account is signed in on (Settings, Account)
+export const OS_NAME = IS_ANDROID
+  ? "Android"
+  : typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent)
+    ? "macOS"
+    : typeof navigator !== "undefined" && /Linux|X11/i.test(navigator.userAgent)
+      ? "Linux"
+      : "Windows";
+
 // The main input is a touch screen: nothing waits for a hover (the rules of `_Touch.scss` are under the same query)
 export const IS_TOUCH =
   typeof window !== "undefined" &&

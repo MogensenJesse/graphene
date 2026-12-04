@@ -9,7 +9,7 @@ import { SyncIncomplete, syncVault } from "./engine";
 import { ApiError, type ScopeInfo } from "./neonApi";
 import { AuthError } from "./neonAuth";
 import { logSync } from "./syncLog";
-import type { SyncProgress, SyncReport, SyncState } from "./types";
+import type { Remote, SyncProgress, SyncReport, SyncState } from "./types";
 import { clearSyncState, vaultIoTauri } from "./vaultIoTauri";
 import { createVaultStore, loadSyncState, VaultLooksWiped } from "./vaultStore";
 
@@ -109,6 +109,18 @@ export function expectDownload(vault: string, scope: string) {
 
 const fresh = (scope: string): SyncState => ({ scope, cursor: 0, docs: {} });
 
+// The server removes pictures no note uses any more (migration 007, plan 05 P3) when asked, and refuses to look more than once in 12 hours
+// per vault; this is the same limit here so a busy vault does not ask after every sync. Kept in memory: a restart asks once more.
+const COLLECT_EVERY_MS = 12 * 3_600_000;
+const collectedAt = new Map<string, number>();
+
+/** After a full sync: asks the server to collect unused pictures. The answer does not matter to the sync, and a failure waits for the next time. */
+function collectUnused(scope: string, remote: Pick<Remote, "collectBlobs">) {
+  if (Date.now() - (collectedAt.get(scope) ?? 0) < COLLECT_EVERY_MS) return;
+  collectedAt.set(scope, Date.now());
+  remote.collectBlobs().catch(() => {});
+}
+
 async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
   const io = vaultIoTauri(vault);
   let state: SyncState | null;
@@ -145,10 +157,11 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
   // No message while it runs: the one of the last sync (a left-out picture) comes back with the next result, and a long sync puts its progress here
   setStatus(vault, { ...before, state: "syncing", message: null });
   try {
+    const remote = api().remote(state.scope);
     const report = await syncVault(
       {
-        remote: api().remote(state.scope),
-        local: createVaultStore(vault, io),
+        remote,
+        local: createVaultStore(vault, io, state),
         newId: nanoid,
         progress: (p) =>
           setStatus(vault, {
@@ -181,6 +194,7 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
       );
     if (report.pulled + report.merged + report.copies > 0)
       for (const listener of appliedListeners) listener(vault, report);
+    if (!quick) collectUnused(state.scope, remote);
     return report;
   } catch (err) {
     setStatus(vault, { ...before, state: "error", message: explain(err) });

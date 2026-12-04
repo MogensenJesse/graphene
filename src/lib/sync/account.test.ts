@@ -118,3 +118,22 @@ test("signing out empties the credential store, and a restart finds nobody signe
   await again.loadSession();
   expect(again.getSession()).toBeNull();
 });
+
+test("a session the server refuses when the devices are listed signs this device out", async () => {
+  stubStorage();
+  const { store, held } = memoryStore(TEXT);
+  const account = await startApp(store);
+  const asked: string[] = [];
+  account.useHttpForTests(async (url) => {
+    asked.push(url);
+    return new Response("{}", { status: 401 });
+  });
+  await account.loadSession();
+  await expect(account.devices()).rejects.toThrow(/signed out/);
+  expect(account.getSession()).toBeNull();
+  await vi.waitFor(() => expect(held.text).toBeNull());
+  expect(asked).toEqual([expect.stringMatching(/\/list-sessions$/)]);
+  // with nobody signed in there is nothing to ask
+  await expect(account.leaveOthers()).rejects.toThrow(/signed out/);
+  expect(asked).toHaveLength(1);
+});

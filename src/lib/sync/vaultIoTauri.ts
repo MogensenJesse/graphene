@@ -24,6 +24,7 @@ import {
   deleteFolderDir,
   loadTrash,
   loadVault,
+  moveFolderDir,
   removeNoteFile,
   saveItem,
   saveTrashedItem,
@@ -167,6 +168,8 @@ export function vaultIoTauri(vault: string): VaultIo {
     },
 
     removeNote: (old) => removeNoteFile(vault, old.path),
+
+    renameFolder: (from, to) => moveFolderDir(vault, from, to),
 
     async saveFolders({ create, remove: drop, ranks }) {
       for (const id of create) await createFolderDir(vault, asFolder({ id }));

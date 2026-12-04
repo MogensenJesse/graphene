@@ -54,6 +54,9 @@ pub struct ScannedNote {
     pub updated_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<Number>,
+    /// The frontmatter lines of keys the app does not own, as the file has them (`Item.extra`); left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<String>,
     pub kind: Kind,
     pub path: String,
     pub mtime_ms: u64,
@@ -412,6 +415,7 @@ fn noted(
         created_at: head.created_at,
         updated_at: head.updated_at,
         order: head.order,
+        extra: head.extra,
         kind: head.kind,
         path,
         mtime_ms,
@@ -515,7 +519,26 @@ struct Head {
     created_at: Option<String>,
     updated_at: Option<String>,
     order: Option<Number>,
+    extra: Vec<String>,
     kind: Kind,
+}
+
+/// Whether a frontmatter line is kept in `extra`: `isExtraLine` in src/lib/fileFormat.ts (one line, not blank, not a fence, not a key the
+/// app writes itself).
+fn is_extra_line(line: &str) -> bool {
+    if line.contains(['\r', '\n'])
+        || line.starts_with("---")
+        || line.trim_matches(js_space).is_empty()
+    {
+        return false;
+    }
+    match line.find(':').filter(|&colon| colon > 0) {
+        Some(colon) => !matches!(
+            line[..colon].trim_matches(js_space),
+            "id" | "title" | "folderId" | "createdAt" | "updatedAt" | "order"
+        ),
+        None => true,
+    }
 }
 
 /// JavaScript's whitespace (`trim`, the regex `\s`), which is not Rust's: Rust trims U+0085 and not U+FEFF.
@@ -618,7 +641,12 @@ fn parse_head(buf: &[u8], eof: bool) -> Option<Option<Head>> {
     let block = String::from_utf8_lossy(&text[4..fence]);
     let (mut id, mut title, mut folder_id, mut created_at, mut updated_at, mut order) =
         (None, None, None, None, None, None);
+    let mut extra = Vec::new();
     for line in block.split('\n') {
+        if is_extra_line(line) {
+            extra.push(line.to_string());
+            continue;
+        }
         let Some(colon) = line.find(':').filter(|&colon| colon > 0) else {
             continue;
         };
@@ -646,6 +674,7 @@ fn parse_head(buf: &[u8], eof: bool) -> Option<Option<Head>> {
         created_at: created_at.map(str::to_string),
         updated_at: updated_at.map(str::to_string),
         order: order.filter(|rank| !rank.is_empty()).and_then(js_number),
+        extra,
         kind,
     }))
 }

@@ -147,6 +147,9 @@ export function createApi(
         },
         getBlob: (name) =>
           rpc<string | null>("get_blob", { p_scope: scope, p_name: name }),
+        async collectBlobs() {
+          await rpc("collect_blobs", { p_scope: scope });
+        },
       };
     },
   };

@@ -59,6 +59,8 @@ export interface Remote {
   missingBlobs(names: string[]): Promise<string[]>;
   putBlob(name: string, base64: string): Promise<void>;
   getBlob(name: string): Promise<string | null>;
+  /** Asks the server to remove the pictures that nothing uses any more. It decides which, and does nothing when asked again within 12 hours. */
+  collectBlobs(): Promise<void>;
 }
 
 /** A doc as it is on this device. */
@@ -86,6 +88,10 @@ export interface SyncState {
   /** The highest `seq` pulled. */
   cursor: number;
   docs: Record<string, DocState>;
+  /** The folders here: the id each has on the wire and the path it stood at at the last sync (folderIds.ts). None in a state from before folder ids. */
+  folders?: Record<string, string>;
+  /** Notes that arrived before their folder did: note id and the folder id they belong in. They wait at the root and are not sent back from there. */
+  limbo?: Record<string, string>;
 }
 
 /** The vault on this device. */

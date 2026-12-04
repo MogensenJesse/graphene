@@ -181,6 +181,23 @@ test("editing replaces text and keeps the rest of the note as the app wrote it",
     assert.equal((await readNote(vault, { id: "t2" })).updated, before);
   }));
 
+test("an edit, an append and a move keep the frontmatter lines the app does not own", () =>
+  withVault(async (vault) => {
+    const tagged = {
+      ...note("x1", "Tagged", null, "one\n"),
+      extra: ["tags: [a]", "aliases:", "  - y"],
+    };
+    writeFileSync(itemFilePath(vault, tagged), serializeItem(tagged));
+    await editNote(vault, { id: "x1", old_text: "one", new_text: "two" });
+    await appendToNote(vault, { id: "x1", text: "three" });
+    await moveNote(vault, { id: "x1", folder: "To do lists" });
+    const moved = readFileSync(
+      itemFilePath(vault, { ...tagged, folderId: "To do lists" }),
+      "utf8",
+    );
+    assert.match(moved, /\ntags: \[a\]\naliases:\n {2}- y\n---\ntwo\n/);
+  }));
+
 test("a folder path from a model is checked", () => {
   assert.equal(folderPath(undefined), null);
   assert.equal(folderPath("Prompts//Agents"), "Prompts/Agents");

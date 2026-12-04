@@ -10,6 +10,7 @@ export class FakeIo implements VaultIo {
   files = new Map<string, { text: string; mtimeMs: number }>();
   folderList = new Set<string>();
   removedFolders: string[] = [];
+  renamed: [string, string][] = [];
   ranks: unknown = null;
   reads = 0;
   taskFiles = new Map<string, string>();
@@ -59,7 +60,19 @@ export class FakeIo implements VaultIo {
         trashed,
       });
     }
-    return { notes, folders: [...this.folderList].map((id) => ({ id })) };
+    const rank = new Map(
+      ((this.ranks ?? []) as { id: string; order?: number }[]).map((r) => [
+        r.id,
+        r.order,
+      ]),
+    );
+    return {
+      notes,
+      folders: [...this.folderList].map((id) => {
+        const order = rank.get(id);
+        return order === undefined ? { id } : { id, order };
+      }),
+    };
   }
   async readNotes(files: NoteFile[]) {
     const out = new Map<string, string>();
@@ -77,6 +90,14 @@ export class FakeIo implements VaultIo {
   ) {
     const dir = trashed ? ".trash" : (item.folderId ?? "");
     const path = `${dir ? `${dir}/` : ""}${itemFileName(item)}`;
+    // Writing into a folder makes it, with the folders above it, as the real disk does
+    if (dir && !trashed)
+      for (
+        let at = dir;
+        at;
+        at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
+      )
+        this.folderList.add(at);
     this.put(path, serializeItem(item));
     if (old && old.path !== path) this.files.delete(old.path);
     return {
@@ -91,6 +112,24 @@ export class FakeIo implements VaultIo {
   }
   async removeNote(old: NoteFile) {
     this.files.delete(old.path);
+  }
+  async renameFolder(from: string, to: string) {
+    const under = (p: string) => p === from || p.startsWith(`${from}/`);
+    const after = (p: string) => to + p.slice(from.length);
+    for (const [path, file] of [...this.files])
+      if (under(path)) {
+        this.files.delete(path);
+        this.files.set(after(path), file);
+      }
+    for (const id of [...this.folderList])
+      if (under(id)) {
+        this.folderList.delete(id);
+        this.folderList.add(after(id));
+      }
+    this.ranks = ((this.ranks ?? []) as { id: string; order?: number }[]).map(
+      (r) => (under(r.id) ? { ...r, id: after(r.id) } : r),
+    );
+    this.renamed.push([from, to]);
   }
   async saveFolders(c: { create: string[]; remove: string[]; ranks: unknown }) {
     for (const id of c.create) this.folderList.add(id);

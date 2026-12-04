@@ -50,6 +50,13 @@ test("an item from the scan has the fields of the note and no text until it is r
   assert.equal("unloaded" in itemFromScan(scanned, ""), false);
 });
 
+test("the extra frontmatter lines of a scanned note come with it, and there is no key when there are none", () => {
+  assert.equal("extra" in itemFromScan(scanned), false);
+  const extra = ["tags: [a]", "  - x"];
+  assert.deepEqual(itemFromScan({ ...scanned, extra }).extra, extra);
+  assert.deepEqual(itemFromScan({ ...scanned, extra }, "text").extra, extra);
+});
+
 test("a note with no rank gets no order key, an empty date stays empty", () => {
   const { order: _order, ...unranked } = scanned;
   const item = itemFromScan({ ...unranked, createdAt: "" });

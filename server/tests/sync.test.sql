@@ -1,5 +1,5 @@
 -- server/tests/sync.test.sql
--- Tests of the sync functions (migrations 001 to 006). Run it on a Neon BRANCH of the project, never on main by hand:
+-- Tests of the sync functions (migrations 001 to 007). Run it on a Neon BRANCH of the project, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql
 --
@@ -50,6 +50,7 @@ declare
   v_gone  text;
   v_mail  text;
   v_keep  uuid;
+  v_c     uuid;
 begin
   delete from sync.scopes where owner_id like 'test-%';
   delete from sync.profiles where user_id like 'test-%';
@@ -134,6 +135,7 @@ begin
     format('select public.missing_blobs(%L, %L::text[])', v_scope, '{x}'),
     format('select public.put_blob(%L, %L, %L)', v_scope, 'x.png', 'AAAA'),
     format('select public.get_blob(%L, %L)', v_scope, 'x.png'),
+    format('select public.collect_blobs(%L)', v_scope),
     format('select public.delete_vault(%L)', v_scope)] loop
     perform pg_temp.expect_error('PT403', q);
   end loop;
@@ -200,6 +202,68 @@ begin
     jsonb_build_array(jsonb_build_object('id', 'rate', 'kind', 'note', 'base_rev', 0, 'payload', repeat('r', 2000), 'deleted', false))::text));
   perform pg_temp.assert_ok(not exists (select 1 from sync.docs where scope_id = v_scope and id = 'rate'), 'a push over the rate stores nothing');
   update sync.profiles set push_window = null, push_count = 0, push_bytes = 0 where user_id = 'test-paid';
+
+  -- ── Unused images are collected (007) ───────────────────────────────────────────────────────────────────────────────────
+  perform pg_temp.as_user('test-other');
+  v_c := public.create_vault('Collect');
+  -- A: a live note names it. B: only an older version of a live note does. C: only a deleted note did. D: nothing does. E: nothing does
+  -- but it is young. F: nothing does but a device just asked for it. G: a note names it in other capitals. K and J: one note names both
+  -- as 'K.J.png'. P: not a name the app makes. All but E are made 40 days old.
+  perform public.push(v_c, jsonb_build_array(
+    jsonb_build_object('id', 'n1', 'kind', 'note', 'base_rev', 0, 'deleted', false,
+                       'payload', '{"body":"![](../attachments/AAAAAAAAAA.png) and attachments/gggggggggg.PNG"}'),
+    jsonb_build_object('id', 'n2', 'kind', 'note', 'base_rev', 0, 'deleted', false, 'payload', 'see attachments/BBBBBBBBBB.png'),
+    jsonb_build_object('id', 'n3', 'kind', 'note', 'base_rev', 0, 'deleted', false, 'payload', 'attachments/CCCCCCCCCC.png'),
+    jsonb_build_object('id', 'n4', 'kind', 'note', 'base_rev', 0, 'deleted', false, 'payload', 'x KKKKKKKKKK.JJJJJJJJJJ.png y'),
+    jsonb_build_object('id', 'tl', 'kind', 'tasklist', 'base_rev', 0, 'deleted', false, 'payload', 'attachments/DDDDDDDDDD.png')));
+  perform public.push(v_c, jsonb_build_array(
+    jsonb_build_object('id', 'n2', 'kind', 'note', 'base_rev', 1, 'deleted', false, 'payload', 'no pictures now'),
+    jsonb_build_object('id', 'n3', 'kind', 'note', 'base_rev', 1, 'deleted', true, 'payload', '')));
+  foreach q in array array['AAAAAAAAAA.png', 'BBBBBBBBBB.png', 'CCCCCCCCCC.png', 'DDDDDDDDDD.png', 'EEEEEEEEEE.png', 'FFFFFFFFFF.png',
+                           'GGGGGGGGGG.png', 'KKKKKKKKKK.png', 'JJJJJJJJJJ.png', 'photo.png'] loop
+    perform public.put_blob(v_c, q, 'QUJD');
+  end loop;
+  update sync.blobs set created_at = now() - interval '40 days', seen_at = now() - interval '40 days'
+    where scope_id = v_c and name <> 'EEEEEEEEEE.png';
+  r := public.missing_blobs(v_c, array['FFFFFFFFFF.png', 'nothing-here.png']); -- apart from the checks: they would not see what it wrote
+  perform pg_temp.assert_ok(r = '["nothing-here.png"]'::jsonb
+                        and (select seen_at from sync.blobs where scope_id = v_c and name = 'FFFFFFFFFF.png') > now() - interval '1 minute'
+                        and (select created_at from sync.blobs where scope_id = v_c and name = 'FFFFFFFFFF.png') < now() - interval '39 days'
+                        and (select seen_at from sync.blobs where scope_id = v_c and name = 'AAAAAAAAAA.png') < now() - interval '39 days',
+                        'asking for an image marks it as seen, and only that one; its creation time stays');
+
+  r := public.collect_blobs(v_c);
+  perform pg_temp.assert_ok(not (r ->> 'skipped')::boolean and (r ->> 'removed')::int = 2 and (r ->> 'freed')::bigint = 2 * (4 + sync.row_overhead())
+                        and (select string_agg(name, ' ' order by name) from sync.blobs where scope_id = v_c)
+                            = 'AAAAAAAAAA.png BBBBBBBBBB.png EEEEEEEEEE.png FFFFFFFFFF.png GGGGGGGGGG.png JJJJJJJJJJ.png KKKKKKKKKK.png photo.png',
+                        'an old image that no note, no older version of a note and no recent question needs is removed, and only that');
+  perform pg_temp.assert_ok((select used_bytes from sync.profiles where user_id = 'test-other') = sync.recount('test-other'),
+                        'collecting frees what the images cost');
+  r := public.collect_blobs(v_c);
+  perform pg_temp.assert_ok((r ->> 'skipped')::boolean and (r ->> 'removed')::int = 0, 'a second call within 12 hours does nothing');
+
+  -- the note that names A and G is deleted, and E has grown old: the next collection takes all three (A and G stay in the deleted note's
+  -- kept version, which counts for nothing)
+  perform public.push(v_c, jsonb_build_array(jsonb_build_object('id', 'n1', 'kind', 'note', 'base_rev', 1, 'deleted', true, 'payload', '')));
+  update sync.blobs set created_at = now() - interval '40 days', seen_at = now() - interval '40 days' where scope_id = v_c and name = 'EEEEEEEEEE.png';
+  update sync.scopes set collected_at = now() - interval '13 hours' where id = v_c;
+  r := public.collect_blobs(v_c);
+  perform pg_temp.assert_ok((r ->> 'removed')::int = 3
+                        and (select string_agg(name, ' ' order by name) from sync.blobs where scope_id = v_c)
+                            = 'BBBBBBBBBB.png FFFFFFFFFF.png JJJJJJJJJJ.png KKKKKKKKKK.png photo.png',
+                        'the images of a deleted note go once they are old enough, a young one stays until it is');
+  -- nothing old enough: the notes are not read (no change in what is stored either)
+  update sync.scopes set collected_at = null where id = v_c;
+  update sync.blobs set created_at = now(), seen_at = now() where scope_id = v_c;
+  r := public.collect_blobs(v_c);
+  perform pg_temp.assert_ok(not (r ->> 'skipped')::boolean and (r ->> 'removed')::int = 0
+                        and (select count(*) from sync.blobs where scope_id = v_c) = 5, 'young images are never collected');
+  perform pg_temp.as_user('test-paid');
+  perform pg_temp.expect_error('PT403', format('select public.collect_blobs(%L)', v_c));
+  perform pg_temp.as_user(null);
+  perform pg_temp.expect_error('PT401', format('select public.collect_blobs(%L)', v_c));
+  perform pg_temp.as_user('test-other');
+  perform public.delete_vault(v_c);
 
   -- ── The storage limit ───────────────────────────────────────────────────────────────────────────────────────────────────
   perform pg_temp.as_user('test-other');
@@ -333,7 +397,7 @@ begin
   -- ── Who may call the functions, and who may read the tables ─────────────────────────────────────────────────────────────
   for v_fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                where n.nspname = 'public' and p.proname in ('ensure_profile', 'create_vault', 'delete_vault', 'delete_account', 'list_scopes',
-                                                            'pull', 'push', 'get_rev', 'list_revs', 'missing_blobs', 'put_blob', 'get_blob', 'head') loop
+                                                            'pull', 'push', 'get_rev', 'list_revs', 'missing_blobs', 'put_blob', 'get_blob', 'collect_blobs', 'head') loop
     perform pg_temp.assert_ok(has_function_privilege('authenticated', v_fn, 'execute'), v_fn || ' can be called by a signed-in user');
     perform pg_temp.assert_ok(not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = v_fn::regprocedure and a.grantee = 0),
                           v_fn || ' is not open to PUBLIC');

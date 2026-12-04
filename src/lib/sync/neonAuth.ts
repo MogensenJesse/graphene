@@ -96,15 +96,19 @@ export async function sendCode(http: Http, email: string): Promise<void> {
   if (!res.ok) await fail(res, "Could not send the code");
 }
 
-/** Signs in with the code from the mail. */
+/**
+ * Signs in with the code from the mail. `device` (Windows, Android...) goes into the user agent that the server keeps with the session,
+ * which is how the Account panel names a device later; the plugin's own agent says nothing about which device it is.
+ */
 export async function verifyCode(
   http: Http,
   email: string,
   code: string,
+  device?: string,
 ): Promise<Session> {
   const res = await http(`${AUTH_URL}/sign-in/email-otp`, {
     method: "POST",
-    headers: json,
+    headers: device ? { ...json, "User-Agent": `Graphene (${device})` } : json,
     body: JSON.stringify({ email, otp: code.trim() }),
   });
   if (!res.ok) {
@@ -129,6 +133,65 @@ export async function signOut(http: Http, session: Session): Promise<void> {
   } catch {
     // signing out here must work offline: the session is dropped on this device either way
   }
+}
+
+/** A device this account is signed in on, as the server lists it (its sessions; the secret token is left out). */
+export interface Device {
+  name: string;
+  signedInAt: number;
+  /** The session this device is using. */
+  current: boolean;
+}
+
+/** The name `verifyCode` gave a device, or a plain one for a sign-in from before names. */
+export const deviceName = (userAgent: unknown): string =>
+  (typeof userAgent === "string" &&
+    /^Graphene \((.+)\)$/.exec(userAgent)?.[1]) ||
+  "Another device";
+
+/** The session token inside the cookie (`name=token.signature`). */
+const tokenOf = (cookie: string): string =>
+  cookie.slice(COOKIE_NAME.length + 1).split(".")[0];
+
+/** The devices signed in to this account, newest first. A session the server does not accept throws `SessionExpired`. */
+export async function listDevices(
+  http: Http,
+  session: Session,
+): Promise<Device[]> {
+  const res = await http(`${AUTH_URL}/list-sessions`, {
+    headers: { Cookie: session.cookie, Origin: ORIGIN },
+  });
+  if (res.status === 401) throw new SessionExpired();
+  if (!res.ok) await fail(res, "Could not list your devices");
+  const rows = (await res.json()) as unknown;
+  const mine = tokenOf(session.cookie);
+  return (Array.isArray(rows) ? rows : [])
+    .map(
+      (r: { token?: unknown; userAgent?: unknown; createdAt?: unknown }) => ({
+        name: deviceName(r.userAgent),
+        signedInAt:
+          typeof r.createdAt === "string" ? Date.parse(r.createdAt) : 0,
+        current: r.token === mine,
+      }),
+    )
+    .sort((a, b) => b.signedInAt - a.signedInAt);
+}
+
+/**
+ * Ends every session of this account but this one. The other devices are refused at their next token, so they stop syncing within
+ * the 15 minutes their last token has left.
+ */
+export async function signOutOthers(
+  http: Http,
+  session: Session,
+): Promise<void> {
+  const res = await http(`${AUTH_URL}/revoke-other-sessions`, {
+    method: "POST",
+    headers: { ...json, Cookie: session.cookie },
+    body: "{}",
+  });
+  if (res.status === 401) throw new SessionExpired();
+  if (!res.ok) await fail(res, "Could not sign out the other devices");
 }
 
 /** The expiry of a JWT in ms since 1970, or 0 when it has none. */

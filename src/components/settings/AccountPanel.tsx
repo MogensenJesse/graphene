@@ -8,15 +8,17 @@ import {
 import { useClipboard } from "../../hooks/useClipboard";
 import {
   accountInfo,
+  devices,
   getSession,
   leave,
+  leaveOthers,
   requestCode,
   signIn,
   subscribeSession,
 } from "../../lib/sync/account";
 import { buildDiagnostics } from "../../lib/sync/diagnostics";
 import { ApiError, type Tier } from "../../lib/sync/neonApi";
-import { AuthError } from "../../lib/sync/neonAuth";
+import { AuthError, type Device } from "../../lib/sync/neonAuth";
 import { deleteAccount, explain } from "../../lib/sync/service";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
@@ -49,12 +51,16 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
     used: number;
     quota: number;
   } | null>(null);
+  const [deviceList, setDeviceList] = useState<Device[]>([]);
+  const [othersOut, setOthersOut] = useState(false);
 
-  // The plan lives on the server and is changed there: look when the section opens
+  // The plan and the devices live on the server and are changed there: look when the section opens
   const userId = session?.userId;
   useEffect(() => {
     setTier(null);
     setStorage(null);
+    setDeviceList([]);
+    setOthersOut(false);
     if (!userId) return;
     let cancelled = false;
     accountInfo().then(
@@ -64,6 +70,12 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
         setStorage({ used: info.usedBytes, quota: info.quotaBytes });
       },
       () => {}, // the sync's own status says what is wrong
+    );
+    devices().then(
+      (list) => {
+        if (!cancelled) setDeviceList(list);
+      },
+      () => {}, // offline: the list is only a convenience
     );
     return () => {
       cancelled = true;
@@ -129,6 +141,26 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
             )}
           </section>
         </div>
+        {deviceList.length > 0 && (
+          <>
+            <p className="settings__text">Signed in on</p>
+            <div className="settings__group">
+              {deviceList.map((d, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the server gives devices no id, and the list is only read
+                <section className="settings__field" key={i}>
+                  <h3 className="settings__label">
+                    {d.current ? `${d.name} (this device)` : d.name}
+                  </h3>
+                  <span className="settings__value">
+                    {d.signedInAt
+                      ? `since ${new Date(d.signedInAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+                      : ""}
+                  </span>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
         <p className="settings__text">
           Turn syncing on for a vault in the Vaults section. Your notes stay in
           your vault's folder as plain files; sync only copies them.
@@ -151,6 +183,21 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
             <Button disabled={busy} onClick={() => void run(leave)}>
               Sign out
             </Button>
+            {deviceList.length > 1 && (
+              <Button
+                variant="link"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await leaveOthers();
+                    setOthersOut(true);
+                    setDeviceList(await devices());
+                  })
+                }
+              >
+                Sign out other devices
+              </Button>
+            )}
             <Button
               variant="link"
               disabled={busy}
@@ -177,6 +224,12 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
           clipboard, to paste into a message when something is missing. It has
           no notes, names or email address in it.
         </p>
+        {othersOut && (
+          <p className="settings__muted">
+            The other devices are signed out. They stop syncing within 15
+            minutes and have to sign in again.
+          </p>
+        )}
         {error && (
           <p className="settings__error" role="alert">
             {error}

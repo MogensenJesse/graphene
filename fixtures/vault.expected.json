@@ -101,6 +101,24 @@
       "body": "The closing fence is looked for from byte 4.\n"
     },
     {
+      "id": "n36",
+      "title": "Keys from another editor",
+      "folderId": null,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-02T00:00:00.000Z",
+      "order": 5,
+      "extra": [
+        "tags: [a, b]",
+        "aliases:",
+        "  - first",
+        "  - \"second: with a colon\"",
+        "cssclasses: wide"
+      ],
+      "kind": "note",
+      "path": "extra-keys-n36.md",
+      "body": "Lines of keys the app does not own are kept, as they are.\n"
+    },
+    {
       "id": "n21",
       "title": "Fence tail",
       "folderId": null,
@@ -186,6 +204,12 @@
       "folderId": null,
       "createdAt": "",
       "updatedAt": "\"unbalanced'",
+      "extra": [
+        "# a comment line",
+        "no colon on this line",
+        ": a leading colon is skipped",
+        " spaced key :  spaced value "
+      ],
       "kind": "note",
       "path": "quirks-n17.md",
       "body": "Only the last value of a repeated key counts.\n"

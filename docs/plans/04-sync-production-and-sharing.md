@@ -326,12 +326,17 @@ signed out, because Account says nothing about a vault's sync; and there is no S
 Checked: tests for the label logic and the notice; a static render of the three states in both themes (headless Edge, not the app).
 Not seen in the running app, on the phone, or with a real conflict.
 
-### C2. Sign out everywhere and a device list (M)
-Neon Auth is Better Auth, which has session list and revoke endpoints [M].
-1. **Spike:** do `list-sessions`, `revoke-session` and `revoke-other-sessions` exist on this Neon Auth deployment and work with the
-   session cookie from `plugin-http`?
-2. Account panel: "Signed in on" list (device user agent, last used) and "Sign out other devices". No devices table of our own.
-3. Tests for the client calls in `neonClient.test.ts`; a live check with two sessions.
+### C2. Sign out everywhere and a device list (M) — done 2026-12-04
+~~Neon Auth is Better Auth, which has session list and revoke endpoints.~~ The spike (a throwaway account, two sign-ins, the cookie from
+the same calls `plugin-http` makes): `GET list-sessions` answers each session's `userAgent`, `createdAt`, `updatedAt`, `ipAddress` and
+secret `token` (the start of the cookie's value, which is how this device finds itself); `POST revoke-other-sessions` ends the rest and
+`POST revoke-session {token}` one; a revoked cookie is refused at once (401 at `/token`, `list-sessions` and the rest, which is a
+sign-out here); a JWT already issued lives out its 15 minutes. `updatedAt` is not a last-used time (it moves about once a day), so the list
+shows when each device signed in. Built: **Signed in on** (name, "this device", since when) and **Sign out other devices** (only with more
+than one device) in the Account panel; no devices table of our own, and no per-device sign-out (the other devices call is the whole of it).
+A device is named by the user agent `Graphene (Windows|Android|...)` that the sign-in sends, because the plugin's own agent
+(`tauri-plugin-http/2.9.0`) says nothing: a sign-in made before this build shows as "Another device". Tests in `neonClient.test.ts` and
+`account.test.ts`; the real client functions were run against the live server with a throwaway session. Not seen in the app.
 
 ### C3. Version history and restore (M)
 The server already keeps revisions (`get_rev`) [C].

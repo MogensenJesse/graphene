@@ -27,8 +27,11 @@ analytics, no third-party scripts, fonts or embeds; the minimum age is 16. If on
 
 ## Still open
 
-- **Processors:** accept (or confirm) the standard data processing terms of Neon, Resend, Vercel and GitHub in their dashboards and note
-  which transfer mechanism each relies on. The policy says only that they must rely on a lawful one; once you know which, it can name them.
+- **Processors:** decided 2026-12-04 to leave the policy's wording as it is (the processors must rely on a lawful transfer mechanism) and
+  not to chase their data terms. If a mechanism should be named later: Resend's DPA is pre-signed for every account (EU standard clauses and
+  the Data Privacy Framework); Neon's DPA is part of its terms by reference; Vercel's DPA covers the Pro and Enterprise plans (check which
+  plan the website is on); GitHub has a data protection agreement for accounts that are not an enterprise. These came from search results,
+  not the full texts.
 - **When payments start:** rewrite terms sections 3, 5 and 8 (price, renewal, cancelling, refunds, notice, what happens to the synced
   copy when a plan ends: plan 04, D7); and, in Belgium, a business registration (an enterprise number, VAT), the identification of the
   business in the terms, the consumer's right to withdraw from a digital service and the out-of-court dispute resolution details. Check
