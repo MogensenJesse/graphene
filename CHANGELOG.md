@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.11.0
+
 ### New
 - **Folders:** renaming a folder on one device renames it on your other devices too, with the notes in it
 - **Notes:** extra lines in a note's header, such as a tags list from another notes app, are kept when Graphene saves the note and when it syncs
