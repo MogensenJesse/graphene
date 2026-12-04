@@ -12,7 +12,9 @@ export const sameItem = (a: Item, b: Item) =>
   a.title === b.title &&
   a.body === b.body &&
   a.folderId === b.folderId &&
-  a.order === b.order;
+  a.order === b.order &&
+  // A line holds no "\n", so the join says whether the lists are the same
+  (a.extra ?? []).join("\n") === (b.extra ?? []).join("\n");
 
 /**
  * Brings the notes in memory in line with a fresh scan of the vault: files added on disk appear,

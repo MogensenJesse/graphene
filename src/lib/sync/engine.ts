@@ -146,6 +146,10 @@ export async function syncVault(
     const from = state.cursor;
     for (;;) {
       const page = await remote.pull(state.cursor);
+      // The folder list first: a note that comes with a folder id needs it to know where to go. It does not move the cursor, which
+      // follows the docs in order, so a stop in the middle still starts again at the first doc that was not applied
+      for (const doc of page.docs)
+        if (doc.kind === "folders" && (await applyRemote(doc))) report.pulled++;
       for (const doc of page.docs) {
         if (await applyRemote(doc)) report.pulled++;
         state.cursor = Math.max(state.cursor, doc.seq);
@@ -250,7 +254,13 @@ export async function syncVault(
     }
     for (let round = 0; round < MAX_ROUNDS; round++) {
       await pullAll();
-      if ((await pushAll()) === 0) return report;
+      if ((await pushAll()) === 0) {
+        // The notes this run sent or received have no stamp yet. One more look leaves each its own, so a folder renamed before the next
+        // poll is still known by the notes in it (they say where they were) and keeps its id
+        if (report.pushed + report.pulled > 0)
+          await local.changes(state, sha256);
+        return report;
+      }
     }
     throw new SyncIncomplete();
   } finally {

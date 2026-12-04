@@ -327,3 +327,47 @@ test("the diagnostics log has a sync that did something and each failure, but no
     /secret|jesse/,
   );
 });
+
+test("a full sync asks the server to collect unused pictures at most every 12 hours, and a poll never does", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-04T10:00:00Z"));
+    const server = h.server as FakeServer;
+    const quiet = new FakeIo();
+    quiet.state = state("collect-quiet");
+    h.ios.set("/quiet", quiet);
+    await service.syncVaultNow("/quiet", true); // a poll that finds nothing
+    assert.equal(server.collects, 0);
+
+    const vault = new FakeIo();
+    vault.note("a1");
+    vault.state = state("collect-scope");
+    h.ios.set("/a", vault);
+    await service.syncVaultNow("/a");
+    assert.equal(server.collects, 1);
+    await service.syncVaultNow("/a");
+    assert.equal(server.collects, 1); // the server would refuse it as well
+    vi.setSystemTime(new Date("2026-12-04T21:00:00Z"));
+    await service.syncVaultNow("/a");
+    assert.equal(server.collects, 1);
+    vi.setSystemTime(new Date("2026-12-04T23:00:00Z"));
+    await service.syncVaultNow("/a");
+    assert.equal(server.collects, 2);
+
+    // a server that refuses (an older one has no such function) does not turn a good sync into an error
+    const remote = server.remote.bind(server);
+    server.remote = () => ({
+      ...remote(),
+      collectBlobs: async () => {
+        server.collects++;
+        throw new Error("404");
+      },
+    });
+    vi.setSystemTime(new Date("2026-12-05T23:00:00Z"));
+    await service.syncVaultNow("/a");
+    assert.equal(server.collects, 3);
+    assert.equal(service.getStatus("/a").state, "idle");
+  } finally {
+    vi.useRealTimers();
+  }
+});

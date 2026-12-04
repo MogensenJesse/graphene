@@ -5,13 +5,44 @@ import type { Item } from "../types";
 // Items — YAML frontmatter + markdown body, always stored as .md
 // ---------------------------------------------------------------------------
 
+/** The keys Graphene reads and writes itself; every other frontmatter line is kept as it is, in `Item.extra`. */
+const KNOWN_KEYS = new Set([
+  "id",
+  "title",
+  "folderId",
+  "createdAt",
+  "updatedAt",
+  "order",
+]);
+
+/**
+ * Whether a frontmatter line is kept in `Item.extra`: one line, not blank, not a fence (`---` ends the frontmatter) and not a known
+ * key (written again after the real one, it would win when the file is read). The Rust scan (`is_extra_line` in vault_scan.rs)
+ * says the same, and the sync payload is cleaned with this, since its lines come from another device.
+ */
+export function isExtraLine(line: string): boolean {
+  if (/[\r\n]/.test(line) || line.trim() === "" || line.startsWith("---"))
+    return false;
+  const colon = line.indexOf(":");
+  return colon < 1 || !KNOWN_KEYS.has(line.slice(0, colon).trim());
+}
+
 /**
  * Minimal YAML frontmatter parser — handles scalar key:value pairs only.
- * Values are not type-coerced beyond stripping surrounding quotes.
+ * Values are not type-coerced beyond stripping surrounding quotes. A line that is no known key (a list item under `tags:`
+ * included) goes to `extra` untouched.
  */
-function parseYamlFrontmatter(block: string): Record<string, string> {
+function parseYamlFrontmatter(block: string): {
+  meta: Record<string, string>;
+  extra: string[];
+} {
   const result: Record<string, string> = {};
+  const extra: string[] = [];
   for (const line of block.split("\n")) {
+    if (isExtraLine(line)) {
+      extra.push(line);
+      continue;
+    }
     const colonIdx = line.indexOf(":");
     if (colonIdx < 1) continue;
     const key = line.slice(0, colonIdx).trim();
@@ -24,7 +55,7 @@ function parseYamlFrontmatter(block: string): Record<string, string> {
     }
     if (key) result[key] = value;
   }
-  return result;
+  return { meta: result, extra };
 }
 
 export function parseNoteFile(raw: string): Item {
@@ -35,7 +66,7 @@ export function parseNoteFile(raw: string): Item {
   if (text.startsWith("---\n") && fenceEnd !== -1) {
     const frontmatterBlock = text.slice(4, fenceEnd);
     const body = text.slice(fenceEnd + 4).replace(/^\n/, "");
-    const meta = parseYamlFrontmatter(frontmatterBlock);
+    const { meta, extra } = parseYamlFrontmatter(frontmatterBlock);
     const order = meta.order ? Number(meta.order) : Number.NaN;
     return {
       id: meta.id ?? "",
@@ -45,6 +76,7 @@ export function parseNoteFile(raw: string): Item {
       createdAt: meta.createdAt ?? new Date().toISOString(),
       updatedAt: meta.updatedAt ?? new Date().toISOString(),
       ...(Number.isFinite(order) ? { order } : {}),
+      ...(extra.length ? { extra } : {}),
       body,
     };
   }
@@ -70,6 +102,7 @@ export function serializeItem(item: Item): string {
     `createdAt: ${item.createdAt}`,
     `updatedAt: ${item.updatedAt}`,
     ...(item.order !== undefined ? [`order: ${item.order}`] : []),
+    ...(item.extra ?? []),
     "---",
     item.body,
   ].join("\n");

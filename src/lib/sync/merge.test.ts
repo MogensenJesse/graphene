@@ -62,6 +62,17 @@ test("note: title and body changed on different sides keep both", () => {
   assert.equal(merged.updatedAt, "u3"); // the later one
 });
 
+test("note: extra frontmatter lines changed on one side are taken", () => {
+  const extra = ["tags: [a]"];
+  const { merged } = mergeNote(
+    note({ extra }),
+    note({ extra, title: "Plan B", updatedAt: "u2" }),
+    note({ extra: ["tags: [a, b]"], updatedAt: "u3" }),
+  );
+  assert.deepEqual(merged.extra, ["tags: [a, b]"]);
+  assert.equal(merged.title, "Plan B");
+});
+
 test("note: a clash keeps the local text and makes a copy of the other", () => {
   const { merged, copy } = mergeNote(
     note(),

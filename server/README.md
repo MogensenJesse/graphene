@@ -8,12 +8,37 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 `migrations/NNN_name.sql`, applied in order to the project's database. Nothing runs them automatically: try a change on a Neon branch,
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
 functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete_account`, `list_scopes`, `pull`, `push`, `get_rev`,
-`list_revs`, `missing_blobs`, `put_blob`, `get_blob`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
+`list_revs`, `missing_blobs`, `put_blob`, `get_blob`, `collect_blobs`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
+
+## Unused images (migration 007, plan 05 P3)
+
+The app's own sweep removes a picture's *file* when no note names it, but the copy in `sync.blobs` used to stay and count against the 250 MB
+until the vault was deleted. `collect_blobs(scope)` removes it. A picture goes when all of this holds: it is one of the app's own names (ten
+characters of `[A-Za-z0-9_-]`, a dot, an extension: what `saveImage` makes; any other name is never touched); it is older than 30 days (the
+later of `created_at` and `seen_at`); no live note's text names it; no kept older version of a live note names it (so Version history can
+still show the picture: it is freed when the version rolls off, or when the note is deleted); and nobody asked for it in the last 30 days.
+`missing_blobs` is what a device calls just before it sends a note that has pictures, and since 007 it also sets `seen_at` of the names it
+is asked about (at most once a day each), so a picture a device is about to use cannot be taken from under it. The 30 days are the grace for
+a note on a device that has not synced yet. A deleted note counts for nothing (its pictures go 30 days after the delete, though its kept
+last version stays). Names are looked for the way the app's own sweep does: as bare text, in any capitals, not only in a link, and the scan
+does not use the extension up (`a.b.png` names both `a` and `b`).
+
+The app asks after a full sync (never a poll), at most every 12 hours per vault per run of the app; `scopes.collected_at` is the same limit
+here, so a modified app cannot make the server read the whole vault again and again. The call takes the owner's row lock first, like every
+function that changes what is stored, so a push cannot add a reference while it decides; it takes the bytes off `used_bytes` (an image costs its
+data and `sync.row_overhead()`) and answers `{ skipped, removed, freed }`. With no picture old enough it does not read the notes at
+all. Members only, like the others. **Cost:** it reads the text of every live note and of every kept older version once. On a test vault of
+5,000 notes with 6 kept versions each (142 MB of text, more than a real account holds next to its pictures) that took 0.8 s once the data
+was in memory and 22 s on the first read after a bulk load on a small compute (the pages are read in); the scan itself runs at about
+150 MB/s. Tried on a branch (the new part of `tests/sync.test.sql`: the five reasons to keep a picture, a deleted note, a young one, other
+capitals, `K.J.png`, the 12-hour limit, `used_bytes` against `recount`, PT403 for a stranger, PT401 signed out), then applied to
+`main` and checked through the Data API as a signed-in stranger (PT403, so the function is there). Not run on a real vault: the first
+pictures that are old enough are the ones saved before 2027-01-03.
 
 ## Version history (migration 006, plan 05 C3)
 
@@ -174,11 +199,11 @@ Run it on a **branch**, never by hand on `main`: make a branch of the project, a
 `psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql` or, as was done on 2026-12-01, through the Neon tools
 (`run_sql_transaction` with the three helper functions and the `do` block as separate statements; it passed on a branch and again on
 2026-12-02 for 003; for 004 only the `head` assertions were run, on a branch, as a cut-down copy of the file; the whole file, with the new
-`delete_account` part, passed on a branch for 005 on 2026-12-03, run with the `pg` package: no `psql` on the owner's PC). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
+`delete_account` part, passed on a branch for 005 on 2026-12-03, and again with the part for 007 on 2026-12-04, run with the `pg` package: no `psql` on the owner's PC). It stops at the first error that starts with `FAILED`. It covers the plan check, conflicts, all-or-nothing pushes,
 doc ids, non-members, revisions, images, the limit and the row cost, the push rate, the 20 vaults, `delete_vault`, `delete_account` (a refused
 delete removes nothing, a real one removes the vaults, docs, revisions, images, memberships, profile, the Neon Auth user, its session and its
 code, and leaves what belongs to others; a free account can leave; the tombstone and the old-id cleanup), the 4 MB window of
-`pull` in bytes, the counter against `recount`, and who may call the functions and read the tables. To call the functions by hand as a
+`pull` in bytes, the collection of unused images (007), the counter against `recount`, and who may call the functions and read the tables. To call the functions by hand as a
 test user (a timing, say) use `run_sql_transaction` with `select set_config('request.jwt.claims', '{"sub":"test-x"}', true)` as its first
 statement; setting it from inside a function in a single `run_sql` call gave PT401.
 

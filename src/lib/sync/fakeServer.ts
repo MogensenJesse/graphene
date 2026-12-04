@@ -12,6 +12,8 @@ export class FakeServer {
   seq = 0;
   /** How many times `head` was asked (a test checks that a poll asks only this). */
   heads = 0;
+  /** How many times the app asked the server to collect unused pictures. */
+  collects = 0;
   /** Runs before a push is applied: a test uses it to make another device get there first. */
   beforePush?: () => void;
   /** Makes the next push land on the server but fail for the caller, like a lost answer. */
@@ -127,6 +129,10 @@ export class FakeServer {
         this.blobs.set(n, data);
       },
       getBlob: async (n) => this.blobs.get(n) ?? null,
+      // the rules of 007 are tested in server/tests/sync.test.sql; here only how often the app asks
+      collectBlobs: async () => {
+        this.collects++;
+      },
     };
   }
 }

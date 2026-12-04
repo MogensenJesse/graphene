@@ -22,6 +22,17 @@ import {
   serializeTasks,
 } from "../taskStore";
 import {
+  byDepth,
+  dirOf,
+  type FolderMap,
+  freshFid,
+  isFid,
+  ownersOf,
+  pathsOf,
+  reconcile,
+  recordsOf,
+} from "./folderIds";
+import {
   cleanNotePayload,
   type FolderEntry,
   foldersJson,
@@ -63,6 +74,8 @@ export interface VaultIo {
     old: NoteFile | undefined,
   ): Promise<NoteFile>;
   removeNote(old: NoteFile): Promise<void>;
+  /** Renames or moves a directory, with everything in it, to a path whose parent exists. */
+  renameFolder(from: string, to: string): Promise<void>;
   saveFolders(change: {
     create: string[];
     remove: string[];
@@ -96,6 +109,13 @@ export function safeFolder(id: string | null): string | null {
   return ok ? id : null;
 }
 
+/**
+ * Whether an entry with no name is a folder of before ids, whose id is its path. One whose id is an id is no path: it is what a build
+ * from before ids pushed back after it met one (a directory of that name), and it is not a folder of that name.
+ */
+const legacyFolder = (id: string): boolean =>
+  safeFolder(id) === id && !isFid(id);
+
 /** Notes gone since the last sync that are this many and this share of the known ones look like a wiped or unplugged vault, not deletes. */
 const WIPE_MIN = 10;
 const WIPE_SHARE = 0.9;
@@ -111,30 +131,102 @@ export class VaultLooksWiped extends Error {
 const stampOf = (n: NoteFile) =>
   `${n.path}|${n.mtimeMs}|${n.size}|${n.trashed ? 1 : 0}`;
 
-function notePayload(n: NoteFile, text: string): string {
-  const item = parseNoteFile(text);
-  return itemToPayload(
-    { ...item, id: n.id, ...(n.trashed ? {} : { folderId: n.folderId }) },
-    n.trashed,
-  );
-}
+/** The directory a note's file was in at the last sync, from the stamp it was left with (`path|mtime|size|trashed`); undefined when not known. */
+const sitOf = (stamp: string | undefined): string | null | undefined =>
+  stamp === undefined
+    ? undefined
+    : dirOf(stamp.split("|").slice(0, -3).join("|"));
 
 const tasksPath = (vault: string, name: string) =>
   joinPath(vault, TASKS_DIR, `${name}.json`);
 
-export function createVaultStore(vault: string, io: VaultIo): LocalStore {
+/**
+ * `state` is the sync state of this run (the one the engine gets): the store keeps the folder ids in it (`state.folders`, see
+ * folderIds.ts) and the notes that wait for a folder (`state.limbo`), so they are saved with it. Without one the store keeps its own,
+ * which `changes` swaps for the engine's.
+ */
+export function createVaultStore(
+  vault: string,
+  io: VaultIo,
+  given?: SyncState,
+): LocalStore {
+  let st: SyncState = given ?? { scope: "", cursor: 0, docs: {} };
   let cache: Map<string, NoteFile> | null = null;
   let folders: FolderEntry[] = [];
+  /** The id that stands for each directory path now. */
+  let owner = new Map<string, string>();
+  const idMap = (): FolderMap => {
+    st.folders ??= {};
+    return st.folders;
+  };
 
   async function scan() {
     const s = await io.scan();
     cache = new Map(s.notes.map((n) => [n.id, n]));
     folders = s.folders;
+    reconcile(
+      idMap(),
+      s.folders.map((f) => f.id),
+      s.notes
+        .filter((n) => !n.trashed)
+        .map((n) => ({
+          folder: dirOf(n.path),
+          was: sitOf(st.docs[n.id]?.stamp),
+        })),
+    );
+    owner = ownersOf(idMap());
+    // A note that waits for its folder and was put somewhere (or was deleted) by hand does not wait any more
+    for (const id of Object.keys(st.limbo ?? {})) {
+      const n = cache.get(id);
+      if ((!n || n.trashed || dirOf(n.path) !== null) && st.limbo)
+        delete st.limbo[id];
+    }
     return s;
   }
   async function notes() {
     if (!cache) await scan();
     return cache as Map<string, NoteFile>;
+  }
+
+  /** What the other devices call a folder: its id, or its path when it has none (only a note of a folder that is not on disk). */
+  const wire = (path: string | null): string | null =>
+    path === null ? null : (owner.get(path) ?? path);
+
+  /** The folders as they are sent: one entry per directory, with the ranks the scan found (`also` is what was just written). */
+  function folderList(also: FolderEntry[] = []): FolderEntry[] {
+    const ranks = new Map<string, number>();
+    for (const f of [...folders, ...also])
+      if (f.order !== undefined) ranks.set(f.id, f.order);
+    return recordsOf(idMap(), ranks);
+  }
+
+  function notePayload(n: NoteFile, text: string): string {
+    const item = parseNoteFile(text);
+    // A live note is in the folder its file is in; a trashed one remembers where it was
+    const at = n.trashed ? item.folderId : dirOf(n.path);
+    const waits = !n.trashed && at === null ? st.limbo?.[n.id] : undefined;
+    return itemToPayload(
+      { ...item, id: n.id, folderId: waits ?? wire(at) },
+      n.trashed,
+    );
+  }
+
+  /** Puts the notes that waited for a folder into it, now that the folder is here. */
+  async function settleLimbo() {
+    const waiting = st.limbo;
+    if (!waiting) return;
+    for (const [id, fid] of Object.entries(waiting)) {
+      const n = cache?.get(id);
+      const path = idMap()[fid];
+      if (!n || n.trashed || dirOf(n.path) !== null) delete waiting[id];
+      else if (path !== undefined) {
+        const text = (await io.readNotes([n])).get(id);
+        if (text === undefined) continue;
+        const item = { ...parseNoteFile(text), id, folderId: path };
+        cache?.set(id, await io.saveNote(item, false, n));
+        delete waiting[id];
+      }
+    }
   }
 
   async function readTaskDoc(name: string): Promise<string | null> {
@@ -146,6 +238,12 @@ export function createVaultStore(vault: string, io: VaultIo): LocalStore {
 
   return {
     async changes(state, hash) {
+      if (state !== st) {
+        // The engine's state is the one that is saved: it takes what this store worked out before it had it
+        state.folders ??= st.folders;
+        state.limbo ??= st.limbo;
+        st = state;
+      }
       const s = await scan();
       const changed: LocalDoc[] = [];
       const gone: { id: string; kind: DocKind }[] = [];
@@ -178,11 +276,12 @@ export function createVaultStore(vault: string, io: VaultIo): LocalStore {
         throw new VaultLooksWiped(goneNotes.length);
       for (const [id] of goneNotes) gone.push({ id, kind: "note" });
 
-      // The folder list: one doc, there once the vault has a folder
+      // The folder list: one doc, there once the vault has a folder, and first, so that a note that goes into a new folder never reaches
+      // the server before it
       if (s.folders.length > 0 || known(FOLDERS_ID)) {
-        const payload = foldersJson(s.folders);
+        const payload = foldersJson(folderList());
         if ((await hash(payload)) !== known(FOLDERS_ID)?.hash)
-          changed.push({ id: FOLDERS_ID, kind: "folders", payload });
+          changed.unshift({ id: FOLDERS_ID, kind: "folders", payload });
       }
 
       // The tasks: the index, and the file of every list it names or the state knows. The default list is always one: until a
@@ -226,7 +325,7 @@ export function createVaultStore(vault: string, io: VaultIo): LocalStore {
       if (kind === "folders") {
         await notes();
         return folders.length > 0
-          ? { id, kind, payload: foldersJson(folders) }
+          ? { id, kind, payload: foldersJson(folderList()) }
           : null;
       }
       const payload = await readTaskDoc(kind === "taskindex" ? INDEX_ID : id);
@@ -242,14 +341,35 @@ export function createVaultStore(vault: string, io: VaultIo): LocalStore {
         case "note": {
           const p = parseNotePayload(doc.payload);
           if (!p || !SAFE_ID.test(doc.id)) return skip("not a note");
+          const all = await notes();
+          // Where it goes: a folder id is the directory that stands for it here; a path (a payload of before ids) is that folder; a
+          // folder id this device does not know yet (the list that has it comes later) puts it at the root, to wait there
+          let at: string | null;
+          let waits: string | undefined;
+          if (p.folderId === null) at = null;
+          else if (isFid(p.folderId)) {
+            at = idMap()[p.folderId] ?? null;
+            if (at === null && !p.trashed) waits = p.folderId;
+          } else at = safeFolder(p.folderId);
           const { item, trashed } = payloadToItem(
             doc.id,
-            cleanNotePayload({ ...p, folderId: safeFolder(p.folderId) }),
+            cleanNotePayload({ ...p, folderId: at }),
           );
-          const old = (await notes()).get(doc.id);
-          const saved = await io.saveNote(item, trashed, old);
-          (await notes()).set(doc.id, saved);
-          return normalizePayload("note", itemToPayload(item, trashed));
+          const saved = await io.saveNote(item, trashed, all.get(doc.id));
+          all.set(doc.id, saved);
+          if (waits !== undefined) {
+            st.limbo ??= {};
+            st.limbo[doc.id] = waits;
+          } else if (st.limbo) delete st.limbo[doc.id];
+          // What it reads back as, which the engine takes for what the server has: a payload with a path comes back with the path, so that
+          // the id goes up as a change of this device's and the old form does not stay on the server
+          const back = isFid(p.folderId ?? "")
+            ? (waits ?? wire(item.folderId))
+            : item.folderId;
+          return normalizePayload(
+            "note",
+            itemToPayload({ ...item, folderId: back }, trashed),
+          );
         }
         case "tasklist": {
           if (!SAFE_ID.test(doc.id) || doc.id === INDEX_ID)
@@ -282,28 +402,105 @@ export function createVaultStore(vault: string, io: VaultIo): LocalStore {
           } catch {
             return skip("not JSON");
           }
-          await notes();
-          const keep = new Set(wanted.map((f) => f.id));
-          const hasNotes = (id: string) =>
-            [...(cache?.values() ?? [])].some(
-              (n) =>
-                !n.trashed &&
-                n.folderId !== null &&
-                (n.folderId === id || n.folderId.startsWith(`${id}/`)),
-            );
-          const inUse = (id: string) =>
-            hasNotes(id) || wanted.some((f) => f.id.startsWith(`${id}/`));
-          const have = new Set(folders.map((f) => f.id));
-          await io.saveFolders({
-            create: wanted.filter((f) => !have.has(f.id)).map((f) => f.id),
-            // a folder the list no longer has goes only when nothing is left in it
-            remove: folders
-              .filter((f) => !keep.has(f.id) && !inUse(f.id))
-              .map((f) => f.id),
-            ranks: wanted,
-          });
-          folders = wanted;
-          return foldersJson(wanted);
+          const all = await notes();
+          const ids = idMap();
+          // The folders asked for, by id and path. An entry with a name is a folder with an id; one without is a path, of before ids
+          const named = pathsOf(wanted);
+          const want: { fid: string; path: string; order?: number }[] = [];
+          for (const e of wanted) {
+            const order = e.order !== undefined ? { order: e.order } : {};
+            if (e.name !== undefined) {
+              const path = named.get(e.id);
+              if (path !== undefined) want.push({ fid: e.id, path, ...order });
+            } else if (legacyFolder(e.id))
+              want.push({
+                fid: owner.get(e.id) ?? freshFid(e.id, ids),
+                path: e.id,
+                ...order,
+              });
+          }
+          want.sort((a, b) => byDepth(a.path, b.path));
+
+          let live = new Set(folders.map((f) => f.id));
+          const create: string[] = [];
+          const merged: string[] = [];
+          for (const w of want) {
+            const was = ids[w.fid];
+            if (was === w.path) continue;
+            if (was !== undefined && live.has(was)) {
+              if (live.has(w.path)) {
+                // Another folder is at the name it was given: they are one folder now. The notes of this one go into that one, and
+                // this directory goes when nothing is left in it (the folders under it have entries of their own)
+                const moving = [...all.values()].filter(
+                  (n) => !n.trashed && dirOf(n.path) === was,
+                );
+                const texts = await io.readNotes(moving);
+                for (const n of moving) {
+                  const text = texts.get(n.id);
+                  if (text === undefined) continue;
+                  const item = {
+                    ...parseNoteFile(text),
+                    id: n.id,
+                    folderId: w.path,
+                  };
+                  all.set(n.id, await io.saveNote(item, false, n));
+                }
+                ids[w.fid] = w.path;
+                merged.push(was);
+                continue;
+              }
+              // Renamed or moved on another device: the directory follows, with everything in it
+              await io.renameFolder(was, w.path);
+              const under = (p: string) => p === was || p.startsWith(`${was}/`);
+              const after = (p: string) => w.path + p.slice(was.length);
+              for (const [fid, p] of Object.entries(ids))
+                if (under(p)) ids[fid] = after(p);
+              live = new Set([...live].map((p) => (under(p) ? after(p) : p)));
+            } else {
+              if (!live.has(w.path)) {
+                create.push(w.path);
+                live.add(w.path);
+              }
+              ids[w.fid] = w.path;
+            }
+          }
+
+          // A folder the list no longer has goes only when nothing is left in it
+          const kept = new Set(want.map((w) => w.fid));
+          const wantedPath = (p: string) => want.some((w) => w.path === p);
+          const hasNotes = (p: string) =>
+            [...all.values()].some((n) => {
+              const d = n.trashed ? null : dirOf(n.path);
+              return d !== null && (d === p || d.startsWith(`${p}/`));
+            });
+          const inUse = (p: string) =>
+            hasNotes(p) || want.some((w) => w.path.startsWith(`${p}/`));
+          const remove: string[] = [];
+          for (const [fid, p] of Object.entries(ids)) {
+            if (kept.has(fid) || !live.has(p) || wantedPath(p) || inUse(p))
+              continue;
+            remove.push(p);
+            delete ids[fid];
+          }
+
+          for (const p of merged)
+            if (!inUse(p) && !remove.includes(p)) remove.push(p);
+
+          const ranks = want.map((w) => ({
+            id: w.path,
+            ...(w.order !== undefined ? { order: w.order } : {}),
+          }));
+          await io.saveFolders({ create, remove, ranks });
+          // What the disk is now: the new directories get their ids, and the notes that waited for a folder go into it
+          await scan();
+          await settleLimbo();
+          // It comes back as it was received, less what this device cannot make: a folder it keeps that the list dropped (it holds
+          // notes) is then a change of this device's, and goes back up, and so does the list with ids when the one it got was of paths
+          return foldersJson(
+            wanted.filter((e) =>
+              e.name !== undefined ? named.has(e.id) : legacyFolder(e.id),
+            ),
+          );
         }
       }
     },
@@ -344,7 +541,21 @@ export async function loadSyncState(io: VaultIo): Promise<SyncState | null> {
       v.docs === null
     )
       return null;
-    return { scope: v.scope, cursor: v.cursor, docs: v.docs };
+    const strings = (x: unknown): Record<string, string> | undefined =>
+      typeof x === "object" && x !== null && !Array.isArray(x)
+        ? Object.fromEntries(
+            Object.entries(x).filter(([, p]) => typeof p === "string"),
+          )
+        : undefined;
+    const folders = strings(v.folders);
+    const limbo = strings(v.limbo);
+    return {
+      scope: v.scope,
+      cursor: v.cursor,
+      docs: v.docs,
+      ...(folders ? { folders } : {}),
+      ...(limbo ? { limbo } : {}),
+    };
   } catch {
     return null;
   }

@@ -480,11 +480,11 @@ function randomRun(seed: number, withDeletes: boolean) {
 
 test("random edits on three devices converge and lose no line", async () => {
   for (let seed = 1; seed <= 40; seed++) await randomRun(seed, false)();
-});
+}, 30_000); // about a second alone; a busy machine needs more than the default 5 s
 
 test("random edits, deletes and trash converge", async () => {
   for (let seed = 100; seed < 130; seed++) await randomRun(seed, true)();
-});
+}, 30_000);
 
 test("a push over the storage limit stores nothing, keeps what was synced, and goes through when there is room", async () => {
   const server = new FakeServer();

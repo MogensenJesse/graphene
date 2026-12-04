@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "vitest";
-import { parseNoteFile, serializeItem } from "./fileFormat";
+import { isExtraLine, parseNoteFile, serializeItem } from "./fileFormat";
 import { itemKind } from "./utils";
 
 const item = {
@@ -44,6 +44,97 @@ test("a rank is written only when set and read back as a number", () => {
   assert.equal("order" in parseNoteFile(junk), false);
 });
 
+test("a note with no extra lines is written exactly as it always was", () => {
+  assert.equal(
+    serializeItem(item),
+    "---\nid: abc\ntitle: A: title\nfolderId: work/notes\ncreatedAt: 2026-01-01T00:00:00.000Z\nupdatedAt: 2026-01-02T00:00:00.000Z\n---\n# Hi\n\n- [ ] one\n",
+  );
+  assert.equal("extra" in parseNoteFile(serializeItem(item)), false);
+});
+
+test("frontmatter lines the app does not own survive a rewrite, after the ones it owns", () => {
+  const raw = [
+    "---",
+    "tags: [a, b]",
+    "id: abc",
+    "title: T",
+    "aliases:",
+    "  - x",
+    '  - "y: z"',
+    "folderId: null",
+    "createdAt: c",
+    "updatedAt: u",
+    "---",
+    "body",
+  ].join("\n");
+  const parsed = parseNoteFile(raw);
+  assert.deepEqual(parsed.extra, [
+    "tags: [a, b]",
+    "aliases:",
+    "  - x",
+    '  - "y: z"',
+  ]);
+  const out = serializeItem(parsed);
+  assert.equal(
+    out,
+    [
+      "---",
+      "id: abc",
+      "title: T",
+      "folderId: null",
+      "createdAt: c",
+      "updatedAt: u",
+      "tags: [a, b]",
+      "aliases:",
+      "  - x",
+      '  - "y: z"',
+      "---",
+      "body",
+    ].join("\n"),
+  );
+  // Written once, it stays: the same lines come back and the same file is written again
+  assert.deepEqual(parseNoteFile(out), parsed);
+  assert.equal(serializeItem(parseNoteFile(out)), out);
+});
+
+test("a file with Windows line endings gives extra lines without the carriage return", () => {
+  const raw = "---\r\nid: abc\r\ntags: [a]\r\n---\r\nbody";
+  assert.deepEqual(parseNoteFile(raw).extra, ["tags: [a]"]);
+});
+
+test("blank lines and the keys the app owns are not extra lines", () => {
+  const raw = "---\nid: abc\n\n   \ntitle: T\n  order : 3\n---\nx";
+  assert.equal("extra" in parseNoteFile(raw), false);
+});
+
+test("isExtraLine keeps what cannot change the note and refuses the rest", () => {
+  for (const line of [
+    "tags: [a]",
+    "  - x",
+    "# a comment",
+    ": a colon first",
+    "id2: x",
+    "Title: x",
+  ])
+    assert.equal(isExtraLine(line), true, line);
+  // blank; a key the app writes itself (it would win when the file is read); a fence; a line break
+  for (const line of [
+    "",
+    "  ",
+    "id: x",
+    " title : x",
+    "folderId:",
+    "createdAt: x",
+    "updatedAt: x",
+    "order: 1",
+    "---",
+    "--- x",
+    "a\nid: x",
+    "a\rb",
+  ])
+    assert.equal(isExtraLine(line), false, JSON.stringify(line));
+});
+
 test("a root-level note stores folderId null", () => {
   const raw = serializeItem({ ...item, folderId: null });
   assert.match(raw, /^folderId: null$/m);
@@ -61,6 +152,7 @@ interface ExpectedNote {
   createdAt: string | null;
   updatedAt: string | null;
   order?: number;
+  extra?: string[];
   kind: string;
   path: string;
   body: string;
@@ -86,6 +178,7 @@ test("every fixture note parses to the expected values", () => {
     assert.equal(parsed.title, want.title, want.path);
     assert.equal(folderId, want.folderId, want.path);
     assert.equal(parsed.order, want.order, want.path);
+    assert.deepEqual(parsed.extra, want.extra, want.path);
     assert.equal(parsed.body, want.body, want.path);
     assert.equal(itemKind(parsed), want.kind, want.path);
     for (const key of ["createdAt", "updatedAt"] as const) {

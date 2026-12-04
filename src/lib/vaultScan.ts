@@ -14,7 +14,8 @@
 //     joinPath(vaultPath, path), and that absolute path is what readNotes takes. `folderId` is the folder the file sits in (its path), or
 //     the frontmatter's for a note at the root (so a root note can name a folder that does not exist, as in storage.ts).
 //   - `createdAt` / `updatedAt` are null when the file has no such line (parseNoteFile then uses the current time: itemFromScan does the
-//     same); a line with no value is "". `order` is there only when the file has a finite rank.
+//     same); a line with no value is "". `order` is there only when the file has a finite rank. `extra` is there only when the
+//     frontmatter has lines of keys Graphene does not own (what `isExtraLine` in fileFormat.ts accepts), as the file has them.
 //   - `kind` is itemKind of the body ("code" starts with a fenced block), so the sidebar icon is right before any body is read.
 //   - `mtimeMs` (whole milliseconds) and `size` (bytes) are those of the file when it was scanned, for the rescan that reads only what
 //     changed (a file that changed while it was scanned shows an older mtime than its text, which only causes one extra read).
@@ -46,6 +47,7 @@ export interface ScannedNote {
   createdAt: string | null;
   updatedAt: string | null;
   order?: number;
+  extra?: string[];
   kind: ItemKind;
   path: string;
   mtimeMs: number;
@@ -93,6 +95,7 @@ export function itemFromScan(note: ScannedNote, body?: string): Item {
     createdAt: note.createdAt ?? now,
     updatedAt: note.updatedAt ?? now,
     ...(note.order === undefined ? {} : { order: note.order }),
+    ...(note.extra ? { extra: note.extra } : {}),
     body: body ?? "",
     ...(body === undefined ? { unloaded: { kind: note.kind } } : {}),
   };

@@ -2,9 +2,11 @@
 // What a synced doc's `payload` text is, and its normal form. A note is JSON with the fields of an Item (plus whether it is in the
 // trash); the task docs are the very text of `.tasks/<list>.json` and `.tasks/index.json`; the folder list is JSON. The normal form
 // is what a device gets by reading a payload and writing it out again, which is what makes "did this change?" a text comparison.
+// A note's `folderId` and the entries of the folder list use folder ids (folderIds.ts); a `folderId` that is a path, and a list entry with
+// no `name`, are the format of before ids and are still read.
 import type { Item } from "../../types";
 import { ownImagesIn } from "../attachments";
-import { parseNoteFile, serializeItem } from "../fileFormat";
+import { isExtraLine, parseNoteFile, serializeItem } from "../fileFormat";
 import {
   parseIndex,
   parseTasks,
@@ -20,6 +22,8 @@ export interface NotePayload {
   createdAt: string;
   updatedAt: string;
   order?: number;
+  /** The note's other frontmatter lines (`Item.extra`), so another device keeps them too. */
+  extra?: string[];
   /** In the vault's trash. The note's id is the doc's id, so it is not in here. */
   trashed?: boolean;
 }
@@ -36,6 +40,7 @@ export function noteJson(p: NotePayload): string {
     updatedAt: p.updatedAt,
     ...(p.order !== undefined ? { order: p.order } : {}),
     ...(p.trashed ? { trashed: true } : {}),
+    ...(p.extra?.length ? { extra: p.extra } : {}),
     body: p.body,
   });
 }
@@ -47,6 +52,7 @@ export function parseNotePayload(text: string): NotePayload | null {
     if (typeof v !== "object" || v === null) return null;
     const r = v as Record<string, unknown>;
     if (!isStr(r.title) || !isStr(r.body)) return null;
+    const extra = Array.isArray(r.extra) ? r.extra.filter(isStr) : [];
     return {
       title: r.title,
       folderId: isStr(r.folderId) ? r.folderId : null,
@@ -57,6 +63,7 @@ export function parseNotePayload(text: string): NotePayload | null {
         ? { order: r.order }
         : {}),
       ...(r.trashed === true ? { trashed: true } : {}),
+      ...(extra.length ? { extra } : {}),
     };
   } catch {
     return null;
@@ -71,6 +78,7 @@ export function itemToPayload(item: Item, trashed: boolean): string {
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
     order: item.order,
+    extra: item.extra,
     trashed,
   });
 }
@@ -89,25 +97,35 @@ export function payloadToItem(
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
       ...(p.order !== undefined ? { order: p.order } : {}),
+      ...(p.extra ? { extra: p.extra } : {}),
     },
     trashed: p.trashed === true,
   };
 }
 
-/** A folder as a doc holds it: its id is its path, and its rank when it has one. Names and parents follow from the path. */
+/**
+ * A folder as a doc holds it, and the folders of a scan (there `id` is the path and there is no name). In a doc an entry with a
+ * `name` has an id of its own (see folderIds.ts), the folder's name and its parent's id (null at the root); one without is a folder
+ * of before ids, whose `id` is its path. `order` is its rank when it has one.
+ */
 export interface FolderEntry {
   id: string;
+  name?: string;
+  parent?: string | null;
   order?: number;
 }
 
 /** The folder list, sorted by id so that two devices with the same folders write the same text. */
 export const foldersJson = (folders: FolderEntry[]): string =>
   JSON.stringify({
-    v: 1,
+    v: folders.some((f) => f.name !== undefined) ? 2 : 1,
     folders: [...folders]
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .map((f) => ({
         id: f.id,
+        ...(f.name !== undefined
+          ? { name: f.name, parent: f.parent ?? null }
+          : {}),
         ...(f.order !== undefined ? { order: f.order } : {}),
       })),
   });
@@ -122,10 +140,11 @@ export function parseFolders(text: string): FolderEntry[] {
   return list.flatMap((f): FolderEntry[] => {
     if (typeof f !== "object" || f === null || !isStr((f as FolderEntry).id))
       return [];
-    const order = (f as FolderEntry).order;
+    const { id, name, parent, order } = f as FolderEntry;
     return [
       {
-        id: (f as FolderEntry).id,
+        id,
+        ...(isStr(name) ? { name, parent: isStr(parent) ? parent : null } : {}),
         ...(typeof order === "number" && Number.isFinite(order)
           ? { order }
           : {}),
@@ -138,14 +157,18 @@ const TIME = /^[0-9A-Za-z:.+ -]{0,40}$/;
 
 /**
  * A note payload that is safe to turn into a file: the title is one line (a line break would add a frontmatter key of the sender's
- * choosing) and the times are times. The text is the sender's own and stays as it is.
+ * choosing), the times are times, and the extra lines are lines `isExtraLine` accepts (one that names `id` or ends the frontmatter
+ * would change the note). The text is the sender's own and stays as it is.
  */
 export function cleanNotePayload(p: NotePayload): NotePayload {
+  const { extra, ...rest } = p;
+  const lines = extra?.filter(isExtraLine) ?? [];
   return {
-    ...p,
+    ...rest,
     title: p.title.replace(/\s*[\r\n]+\s*/g, " "),
     createdAt: TIME.test(p.createdAt) ? p.createdAt : "",
     updatedAt: TIME.test(p.updatedAt) ? p.updatedAt : "",
+    ...(lines.length ? { extra: lines } : {}),
   };
 }
 
