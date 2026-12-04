@@ -32,9 +32,12 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Only reads the cache: a tag build cannot restore what another tag saved, so saving here is wasted. warm-caches.yml saves it on main
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: windows-release
+          save-if: false
 
       - run: npm ci
 
@@ -85,6 +88,24 @@ jobs:
             "https://uploads.github.com/repos/${{ github.repository }}/releases/${{ steps.tauri.outputs.releaseId }}/assets?name=graphene.mcpb" \
             -H "Content-Type: application/octet-stream" \
             --input dist-mcp/graphene.mcpb
+
+      # The website's Download button links to https://github.com/<repo>/releases/latest/download/Graphene_x64-setup.exe, which GitHub
+      # points at the newest published release, so the site needs no redeploy after a release. That needs this copy of the installer
+      # without the version in its name. If this step fails the release is still fine (continue-on-error); attach the file by hand.
+      - name: Attach the installer under a name without a version
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          installers=(src-tauri/target/release/bundle/nsis/*-setup.exe)
+          [ "${#installers[@]}" -eq 1 ] && [ -f "${installers[0]}" ] || { echo "Expected one NSIS installer, found: ${installers[*]}"; exit 1; }
+          cp "${installers[0]}" Graphene_x64-setup.exe
+          gh api --method POST \
+            "https://uploads.github.com/repos/${{ github.repository }}/releases/${{ steps.tauri.outputs.releaseId }}/assets?name=Graphene_x64-setup.exe" \
+            -H "Content-Type: application/octet-stream" \
+            --input Graphene_x64-setup.exe
 
   # The phone app: the same page in the system WebView, in a Tauri shell. Built for 64-bit phones, then signed with the release key
   # (the ANDROID_KEYSTORE_* secrets: a PKCS12 keystore as base64, and its password, the alias is "graphene"). That key is the app's

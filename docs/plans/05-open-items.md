@@ -19,7 +19,7 @@ Items the owner skipped are not listed.
 | Wave | What | Who | Needs |
 |---|---|---|---|
 | 1 | **What is left of wave 1** (it ran 2026-12-03): V9, V10, V18, and after the next release V23, V24, V25 | you, and me where a phone is needed | phone settings (V18, V23), the release (V23 to V25) |
-| 2 | Before anyone else signs in: the processors' data terms (O2), A1 step 3 mail text, W1 download link refresh | you and me | the website (O4) |
+| 2 | Before anyone else signs in: the processors' data terms (O2), A1 step 3 mail text | you and me | the website (O4) |
 | 3 | C2 devices, P1 stable folder ids, P2, P3 | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
@@ -37,13 +37,13 @@ Items the owner skipped are not listed.
   the right to withdraw, the dispute-resolution details, and a rewrite of terms 3, 5 and 8 (see the README). [04 decisions; 03 Accounts]
 - **O4. The website** (live at https://graphene.jessemogensen.be since 2026-12-04, HTTPS included; checked that day). An Astro site in its
   own repository, the private GitHub repository `MogensenJesse/graphene-website` (local folder `D:\graphene-website\`; its README explains
-  how it is put together): a home page in the app's design, a Download link to the newest Windows installer, and `/privacy` and `/terms`
+  how it is put together): a home page in the app's design, a Download link at a permanent GitHub address (always the newest installer, no redeploy per release), and `/privacy` and `/terms`
   (snapshots of `docs/legal/`, copied by hand). The Vercel project `graphene-website` is connected to that repository, so every push to
   `main` deploys to production; the domain is `graphene.jessemogensen.be` (a CNAME at Versio). The site sets no cookies and has no
-  analytics or third-party requests, as the privacy policy promises. **Open:** (a) the Download link goes stale after a release: W1;
-  (b) **your decision:** the theme switcher remembers the visitor's choice in the browser (`localStorage`, only after they press it). That is
+  analytics or third-party requests, as the privacy policy promises. **Open:**
+  (a) **your decision:** the theme switcher remembers the visitor's choice in the browser (`localStorage`, only after they press it). That is
   not a cookie, but the policy does not say it: add one line to the policy (my suggestion; it needs a new date and a fresh copy on the
-  site), or make the choice last for the visit only; (c) the `api/invite` function comes with D1 and goes into the same project; it needs
+  site), or make the choice last for the visit only; (b) the `api/invite` function comes with D1 and goes into the same project; it needs
   the Resend key as an environment variable on Vercel, which you set there (never in chat or the repo). The same function carries the
   custom text of the sign-in code mail (A1 step 3). [04 D1, A1]
 
@@ -109,11 +109,12 @@ or a phone setting that I do not change.
 Before anyone else signs in:
 
 - **A1 step 3. The mail text of the sign-in code** [S]: needs O4. [04 A1]
-- **W1. The website's Download link after a release** [S]: the site looks up the newest installer when it is built, so after a release it
-  still offers the old one until it is redeployed. Fix: **you** make a deploy hook in the Vercel project (Settings, Git, Deploy Hooks) and
-  store its address as a secret of the app repository (never in chat or the repo); **me:** a small workflow in the app repository that posts
-  to the hook when a release is published (`on: release: published`). Until then, redeploy by hand after each release (Vercel dashboard,
-  Redeploy, or an empty commit on `main` of the website repository). [S]
+- **W1. The release workflow's new parts, first runs** [S] (built 2026-12-04, v1.10.0 was released with the old workflow): (a) the step that
+  attaches `Graphene_x64-setup.exe` (the installer without the version, which the website's Download address needs) runs for the first
+  time on the next tag: check the asset is on the draft, else attach it by hand (as done for v1.10.0); (b) `warm-caches.yml` fills the
+  Windows Rust cache on `main`, so it does nothing until it is on `main` (**your call**: fast-forward `main` to the working branch, which
+  is 55 commits ahead and nothing behind), and the next tag build's Windows job should then say "Cache restored" and take about half its
+  9 minutes; the Android caches come from a manual "Run workflow" on `main`. Details in `AGENTS.md`. [S]
 
 Wave 3:
 

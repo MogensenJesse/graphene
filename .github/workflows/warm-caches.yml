@@ -1,0 +1,47 @@
+# .github/workflows/warm-caches.yml
+# A build that a tag starts can restore caches only from that tag and from the default branch (main), never from the tag of the last
+# release. So the Windows installer build of release.yml found no Rust cache and compiled every crate from scratch each time (about
+# 7 of its 9 minutes; the Android job is fine, because its caches were saved by manual runs on main). This workflow builds the same
+# thing on main and saves the caches there, so the next tag build restores them.
+# It runs when a lockfile changes, twice a week (GitHub deletes a cache that nobody used for 7 days) and by hand ("Run workflow").
+# It only does anything on main: caches saved on another branch cannot be reached by a tag build.
+name: Warm the build caches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package-lock.json
+      - src-tauri/Cargo.lock
+      - .github/workflows/warm-caches.yml
+  schedule:
+    - cron: "17 5 * * 2,6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The same key as the release job in release.yml, which only reads it
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: windows-release
+
+      - run: npm ci
+
+      # The release build without the installer and without signing: it fills the same target folder that tauri-action builds in
+      - run: npx tauri build --no-bundle
