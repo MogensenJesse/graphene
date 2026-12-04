@@ -18,8 +18,8 @@ Items the owner skipped are not listed.
 
 | Wave | What | Who | Needs |
 |---|---|---|---|
-| 1 | **What is left of wave 1** (it ran 2026-12-03): V9, V10, V18, V22, and after the next release V23, V24, V25 | you, and me where a phone is needed | the HTTPS certificate (V22), phone settings (V18, V23), the release (V23 to V25) |
-| 2 | Before anyone else signs in: the privacy policy and terms on the website (O2), A1 step 3 mail text | you and me | the website (O4) |
+| 1 | **What is left of wave 1** (it ran 2026-12-03): V9, V10, V18, and after the next release V23, V24, V25 | you, and me where a phone is needed | phone settings (V18, V23), the release (V23 to V25) |
+| 2 | Before anyone else signs in: the processors' data terms (O2), A1 step 3 mail text, W1 download link refresh | you and me | the website (O4) |
 | 3 | C2 devices, P1 stable folder ids, P2, P3 | me | |
 | 4 | D1 and the invite mail, D4, the D2 spike, then D2, D3, D5, D6, D7 | me and you | the website with a download page (O4) |
 | any | F items (decide), A items (Android product), K items (desktop) | you decide, then me | |
@@ -31,24 +31,26 @@ Items the owner skipped are not listed.
   `terms.md`; the owner notes, with what was decided and what they rely on, are in `docs/legal/README.md`): controller Jesse Mogensen,
   Jan Furnièrestraat 39, 9050 Gent; Belgian law; authority the GBA / APD; contact `hello@jessemogensen.be`; the liability cap is the
   greater of what the person paid in the last 12 months and EUR 100; both are dated 3 December 2026.
-  **Still open:** (a) put both on the website (O4, V22) with that date; the website session builds the
-  pages from these two files; (b) the processors, **yours**: accept or confirm the standard data processing terms of Neon, Resend, Vercel
-  and GitHub in their dashboards and note which transfer mechanism each relies on, so that the policy can name them; (c) when payments
-  start: business registration, VAT, the right to withdraw, the dispute-resolution details, and a rewrite of terms 3, 5 and 8 (see the
-  README). They must be on the website before the first people outside you use the sync. [04 decisions; 03 Accounts]
-- **O4. The website.** Made 2026-12-02, in its own folder `D:\graphene-website\` (its own git repository, no remote yet): a static page with a
-  download link to the newest GitHub release, and placeholder pages for the privacy policy and the terms, linked from the footer. It is the Vercel project `graphene-website`, live at
-  https://graphene-website-mogensenjesses-projects.vercel.app, and the domain `graphene.jessemogensen.be` is added to it. **You add one DNS
-  record at Versio:** a CNAME for `graphene` pointing to `5cb56c9b02ffdcff.vercel-dns-017.com` (Vercel then issues the certificate by
-  itself; `cname.vercel-dns.com` also works). **You added it on 2026-12-03;** it was not visible yet from `1.1.1.1` that day, so it may still be propagating. The project is deployed by upload and is not connected to GitHub yet: connect it when the folder has a GitHub
-  repository (your call to create one). The `api/invite` function comes with D1 and goes into the same project; it needs the
-  Resend key as an environment variable on Vercel, which you set there (never in chat or the repo). The same function carries the custom
-  text of the sign-in code mail (A1 step 3). [04 D1, A1]
+  **They are live on the website since 2026-12-04** (`/privacy` and `/terms`, checked against these files). **Still open:** (a) the
+  processors, **yours**: accept or confirm the standard data processing terms of Neon, Resend, Vercel and GitHub in their dashboards and
+  note which transfer mechanism each relies on, so that the policy can name them; (b) when payments start: business registration, VAT,
+  the right to withdraw, the dispute-resolution details, and a rewrite of terms 3, 5 and 8 (see the README). [04 decisions; 03 Accounts]
+- **O4. The website** (live at https://graphene.jessemogensen.be since 2026-12-04, HTTPS included; checked that day). An Astro site in its
+  own repository, the private GitHub repository `MogensenJesse/graphene-website` (local folder `D:\graphene-website\`; its README explains
+  how it is put together): a home page in the app's design, a Download link to the newest Windows installer, and `/privacy` and `/terms`
+  (snapshots of `docs/legal/`, copied by hand). The Vercel project `graphene-website` is connected to that repository, so every push to
+  `main` deploys to production; the domain is `graphene.jessemogensen.be` (a CNAME at Versio). The site sets no cookies and has no
+  analytics or third-party requests, as the privacy policy promises. **Open:** (a) the Download link goes stale after a release: W1;
+  (b) **your decision:** the theme switcher remembers the visitor's choice in the browser (`localStorage`, only after they press it). That is
+  not a cookie, but the policy does not say it: add one line to the policy (my suggestion; it needs a new date and a fresh copy on the
+  site), or make the choice last for the visit only; (c) the `api/invite` function comes with D1 and goes into the same project; it needs
+  the Resend key as an environment variable on Vercel, which you set there (never in chat or the repo). The same function carries the
+  custom text of the sign-in code mail (A1 step 3). [04 D1, A1]
 
 ## V. Verify what is left
 
-Wave 1 ran on 2026-12-03 (Windows debug build, the emulator, the signed draft release, the OnePlus). What is left needs you (your inbox,
-your DNS) or a phone setting that I do not change.
+Wave 1 ran on 2026-12-03 (Windows debug build, the emulator, the signed draft release, the OnePlus). What is left needs you (your inbox)
+or a phone setting that I do not change.
 
 - **V9. A locked or broken session store on a real phone.** Done on Windows and on the emulator (a broken store falls back to
   `localStorage` and is moved back at the next start); not tried on the OnePlus. [S] [04 A2]
@@ -85,13 +87,6 @@ your DNS) or a phone setting that I do not change.
   only the lines it should (no email, no note text); **Save as zip…** on Windows (the Save As dialog of a built app was never run, only the
   shared file code) and on the OnePlus (the system's Save As screen; R8 keeps `ExportBridge.save` under its name, read in the mapping of a
   local release build on 2026-12-03, but that build was not run on a device), and the zip opens as a vault. [S] [04 C3, C4; 02 open 2]
-- **V22. The website** after the DNS record (O4). Checked 2026-12-03 afternoon: the CNAME resolves from `1.1.1.1` to Vercel, the domain is
-  verified and "configured by CNAME, not misconfigured" in the project, `http://graphene.jessemogensen.be` answers 200, and there is no CAA
-  record in the way. **Left: the HTTPS certificate.** About 40 minutes after the record arrived the TLS handshake still fails (the server
-  closes the connection: no certificate yet), so the Download link and the footer links were not checked over HTTPS. Vercel issues it by
-  itself; I tried to ask it to issue one now (`issue_cert`) and was not allowed to, so: look at the project's Domains page in the Vercel
-  dashboard (it says whether the certificate is pending, or why not), or give me the go-ahead to request it. Then check the Download link and the
-  footer links. [S]
 
 ## F. Found, and what was decided
 
@@ -114,6 +109,11 @@ your DNS) or a phone setting that I do not change.
 Before anyone else signs in:
 
 - **A1 step 3. The mail text of the sign-in code** [S]: needs O4. [04 A1]
+- **W1. The website's Download link after a release** [S]: the site looks up the newest installer when it is built, so after a release it
+  still offers the old one until it is redeployed. Fix: **you** make a deploy hook in the Vercel project (Settings, Git, Deploy Hooks) and
+  store its address as a secret of the app repository (never in chat or the repo); **me:** a small workflow in the app repository that posts
+  to the hook when a release is published (`on: release: published`). Until then, redeploy by hand after each release (Vercel dashboard,
+  Redeploy, or an empty commit on `main` of the website repository). [S]
 
 Wave 3:
 
@@ -217,5 +217,5 @@ on 2026-12-03, so look again at what exists then.
   `android-check@graphene.test`, with their users in `neon_auth.user`) are from the first tests with made-up addresses: remove them too. The
   rows of `sync.deleted_users` (one per deleted account) are forgotten by the next account delete after a day; nothing to do.
 - **Release page:** only real releases and their tags; no draft left over.
-- **Vercel and Resend:** the website serves the real policy and terms (O2), not the placeholders; no test key or test address remains in
-  either dashboard.
+- **Vercel and Resend:** no test key or test address remains in either dashboard; the website's GitHub repository and its Vercel
+  deployments are the real ones.
