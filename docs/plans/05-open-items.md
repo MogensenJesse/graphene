@@ -6,8 +6,8 @@ unused pictures) were built, and updated the same day after they were checked on
 Item ids (V24, A2, K1...) are kept so the plans and `AGENTS.md` can still point here.
 
 **Where things stand:** v1.10.0 is released and live. P1, P2, C2 and P3 are built, tested (tsc, Biome, 581 tests, the Rust tests, the
-SQL tests on a branch) and were run on the Windows debug build and the emulator against the real server on 2026-12-04 (below), but are
-**not committed**. Migration 007 (P3) is already applied to `main`; it does not change what v1.10.0 does.
+SQL tests on a branch) and were run on the Windows debug build and the emulator against the real server on 2026-12-04 (below). They are
+committed on the branch `ccr-e5d99dda-20d9kw` (`626d767` the code, `6e5cebd` the docs) and **not pushed**. Migration 007 (P3) is already applied to `main`; it does not change what v1.10.0 does.
 
 **Checked on two devices, 2026-12-04** (a throwaway paid account; the emulator and the Windows debug build): V26 folder ids (a folder renamed
 on one device arrives on the other as a directory rename with its notes; the same folder renamed differently on both while one was offline
@@ -47,9 +47,9 @@ Needs your go-ahead for each of: the commit, the push, the tag. Nothing is pushe
 shares one stored sign-in, so the debug build of the two-device checks never ran against your real account: until the phone and the
 desktop are updated together (F12), do not run a new build against it.
 
-- **Commit.** The working tree holds P2, P1, C2 and P3 and their doc edits (about 40 files; they share `types.ts`, `fakeServer.ts`, `service.ts`
-  and `AGENTS.md`, so splitting them into separate commits is done by hand). Run `detect-changes` again first: it reported critical risk
-  on 2026-12-04, because P1 changes the sync format.
+- **Commit: done** (2026-12-04, as two commits, the code and the docs; one commit for the four features because they share `types.ts`,
+  `fakeServer.ts`, `service.ts` and `payload.ts`). `detect-changes` reported critical risk before it, because P1 changes the sync format;
+  the new files were probably not in the index. What is left of this step is the push and the tag, each on your go-ahead, and merging the branch.
 - **F12. Update both devices together.** A build with folder ids and one from before cannot share an account: the old one makes a directory
   named after each id and sends the ids back as paths (nothing is lost, but the folders look wrong on that device, and the other devices
   ignore the entries it sends). Install the new build on the phone and the desktop, and sync neither in between. The first sync with the new
