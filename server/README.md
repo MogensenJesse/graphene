@@ -12,7 +12,7 @@ functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete
 `list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing) is written and tried on a branch, **not applied to `main`**. **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
 
@@ -49,8 +49,15 @@ invitation.
 as made-up users (a stranger, an editor, a free account, a lapsed owner, an address that is someone else's), PT410 against PT403, the limits and
 their reset, expiry, a member's push and who pays for it, stopping and the storage given back, `delete_account` with and without another member
 in a share, and who may call the functions and read the tables; then the whole of `tests/sync.test.sql` again, which passed with 008. The bodies of
-the twelve functions on the branch were compared with the file (whitespace and comments aside). Not done: applying 008 to `main`, the Data API's
-schema cache after it (`update_data_api`, see above), the invite mail function in the website's project, and everything in the app.
+the twelve functions on the branch were compared with the file (whitespace and comments aside).
+
+**Applied to `main` on 2026-12-07** (the owner said go), in one transaction (all or nothing), when `main` had 6 accounts, 4 vaults, no share and no member but an owner. Checked
+there: the twelve functions equal the file; only `authenticated` can call the eleven (`require_member` is internal, as before); the two new tables are closed (RLS on, no
+grant); every account's `used_bytes` still equals `recount`; the vaults are unchanged. Then `update_data_api` with the settings it had (`db_schemas: ["public"]`), and through
+the Data API as the test account `delivered@resend.dev` (signed in by the real flow, read-only calls): `list_invites` 200 `[]`, `list_members`, `invite` and `stop_sharing` on
+a scope that is not there PT403, `sent_invite` PT404, and `ensure_profile` and `list_scopes` as before. The very first call after the cache refresh, `ensure_profile`,
+answered PT401 once; the same call 4 more times, with a new sign-in, was fine, so it was taken for the Data API warming up; if a sign-in ever shows "signed out" right
+after a Data API settings change, that is the likely cause. Not done: the invite mail function in the website's project, and everything in the app.
 
 ## Unused images (migration 007, plan 05 P3)
 
