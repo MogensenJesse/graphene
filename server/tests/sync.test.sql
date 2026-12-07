@@ -1,5 +1,5 @@
 -- server/tests/sync.test.sql
--- Tests of the sync functions (migrations 001 to 007). Run it on a Neon BRANCH of the project, never on main by hand:
+-- Tests of the sync functions (migrations 001 to 007; sharing, 008, is tested by share.test.sql). Run it on a Neon BRANCH of the project, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/sync.test.sql
 --

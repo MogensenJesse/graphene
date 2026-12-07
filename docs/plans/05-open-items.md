@@ -66,8 +66,10 @@ the repo). **Me:** the function, the webhook setting in Neon, and a test with `d
 
 In this order. The website's `api/` function folder is shared with step 2.
 
-1. **D1. Invites and members** [M], migration 008 (005 is C5, 006 is C3, 007 is P3), plus the invite mail from the Vercel function. Must
-   stop an account delete while another member is in a vault (`delete_account` already answers PT409). [04 D1]
+1. **D1. Invites and members** [M], migration 008 (005 is C5, 006 is C3, 007 is P3), plus the invite mail from the Vercel function. **The SQL is
+   written and tried on a branch (2026-12-07, `server/migrations/008_sharing.sql`, `server/tests/share.test.sql`) but not applied to `main`:** it needs
+   your go-ahead. Left: applying it, the invite mail function (Resend key and wording, with step 2) and the app's calls (D3). An account delete
+   with another member in a vault is refused (PT409) and tested. [04 D1]
 2. **The D2 spike: the partition.** [04 D2]
 3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
 4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
