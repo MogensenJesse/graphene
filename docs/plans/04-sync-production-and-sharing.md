@@ -419,11 +419,10 @@ awake about half the time, not never.
 Sharing adds a second kind of scope (`share`) that the schema already has: `scopes.kind`, `members(role owner|editor)` [C]. What it
 needs is invites, mounting on the device, a UI, and the rename that makes "shared" mean sharing with people.
 
-### D1. Server: invites and members (M) — the SQL is written and tried on a branch (migration 008, 2026-12-07), not applied; the mail function and the app are open
+### D1. Server: invites and members (M) — the SQL is done and applied to `main` (migration 008, 2026-12-07); the mail function and the app are open
 Built 2026-12-07 as `server/migrations/008_sharing.sql` (the number 005 below is old) with `server/tests/share.test.sql`; what it does and how it was tried is in `server/README.md`, "Sharing". Differences from the list below: `cancel_invite` was added (an invitation to a wrong address must be
 takeable back), an open invitation lives 30 days, the limits are 20 a day per owner and 3 a day per address from any owner (PT429), at most 20 shares per owner, `sent_invite(id)` gives
-`{ email, share, from }` for the mail function, and `list_members` shows the addresses and the open invitations to the owner only. Left: apply 008 to `main` (and refresh the Data
-API's schema cache), `api/invite` in the website project (needs the Resend key as a Vercel variable and the owner's wording, like A1 step 3), the app's calls (D3).
+`{ email, share, from }` for the mail function, and `list_members` shows the addresses and the open invitations to the owner only. Applied to `main` the same day and checked through the Data API (`server/README.md`). Left: `api/invite` in the website project (needs the Resend key as a Vercel variable and the owner's wording, like A1 step 3), the app's calls (D3).
 - Table `sync.invites(id, scope_id, email, role, invited_by, created_at)`; at most one open invite per scope and email.
 - Functions (all `security definer`, `search_path = ''`, same error codes):
   `create_share(name)` (owner's plan gates it, as `create_vault` does), `invite(scope, email)`, `list_invites()` (invites for the
