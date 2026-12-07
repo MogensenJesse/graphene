@@ -64,7 +64,6 @@
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://ep-spring-fog-bgyq4f3j.neonauth.c-9.eu-central-1.aws.neon.tech/*" },
         { "url": "https://ep-spring-fog-bgyq4f3j.apirest.c-9.eu-central-1.aws.neon.tech/*" }
       ]
     },
