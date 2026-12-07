@@ -136,7 +136,8 @@ host were all blocked) and blocked nothing the app needs (Settings, a note with 
 violation event, no console line); then, with the entry removed, a sign-in as `delivered@resend.dev` wrote an entry of the same shape as yours
 (UTF-16 JSON `{cookie, userId, email}`, same type, persistence and user), a restart stayed signed in, a vault synced (revision 2 after an outside
 edit), and the copy delete and Sign out left no entry. Not run: a revoked session refused live (the Rust test covers it), and a locked or broken
-store on a real device. Found: your older session got 403 "Session is not fresh" from `list-sessions` (plan 05, K6), which is not new.
+store on a real device. Found: your older session got 403 "Session is not fresh" from `list-sessions`, which is not new (Neon Auth wants a sign-in less than a day
+old for the device calls); the Account panel now says to sign out and in again, checked on the Windows build with your stored session.
 
 ### A3. Storage limit per account (M) — server side done 2026-12-01 (migration 002), app side partly
 The schema caps one payload (6 MB) and one image (8 MB) but not an account's total, and `doc_revs` keeps up to 30 old copies of every
