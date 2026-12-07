@@ -1,26 +1,17 @@
 // src/lib/sync/neonClient.test.ts
-// The sign-in client and the server wrapper over a scripted `fetch`: no network.
+// The short-token cache and the server wrapper over a scripted `fetch`: no network. The sign-in itself is in Rust (src-tauri/src/auth.rs,
+// tested there against a local server); the commands that reach it are in account.test.ts.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { ApiError, createApi } from "./neonApi";
 import {
-  AUTH_URL,
-  AuthError,
-  cookieFrom,
-  deviceName,
   type Http,
   jwtExpiry,
-  listDevices,
-  type Session,
   SessionExpired,
-  sendCode,
-  signOutOthers,
   tokenSource,
-  verifyCode,
   withTimeout,
 } from "./neonAuth";
 
-const COOKIE = "__Secure-neon-auth.session_token";
 const reply = (
   body: unknown,
   status = 200,
@@ -51,144 +42,61 @@ function scripted(...answers: (Response | Error)[]) {
   return { http, calls };
 }
 
-test("the session cookie is found in the Set-Cookie header, however it is joined", () => {
-  const value = "abc.def%2Bxyz%3D";
-  assert.equal(
-    cookieFrom(
-      reply("", 200, {
-        "set-cookie": `${COOKIE}=${value}; Max-Age=604800; Path=/; HttpOnly; Secure`,
-      }),
-    ),
-    `${COOKIE}=${value}`,
-  );
-  assert.equal(
-    cookieFrom(reply("", 200, { "set-cookie": "other=1; Path=/" })),
-    null,
-  );
-  assert.equal(cookieFrom(reply("")), null);
-});
-
 test("a JWT's expiry is read, and a bad one has none", () => {
   assert.equal(jwtExpiry(jwt(1000)), 1_000_000);
   assert.equal(jwtExpiry("nonsense"), 0);
 });
 
-test("sending a code, and what a refusal says", async () => {
-  const ok = scripted(reply({ success: true }));
-  await sendCode(ok.http, "a@b.c");
-  assert.equal(ok.calls[0].url, `${AUTH_URL}/email-otp/send-verification-otp`);
-  assert.deepEqual(JSON.parse(ok.calls[0].init?.body ?? ""), {
-    email: "a@b.c",
-    type: "sign-in",
-  });
-  await assert.rejects(
-    sendCode(scripted(reply({}, 429)).http, "a@b.c"),
-    /Too many tries/,
-  );
-  await assert.rejects(
-    sendCode(scripted(reply({ message: "Invalid email" }, 400)).http, "x"),
-    /Invalid email/,
-  );
-});
-
-test("signing in gives the cookie and who it is for; a wrong code is said plainly", async () => {
-  const good = scripted(
-    reply({ token: "t", user: { id: "u1", email: "a@b.c" } }, 200, {
-      "set-cookie": `${COOKIE}=v1; Path=/`,
-    }),
-  );
-  assert.deepEqual(await verifyCode(good.http, "a@b.c", " 123456 "), {
-    cookie: `${COOKIE}=v1`,
-    userId: "u1",
-    email: "a@b.c",
-  });
-  assert.equal(JSON.parse(good.calls[0].init?.body ?? "").otp, "123456");
-  await assert.rejects(
-    verifyCode(
-      scripted(reply({ message: "Invalid OTP" }, 400)).http,
-      "a@b.c",
-      "000000",
-    ),
-    /wrong or has expired/,
-  );
-  // a 200 without a cookie is not a sign-in
-  await assert.rejects(
-    verifyCode(scripted(reply({ user: { id: "u1" } })).http, "a@b.c", "1"),
-    AuthError,
-  );
-});
-
-const session: Session = {
-  cookie: `${COOKIE}=v1`,
-  userId: "u1",
-  email: "a@b.c",
-};
-
-test("the token is kept until a minute before it ends, then bought again with the cookie", async () => {
+test("the token is kept until a minute before it ends, then asked for again", async () => {
   let clock = 1_000_000;
-  const s = scripted(
-    reply({ token: jwt(1_000_000 / 1000 + 900) }),
-    reply({ token: jwt(1_000_000 / 1000 + 1800) }),
-  );
+  const answers = [jwt(1_000_000 / 1000 + 900), jwt(1_000_000 / 1000 + 1800)];
+  let asked = 0;
   const src = tokenSource(
-    s.http,
-    () => session,
+    async () => {
+      asked++;
+      return answers.shift() as string;
+    },
     () => {},
     () => clock,
   );
   const first = await src.token();
   assert.equal(await src.token(), first); // cached
-  assert.equal(s.calls.length, 1);
-  assert.equal(s.calls[0].init?.headers?.Cookie, session.cookie);
+  assert.equal(asked, 1);
   clock += 850_000; // 50 s left
   assert.notEqual(await src.token(), first);
-  assert.equal(s.calls.length, 2);
+  assert.equal(asked, 2);
 });
 
 test("two calls at once share one request, and forget drops the token", async () => {
-  const s = scripted(
-    reply({ token: jwt(9_999_999_999) }),
-    reply({ token: jwt(9_999_999_998) }),
-  );
+  const answers = [jwt(9_999_999_999), jwt(9_999_999_998)];
+  let asked = 0;
   const src = tokenSource(
-    s.http,
-    () => session,
+    async () => {
+      asked++;
+      return answers.shift() as string;
+    },
     () => {},
   );
   const [a, b] = await Promise.all([src.token(), src.token()]);
   assert.equal(a, b);
-  assert.equal(s.calls.length, 1);
+  assert.equal(asked, 1);
   src.forget();
   assert.notEqual(await src.token(), a);
 });
 
-test("a renewed cookie is kept; a cookie the server refuses ends the session", async () => {
-  let kept: Session | null = session;
-  const s = scripted(
-    reply({ token: jwt(9_999_999_999) }, 200, {
-      "set-cookie": `${COOKIE}=v2; Path=/`,
-    }),
-    reply({ message: "Unauthorized" }, 401),
-  );
+test("a session that is over is told to onExpired; another failure is not, and a later call asks again", async () => {
+  let expired = 0;
+  const failures = [new SessionExpired(), new Error("offline")];
   const src = tokenSource(
-    s.http,
-    () => kept,
-    (n) => (kept = n),
+    async () => {
+      throw failures.shift();
+    },
+    () => expired++,
   );
-  await src.token();
-  assert.equal(kept?.cookie, `${COOKIE}=v2`);
-  src.forget();
   await assert.rejects(src.token(), SessionExpired);
-  assert.equal(kept, null);
-  // with no session there is nothing to ask
-  await assert.rejects(
-    tokenSource(
-      s.http,
-      () => null,
-      () => {},
-    ).token(),
-    SessionExpired,
-  );
+  assert.equal(expired, 1);
+  await assert.rejects(src.token(), /offline/);
+  assert.equal(expired, 1);
 });
 
 const tokenOf = () => ({ token: async () => "jwt1", forgot: 0 });
@@ -399,81 +307,4 @@ test("head asks for the vault's newest seq and nothing else", async () => {
   assert.deepEqual(JSON.parse(s.calls[0].init?.body ?? ""), {
     p_scope: "scope-1",
   });
-});
-
-test("signing in names the device in the user agent the server keeps", async () => {
-  const s = scripted(
-    reply({ user: { id: "u1", email: "a@b.c" } }, 200, {
-      "set-cookie": `${COOKIE}=v1; Path=/`,
-    }),
-  );
-  await verifyCode(s.http, "a@b.c", "123456", "Android");
-  assert.equal(s.calls[0].init?.headers?.["User-Agent"], "Graphene (Android)");
-  assert.equal(deviceName("Graphene (Android)"), "Android");
-  // a sign-in from before names, a missing agent and one that only looks alike
-  assert.equal(deviceName("tauri-plugin-http/2.9.0"), "Another device");
-  assert.equal(deviceName(null), "Another device");
-  assert.equal(deviceName("Graphene ()"), "Another device");
-});
-
-test("the devices are listed newest first, with this one marked and no token in the list", async () => {
-  const own: Session = { ...session, cookie: `${COOKIE}=tok2.sig%3D` };
-  const s = scripted(
-    reply([
-      {
-        token: "tok1",
-        userAgent: "Graphene (Windows)",
-        createdAt: "2026-12-01T10:00:00.000Z",
-      },
-      {
-        token: "tok2",
-        userAgent: "Graphene (Android)",
-        createdAt: "2026-12-04T10:00:00.000Z",
-      },
-      { token: "tok3", userAgent: "tauri-plugin-http/2.9.0" },
-    ]),
-  );
-  const list = await listDevices(s.http, own);
-  assert.deepEqual(list, [
-    {
-      name: "Android",
-      signedInAt: Date.parse("2026-12-04T10:00:00Z"),
-      current: true,
-    },
-    {
-      name: "Windows",
-      signedInAt: Date.parse("2026-12-01T10:00:00Z"),
-      current: false,
-    },
-    { name: "Another device", signedInAt: 0, current: false },
-  ]);
-  assert.equal(s.calls[0].url, `${AUTH_URL}/list-sessions`);
-  assert.equal(s.calls[0].init?.headers?.Cookie, own.cookie);
-  assert.ok(!JSON.stringify(list).includes("tok"));
-  // an answer that is not a list is no devices, a refused cookie is a sign-out
-  assert.deepEqual(await listDevices(scripted(reply({})).http, own), []);
-  await assert.rejects(
-    listDevices(scripted(reply({ message: "Unauthorized" }, 401)).http, own),
-    SessionExpired,
-  );
-  await assert.rejects(
-    listDevices(scripted(reply({ message: "boom" }, 500)).http, own),
-    /Could not list your devices: boom/,
-  );
-});
-
-test("signing out the other devices asks the server with this session's cookie", async () => {
-  const s = scripted(reply({ status: true }));
-  await signOutOthers(s.http, session);
-  assert.equal(s.calls[0].url, `${AUTH_URL}/revoke-other-sessions`);
-  assert.equal(s.calls[0].init?.method, "POST");
-  assert.equal(s.calls[0].init?.headers?.Cookie, session.cookie);
-  await assert.rejects(
-    signOutOthers(scripted(reply({}, 401)).http, session),
-    SessionExpired,
-  );
-  await assert.rejects(
-    signOutOthers(scripted(reply({}, 503)).http, session),
-    /Could not sign out the other devices/,
-  );
 });

@@ -1,15 +1,38 @@
 // src/lib/sync/account.test.ts
-// Where the sync session is kept: the credential store, with an old localStorage copy moved over, or localStorage where there is no store.
-import { afterEach, expect, test, vi } from "vitest";
-import type { SessionStore } from "./account";
+// The wiring between the page and Rust (src-tauri/src/auth.rs, tested there against a local server): which command each step calls, what
+// the page keeps (who is signed in, never a cookie) and what a failure of a command turns into.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const KEY = "graphene.syncSession";
-const SESSION = {
-  cookie: "__Secure-neon-auth.session_token=abc",
-  userId: "u1",
-  email: "a@b.test",
-};
-const TEXT = JSON.stringify(SESSION);
+const WHO = { userId: "u1", email: "a@b.test" };
+const host = vi.hoisted(() => ({
+  calls: [] as { command: string; args?: Record<string, unknown> }[],
+  // What Rust answers: a value, or a thrown failure as Tauri hands it to the page (the serialized `AuthError`)
+  answer: (_command: string, _args?: Record<string, unknown>): unknown => null,
+  fetches: [] as { url: string; headers: Record<string, string> }[],
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: async (command: string, args?: Record<string, unknown>) => {
+    host.calls.push({ command, args });
+    return host.answer(command, args);
+  },
+}));
+// The Data API call that follows a sign-in
+vi.mock("@tauri-apps/plugin-http", () => ({
+  fetch: async (url: string, init?: { headers?: Record<string, string> }) => {
+    host.fetches.push({ url, headers: init?.headers ?? {} });
+    return new Response(
+      JSON.stringify({
+        user_id: "u1",
+        tier: "paid",
+        used_bytes: 1,
+        quota_bytes: 2,
+      }),
+    );
+  },
+}));
+
+const commands = () => host.calls.map((c) => c.command);
 
 function stubStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -21,119 +44,178 @@ function stubStorage(initial: Record<string, string> = {}) {
   return data;
 }
 
-/** A credential store in memory; `broken` fails every call (a platform without one), `failSet` only the writes. */
-function memoryStore(
-  text: string | null = null,
-  { broken = false, failSet = false } = {},
-) {
-  const held = { text, calls: [] as string[] };
-  const store: SessionStore = {
-    get: async () => {
-      if (broken) throw new Error("no credential store");
-      held.calls.push("get");
-      return held.text;
-    },
-    set: async (next) => {
-      if (broken || failSet) throw new Error("cannot write");
-      held.calls.push("set");
-      held.text = next;
-    },
-    clear: async () => {
-      if (broken) throw new Error("no credential store");
-      held.calls.push("clear");
-      held.text = null;
-    },
-  };
-  return { store, held };
+// A fresh import is a restart of the app
+async function startApp() {
+  vi.resetModules();
+  return import("./account");
 }
 
-// A fresh import is a restart of the app
-async function startApp(store: SessionStore) {
-  vi.resetModules();
-  const account = await import("./account");
-  account.storeForTests(store);
-  return account;
-}
+beforeEach(() => {
+  host.calls = [];
+  host.fetches = [];
+  host.answer = () => null;
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("a session in the credential store is the signed-in account after a start", async () => {
+test("who is signed in comes from Rust after a start, and the page has no cookie", async () => {
   const data = stubStorage();
-  const { store } = memoryStore(TEXT);
-  const account = await startApp(store);
-  expect(account.getSession()).toBeNull(); // until it is read
+  host.answer = (command) => (command === "auth_session" ? WHO : null);
+  const account = await startApp();
+  expect(account.getSession()).toBeNull(); // until it is asked
   await account.loadSession();
-  expect(account.getSession()).toEqual(SESSION);
-  expect(data.get(KEY)).toBeUndefined();
+  expect(account.getSession()).toEqual(WHO);
+  expect(commands()).toEqual(["auth_session"]);
+  expect(JSON.stringify([account.getSession(), [...data]])).not.toMatch(
+    /cookie|session_token/,
+  );
 });
 
-test("a session an earlier version left in localStorage moves to the credential store", async () => {
-  const data = stubStorage({ [KEY]: TEXT });
-  const { store, held } = memoryStore();
-  const account = await startApp(store);
-  await account.loadSession();
-  expect(account.getSession()).toEqual(SESSION);
-  expect(held.text).toBe(TEXT);
-  expect(data.get(KEY)).toBe(""); // no cookie is left in the page's storage
-});
-
-test("when the credential store cannot take the old session it stays in localStorage", async () => {
-  const data = stubStorage({ [KEY]: TEXT });
-  const { store } = memoryStore(null, { failSet: true });
-  const account = await startApp(store);
-  await account.loadSession();
-  expect(account.getSession()).toEqual(SESSION);
-  expect(data.get(KEY)).toBe(TEXT);
-});
-
-test("without a credential store the session is read from and written to localStorage as before", async () => {
-  const data = stubStorage();
-  const { store } = memoryStore(null, { broken: true });
-  const account = await startApp(store);
-  account.useHttpForTests(async () => new Response("{}")); // also forgets any session
-  data.set(KEY, TEXT);
-  await account.loadSession();
-  expect(account.getSession()).toEqual(SESSION);
-  await account.leave();
-  expect(account.getSession()).toBeNull();
-  expect(data.get(KEY)).toBe("");
-});
-
-test("signing out empties the credential store, and a restart finds nobody signed in", async () => {
-  stubStorage();
-  const { store, held } = memoryStore(TEXT);
-  const account = await startApp(store);
-  account.useHttpForTests(async () => new Response("{}"));
-  await account.loadSession();
-  const told: (typeof SESSION | null)[] = [];
-  account.subscribeSession(() => told.push(account.getSession()));
-  await account.leave();
-  await vi.waitFor(() => expect(held.text).toBeNull());
-  expect(held.calls).toContain("clear");
-  expect(told).toEqual([null]);
-
-  const again = await startApp(store);
-  await again.loadSession();
-  expect(again.getSession()).toBeNull();
-});
-
-test("a session the server refuses when the devices are listed signs this device out", async () => {
-  stubStorage();
-  const { store, held } = memoryStore(TEXT);
-  const account = await startApp(store);
-  const asked: string[] = [];
-  account.useHttpForTests(async (url) => {
-    asked.push(url);
-    return new Response("{}", { status: 401 });
+test("a command that cannot answer is nobody signed in, and a cookie an early build left in localStorage is emptied", async () => {
+  const key = "graphene.syncSession";
+  const data = stubStorage({
+    [key]: '{"cookie":"__Secure-neon-auth.session_token=abc"}',
   });
+  host.answer = () => {
+    throw new Error("no credential store");
+  };
+  const account = await startApp();
   await account.loadSession();
+  expect(account.getSession()).toBeNull();
+  expect(data.get(key)).toBe("");
+});
+
+test("signing in gives Rust the email and the code, keeps only who it is, and then asks the server with a token from Rust", async () => {
+  stubStorage();
+  host.answer = (command) =>
+    command === "auth_sign_in"
+      ? WHO
+      : command === "auth_token"
+        ? "jwt-from-rust"
+        : null;
+  const account = await startApp();
+  const told: unknown[] = [];
+  account.subscribeSession(() => told.push(account.getSession()));
+  expect(await account.signIn(" a@b.test ", "123456")).toBe("paid");
+  expect(host.calls[0]).toEqual({
+    command: "auth_sign_in",
+    args: { email: " a@b.test ", code: "123456" },
+  });
+  expect(account.getSession()).toEqual(WHO);
+  expect(told).toEqual([WHO]);
+  expect(host.fetches).toHaveLength(1);
+  expect(host.fetches[0].url).toMatch(/\/rpc\/ensure_profile$/);
+  expect(host.fetches[0].headers.Authorization).toBe("Bearer jwt-from-rust");
+});
+
+test("a failure of a command turns into the page's own errors", async () => {
+  stubStorage();
+  const account = await startApp();
+  const { AuthError, SessionExpired } = await import("./neonAuth");
+  host.answer = () => {
+    throw {
+      kind: "auth",
+      message: "That code is wrong or has expired.",
+      status: 400,
+    };
+  };
+  const wrong = await account.signIn("a@b.test", "0").catch((e) => e);
+  expect(wrong).toBeInstanceOf(AuthError);
+  expect(wrong).not.toBeInstanceOf(SessionExpired);
+  expect(wrong.message).toBe("That code is wrong or has expired.");
+  expect(wrong.status).toBe(400);
+  host.answer = () => {
+    throw { kind: "expired" };
+  };
+  expect(await account.requestCode("a@b.test").catch((e) => e)).toBeInstanceOf(
+    SessionExpired,
+  );
+  // a call that got no answer is a plain error, which the sync words as "could not reach"
+  host.answer = () => {
+    throw { kind: "network", message: "error sending request" };
+  };
+  const offline = await account.requestCode("a@b.test").catch((e) => e);
+  expect(offline).not.toBeInstanceOf(AuthError);
+  expect(offline.message).toBe("error sending request");
+});
+
+test("signing out drops the session here at once and then tells Rust", async () => {
+  stubStorage();
+  let release = () => {};
+  host.answer = (command) =>
+    command === "auth_session"
+      ? WHO
+      : command === "auth_sign_out"
+        ? new Promise<void>((resolve) => {
+            release = resolve;
+          })
+        : null;
+  const account = await startApp();
+  await account.loadSession();
+  const told: unknown[] = [];
+  account.subscribeSession(() => told.push(account.getSession()));
+  const leaving = account.leave();
+  expect(account.getSession()).toBeNull(); // before Rust, and the server, have answered
+  expect(told).toEqual([null]);
+  expect(commands()).toEqual(["auth_session", "auth_sign_out"]);
+  release();
+  await leaving;
+});
+
+test("the devices come back newest first, and a session the server refuses signs this device out", async () => {
+  stubStorage();
+  host.answer = (command) =>
+    command === "auth_session"
+      ? WHO
+      : command === "auth_devices"
+        ? [
+            {
+              name: "Windows",
+              createdAt: "2026-12-01T10:00:00.000Z",
+              current: false,
+            },
+            {
+              name: "Android",
+              createdAt: "2026-12-04T10:00:00.000Z",
+              current: true,
+            },
+            { name: "Another device", createdAt: null, current: false },
+          ]
+        : null;
+  const account = await startApp();
+  await account.loadSession();
+  expect(await account.devices()).toEqual([
+    {
+      name: "Android",
+      signedInAt: Date.parse("2026-12-04T10:00:00Z"),
+      current: true,
+    },
+    {
+      name: "Windows",
+      signedInAt: Date.parse("2026-12-01T10:00:00Z"),
+      current: false,
+    },
+    { name: "Another device", signedInAt: 0, current: false },
+  ]);
+
+  host.answer = () => {
+    throw { kind: "expired" };
+  };
   await expect(account.devices()).rejects.toThrow(/signed out/);
   expect(account.getSession()).toBeNull();
-  await vi.waitFor(() => expect(held.text).toBeNull());
-  expect(asked).toEqual([expect.stringMatching(/\/list-sessions$/)]);
   // with nobody signed in there is nothing to ask
+  const before = host.calls.length;
   await expect(account.leaveOthers()).rejects.toThrow(/signed out/);
-  expect(asked).toHaveLength(1);
+  expect(host.calls).toHaveLength(before);
+});
+
+test("signing out the other devices is one command", async () => {
+  stubStorage();
+  host.answer = (command) => (command === "auth_session" ? WHO : null);
+  const account = await startApp();
+  await account.loadSession();
+  await account.leaveOthers();
+  expect(commands()).toEqual(["auth_session", "auth_sign_out_others"]);
 });
