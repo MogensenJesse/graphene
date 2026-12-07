@@ -211,6 +211,26 @@ test("the devices come back newest first, and a session the server refuses signs
   expect(host.calls).toHaveLength(before);
 });
 
+test("a sign-in too old for the device calls keeps the session and says what to do", async () => {
+  stubStorage();
+  host.answer = (command) => {
+    if (command === "auth_session") return WHO;
+    throw { kind: "notFresh" };
+  };
+  const account = await startApp();
+  const { AuthError, SessionNotFresh } = await import("./neonAuth");
+  await account.loadSession();
+  const refused = await account.devices().catch((e) => e);
+  expect(refused).toBeInstanceOf(SessionNotFresh);
+  // an AuthError, so the panel shows its sentence like any other
+  expect(refused).toBeInstanceOf(AuthError);
+  expect(refused.message).toMatch(/sign out, then sign in again/);
+  expect(await account.leaveOthers().catch((e) => e)).toBeInstanceOf(
+    SessionNotFresh,
+  );
+  expect(account.getSession()).toEqual(WHO); // still signed in
+});
+
 test("signing out the other devices is one command", async () => {
   stubStorage();
   host.answer = (command) => (command === "auth_session" ? WHO : null);

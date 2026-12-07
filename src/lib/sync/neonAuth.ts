@@ -54,8 +54,21 @@ export class SessionExpired extends AuthError {
 }
 
 /**
+ * The session is valid but too old for the device calls (Neon Auth wants a sign-in less than a day old for them): it is kept, and signing
+ * out and in again makes them work.
+ */
+export class SessionNotFresh extends AuthError {
+  constructor() {
+    super(
+      "This sign-in is more than a day old, so the device list and signing out the other devices need a new one: sign out, then sign in again.",
+      403,
+    );
+  }
+}
+
+/**
  * What a command that failed rejects with (`AuthError` in auth.rs): a sentence from the server or from the sign-in steps, a session that
- * is over (already cleared there), or a call that got no answer, which stays a plain error for `explain` to word.
+ * is over (already cleared there), one too old for the device calls, or a call that got no answer, which stays a plain error for `explain` to word.
  */
 function fromRust(err: unknown): unknown {
   const e = err as {
@@ -64,6 +77,7 @@ function fromRust(err: unknown): unknown {
     status?: unknown;
   } | null;
   if (e?.kind === "expired") return new SessionExpired();
+  if (e?.kind === "notFresh") return new SessionNotFresh();
   if (e?.kind === "auth")
     return new AuthError(
       String(e.message),

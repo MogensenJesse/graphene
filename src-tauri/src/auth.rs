@@ -64,13 +64,15 @@ pub struct Device {
 }
 
 /// What a failed call tells the page. `Auth` has a sentence the person can read (and the server's status, 0 when it was not an answer);
-/// `Expired` means the session is not valid any more (it is already cleared here): sign in again; `Network` is a call that did not get an
-/// answer.
+/// `Expired` means the session is not valid any more (it is already cleared here): sign in again; `NotFresh` means the session is valid
+/// but too old for what was asked (Better Auth wants a sign-in less than a day old for the device calls): it is kept, and a new sign-in
+/// makes the call work; `Network` is a call that did not get an answer.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AuthError {
     Auth { message: String, status: u16 },
     Expired,
+    NotFresh,
     Network { message: String },
 }
 
@@ -367,13 +369,20 @@ async fn fail(res: Response, doing: &str) -> AuthError {
     if status == 429 {
         return AuthError::auth("Too many tries. Wait a minute and try again.", 429);
     }
-    let message = res
+    let body = res
         .bytes()
         .await
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .and_then(|v| v.get("message")?.as_str().map(String::from))
-        .unwrap_or_default();
+        .unwrap_or(Value::Null);
+    let text = |key: &str| body.get(key).and_then(Value::as_str).unwrap_or_default();
+    let message = text("message");
+    if status == 403
+        && (text("code") == "SESSION_NOT_FRESH"
+            || message.eq_ignore_ascii_case("Session is not fresh"))
+    {
+        return AuthError::NotFresh;
+    }
     AuthError::auth(
         if message.is_empty() {
             format!("{doing} (error {status})")
@@ -1089,6 +1098,39 @@ mod tests {
         assert_eq!(
             server.asked[0].header("cookie"),
             format!("{COOKIE_NAME}=tok2.sig%3D")
+        );
+    }
+
+    #[test]
+    fn a_sign_in_too_old_for_the_device_calls_says_so_and_stays_signed_in() {
+        let store = signed_in("v1");
+        let (base, _) = serve(vec![
+            says(
+                403,
+                r#"{"code":"SESSION_NOT_FRESH","message":"Session is not fresh"}"#,
+            ),
+            says(403, r#"{"message":"Session is not fresh"}"#),
+            // another refusal with the same status is only a sentence
+            says(403, r#"{"message":"Forbidden"}"#),
+        ]);
+        let auth = auth_for(&base, &store);
+        run(async {
+            assert_eq!(auth.devices().await, Err(AuthError::NotFresh));
+            assert_eq!(auth.sign_out_others().await, Err(AuthError::NotFresh));
+            assert_eq!(
+                auth.devices().await,
+                Err(AuthError::auth(
+                    "Could not list your devices: Forbidden",
+                    403
+                ))
+            );
+        });
+        // the session is fine, only too old: it is not cleared, so a token still comes
+        assert!(auth.session().is_some());
+        assert_eq!(store.read_back(), Some(session_value("v1")));
+        assert_eq!(
+            serde_json::to_value(AuthError::NotFresh).unwrap(),
+            json!({ "kind": "notFresh" })
         );
     }
 
