@@ -36,7 +36,7 @@ Items the owner skipped are not listed.
 |---|---|---|---|
 | 1 | Update both of your devices to v1.11.0 together (F12) | you | the release is live (2026-12-07) |
 | 2 | A1 step 3: the text of the sign-in code mail | you and me | your wording; the Resend key set on Vercel |
-| 3 | Sharing: D1, D4, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 and 2 |
+| 3 | Sharing: D1, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 and 2 |
 | 4 | When payments start: what is left of O2 | you | the decision to charge |
 | 5 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
 | dated | V28: a real picture is collected | you and me | on or after 2027-01-03 |
@@ -68,11 +68,9 @@ In this order. The website's `api/` function folder is shared with step 2.
 
 1. **D1. Invites and members** [M], migration 008 (005 is C5, 006 is C3, 007 is P3), plus the invite mail from the Vercel function. Must
    stop an account delete while another member is in a vault (`delete_account` already answers PT409). [04 D1]
-2. **D4. Rename `shared` to `assistantAccess`** [S]: read either key, write both for good (an installed MCP bundle reads only `shared`);
-   the UI text stays "Share with AI assistants". Not started: the new name is nowhere in the code yet. [04 D4]
-3. **The D2 spike: the partition.** [04 D2]
-4. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
-5. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
+2. **The D2 spike: the partition.** [04 D2]
+3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
+4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
 
 ## 4. When payments start: what is left of O2
 

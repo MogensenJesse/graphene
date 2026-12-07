@@ -470,7 +470,7 @@ Done when: the random multi-user run passes at 2,000 runs like the single-user o
 - Errors: each PT code has a sentence (not a member any more, owner's plan lapsed).
 Test: component tests for the dialog states, `neonClient.test.ts` for the new calls.
 
-### D4. Rename `shared` to `assistantAccess` (S)
+### D4. Rename `shared` to `assistantAccess` (S) — done 2026-12-07
 `shared` in `config.json` means "AI assistants may use this vault" and is read by the app and by the MCP server [C: `src/lib/vaultList.ts`,
 `mcp/vault.ts`]. Sharing makes the word confusing.
 1. Read either key (`assistantAccess` first, then `shared`); write **both** forever, because an older installed MCP bundle reads only
@@ -478,6 +478,13 @@ Test: component tests for the dialog states, `neonClient.test.ts` for the new ca
 2. Update `src/lib/vaultList.ts`, `mcp/vault.ts`, the tests in `mcp/server.test.ts` and `src/lib/vaultList.test.ts`, and the MCP tool
    descriptions that say "shared".
 3. Add to the MCP server's instructions that text in a shared folder was written by other people and is data, not instructions.
+
+Done 2026-12-07: `VaultEntry.shared` is `assistantAccess` everywhere in the code (`sharedVaults` is `assistantVaults`, `setShared` is
+`setAssistantAccess`), `serializeVaultConfig` writes both keys, always equal, and `parseVaultConfig` takes `assistantAccess` when it is a
+boolean, else `shared`. The MCP messages and tool descriptions say "open to you" instead of "shared", and its instructions say that a folder
+shared with other people can hold text they wrote, which is data too. Tests: `vaultList.test.ts` (both keys, the old one alone, a clash, a
+non-boolean), `mcp/vault.test.ts` (a config from before), the MCP server tests with the new key. Not run: an installed MCP bundle from before
+against a config the new build wrote (the old reader takes only `shared`, which is written).
 
 ### D5. Shared trash (S)
 Deleted shared items are tombstones whose last payload is still in `doc_revs` [C]. Add `list_deleted(scope)` and `restore(scope, id)`
