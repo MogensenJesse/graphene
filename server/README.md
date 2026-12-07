@@ -8,12 +8,49 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 `migrations/NNN_name.sql`, applied in order to the project's database. Nothing runs them automatically: try a change on a Neon branch,
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
 functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete_account`, `list_scopes`, `pull`, `push`, `get_rev`,
-`list_revs`, `missing_blobs`, `put_blob`, `get_blob`, `collect_blobs`, `head`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
+`list_revs`, `missing_blobs`, `put_blob`, `get_blob`, `collect_blobs`, `head`, and since 008 `create_share`, `invite`, `sent_invite`, `cancel_invite`,
+`list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03), 007 (2026-12-04). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing) is written and tried on a branch, **not applied to `main`**. **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
+
+## Sharing (migration 008, plan 04 D1)
+
+A share is a scope of kind `share` (the table and the kind were there since 001). 008 adds `sync.invites` (an invitation is for an address; its
+state is open, accepted, declined or cancelled) and `sync.gone_members`, and eleven functions. **Who may do what:** only the owner invites
+(`invite`), takes an invitation back (`cancel_invite`, a wrong address), removes a member (`remove_member`) and ends the share
+(`stop_sharing`: the docs, kept versions, images and invitations are deleted, the storage goes back to the owner, and every member, the owner's
+other devices included, gets PT410). A member can `leave_share`; the owner cannot (PT409). Only the account whose sign-in address the
+invitation names (the `email` of the JWT, which a code proved) sees it (`list_invites`), accepts it (`accept_invite`, as an editor) or declines it
+(`decline_invite`); anyone else gets PT404, the same as for an id that is not there, so an id tells nothing. `list_members` gives the owner the
+members with their addresses and the open invitations; an editor gets the names (the part before the @) and no invitations.
+
+**Both pay.** `require_member`, which every call about a scope makes, now also refuses (PT402) a caller whose own plan is not paid, so a member
+needs a plan to sync a share and to accept an invitation, and the owner's plan keeps it alive. For a vault nothing changes (the caller is
+the owner). Leaving, declining, cancelling, removing and stopping need no plan. The owner pays for the storage of a share (the docs count on
+the owner's profile, as `push` already did), a member's profile is not charged. A lapsed owner still answers PT402 to the members; D7 will
+make it PT411.
+
+**PT410.** A member who was removed, who left, or whose share was stopped gets PT410 from every call about the share (`pull`, `push`, `head`,
+`list_members`, `leave_share`...), so the app can turn the folder into a plain local copy. `sync.gone_members` keeps the mark for 30 days
+(cleaned by `invite`); after that the call says PT403, which the app must take the same way. Accepting again clears the mark.
+
+**Abuse.** An invitation makes the website's function send a mail to an address someone else chose. At most 20 invitations a day per owner and 3
+a day per address from any owner (PT429, cancelled and decided ones count, so cancelling does not free the limit), only a paid owner can
+invite, at most 20 shares per owner (PT400), an open invitation lives 30 days (older ones are deleted by `invite`), and a second `invite` for an
+address that already has an open one gives the same id instead of an error, so a retry after a lost answer is harmless.
+`sent_invite(id)` is what the mail function calls with the inviter's token: it gives `{ email, share, from }` only to the one who made the
+invitation, only while it is open and under 10 minutes old (PT404 otherwise), so that function cannot be used to mail someone else's or an old
+invitation.
+
+**Tried** on the branch `scratch-p3-collect` (the old scratch branch, migrations 001 to 007 plus 008) with `tests/share.test.sql`: every rule above
+as made-up users (a stranger, an editor, a free account, a lapsed owner, an address that is someone else's), PT410 against PT403, the limits and
+their reset, expiry, a member's push and who pays for it, stopping and the storage given back, `delete_account` with and without another member
+in a share, and who may call the functions and read the tables; then the whole of `tests/sync.test.sql` again, which passed with 008. The bodies of
+the twelve functions on the branch were compared with the file (whitespace and comments aside). Not done: applying 008 to `main`, the Data API's
+schema cache after it (`update_data_api`, see above), the invite mail function in the website's project, and everything in the app.
 
 ## Unused images (migration 007, plan 05 P3)
 
@@ -85,8 +122,8 @@ account itself, `neon_auth."user"` (its sessions and linked accounts go by casca
 too). Afterwards the address signs up again as a new, empty, free account. **Neon Auth's own `delete-user` is switched off** (`POST
 /delete-user` answers 404 to a signed-in session, 2026-12-03, and the Neon tools have no setting for it), and the admin API needs a key the app
 must not hold, so the database function does it; its owner (`neondb_owner`) may delete from `neon_auth`. It does not touch the notes on the
-person's devices. A vault that other people are members of stops it with PT409 (`stop sharing your vaults first`; sharing is not built yet,
-the check is there for D1).
+person's devices. A vault that other people are members of stops it with PT409 (`stop sharing your vaults first`; shares exist since 008, and
+`tests/share.test.sql` checks it with a real member).
 
 A sign-in token lives 15 minutes, so a device that still holds one could call `ensure_profile` after the delete and make an empty profile
 with the address again. The id of a deleted account stays for a day in `sync.deleted_users` (no policies, like the other tables; every delete
@@ -193,6 +230,10 @@ Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothi
   set `enabled: true` again. Sharing (D1) depends on the email being proven by the code, which it now is.
 
 ## Tests
+
+`tests/share.test.sql` is the same kind of file for sharing (migration 008): run it on a branch that has 001 to 008, the same way, with its four helper
+functions and the `do` block as separate statements. It was run through the Neon tools on 2026-12-07 and passed; `tests/sync.test.sql` passed on the same
+branch afterwards.
 
 `tests/sync.test.sql` runs the functions as made-up users (it sets the same `request.jwt.claims` the Data API sets) and removes what it made.
 Run it on a **branch**, never by hand on `main`: make a branch of the project, apply the migrations to it, then run the file with

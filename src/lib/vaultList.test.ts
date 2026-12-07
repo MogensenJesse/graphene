@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import {
   addVault,
+  assistantVaults,
   checkNewVault,
   EMPTY_CONFIG,
   folderName,
@@ -12,15 +13,14 @@ import {
   renameVault,
   serializeVaultConfig,
   setActive,
-  setShared,
-  sharedVaults,
+  setAssistantAccess,
   type VaultConfig,
 } from "./vaultList";
 
-const vault = (path: string, name: string, shared = true) => ({
+const vault = (path: string, name: string, assistantAccess = true) => ({
   path,
   name,
-  shared,
+  assistantAccess,
 });
 
 const config = (
@@ -29,7 +29,7 @@ const config = (
 ): VaultConfig => ({ active, vaults, extra: {} });
 
 describe("parseVaultConfig", () => {
-  test("the old one-folder file becomes one shared vault", () => {
+  test("the old one-folder file becomes one vault open to assistants", () => {
     const parsed = parseVaultConfig({ vaultPath: "C:\\Users\\a\\Notes" });
     expect(parsed.vaults).toEqual([
       vault("C:\\Users\\a\\Notes", "Notes", true),
@@ -49,11 +49,38 @@ describe("parseVaultConfig", () => {
     expect(parsed.vaults).toEqual([vault("D:/a", "a")]);
   });
 
-  test("sharing is on unless it was switched off", () => {
+  test("assistant access is on unless it was switched off", () => {
     const parsed = parseVaultConfig({
-      vaults: [{ path: "D:/a" }, { path: "D:/b", shared: false }],
+      vaults: [{ path: "D:/a" }, { path: "D:/b", assistantAccess: false }],
     });
-    expect(parsed.vaults.map((v) => v.shared)).toEqual([true, false]);
+    expect(parsed.vaults.map((v) => v.assistantAccess)).toEqual([true, false]);
+  });
+
+  test("a file from before assistantAccess says it with `shared`", () => {
+    const parsed = parseVaultConfig({
+      vaults: [
+        { path: "D:/a", shared: false },
+        { path: "D:/b", shared: true },
+      ],
+    });
+    expect(parsed.vaults.map((v) => v.assistantAccess)).toEqual([false, true]);
+  });
+
+  test("assistantAccess wins over `shared` when both are there, and only a boolean counts", () => {
+    const parsed = parseVaultConfig({
+      vaults: [
+        { path: "D:/a", assistantAccess: false, shared: true },
+        { path: "D:/b", assistantAccess: true, shared: false },
+        { path: "D:/c", assistantAccess: "no", shared: false },
+        { path: "D:/d", assistantAccess: 0 },
+      ],
+    });
+    expect(parsed.vaults.map((v) => v.assistantAccess)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
   });
 
   test("the same folder written two ways is one vault", () => {
@@ -106,7 +133,17 @@ describe("serializeVaultConfig", () => {
     expect(again).toEqual(original);
   });
 
-  test("vaultPath is the open vault when it is shared", () => {
+  test("both keys are written and always agree, because an older MCP bundle reads only `shared`", () => {
+    const out = serializeVaultConfig(
+      config([vault("D:/a", "A"), vault("D:/b", "B", false)]),
+    );
+    expect(out.vaults).toEqual([
+      { path: "D:/a", name: "A", assistantAccess: true, shared: true },
+      { path: "D:/b", name: "B", assistantAccess: false, shared: false },
+    ]);
+  });
+
+  test("vaultPath is the open vault when it is open to assistants", () => {
     const out = serializeVaultConfig(
       config([vault("D:/a", "A"), vault("D:/b", "B")], "D:/b"),
     );
@@ -114,7 +151,7 @@ describe("serializeVaultConfig", () => {
     expect(out.active).toBe("D:/b");
   });
 
-  test("an older program is never handed a vault that is not shared", () => {
+  test("an older program is never handed a vault that assistants may not use", () => {
     const out = serializeVaultConfig(
       config([vault("D:/a", "A", false), vault("D:/b", "B")], "D:/a"),
     );
@@ -122,7 +159,7 @@ describe("serializeVaultConfig", () => {
     expect(out.vaultPath).toBe("D:/b");
   });
 
-  test("with nothing shared there is no vaultPath", () => {
+  test("with no vault open to assistants there is no vaultPath", () => {
     const out = serializeVaultConfig(config([vault("D:/a", "A", false)]));
     expect(out).not.toHaveProperty("vaultPath");
   });
@@ -135,7 +172,7 @@ describe("serializeVaultConfig", () => {
 describe("adding a vault", () => {
   const base = config([vault("D:/Notes", "Notes")]);
 
-  test("goes last, shared, and does not take over from the open one", () => {
+  test("goes last, open to assistants, and does not take over from the open one", () => {
     const result = addVault(base, "E:\\Work");
     if ("kind" in result) throw new Error("should have been added");
     expect(result.entry).toEqual(vault("E:\\Work", "Work", true));
@@ -224,9 +261,11 @@ describe("changing the list", () => {
     expect(moveVault(three, "D:/c", 1)).toBe(three);
   });
 
-  test("sharing and opening", () => {
-    expect(sharedVaults(three).map((v) => v.name)).toEqual(["A", "B"]);
-    expect(sharedVaults(setShared(three, "D:/c", true))).toHaveLength(3);
+  test("assistant access and opening", () => {
+    expect(assistantVaults(three).map((v) => v.name)).toEqual(["A", "B"]);
+    expect(
+      assistantVaults(setAssistantAccess(three, "D:/c", true)),
+    ).toHaveLength(3);
     expect(setActive(three, "d:/a").active).toBe("D:/a");
     expect(setActive(three, "D:/nope")).toBe(three);
   });

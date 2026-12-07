@@ -72,15 +72,15 @@ test("the old config, with one vaultPath, is one vault", async () => {
   });
 });
 
-test("the config lists the shared vaults and says which one is open", async () => {
+test("the config lists the vaults open to assistants and says which one is open", async () => {
   await withConfig(
     {
       active: "D:\\b",
       vaultPath: "D:\\b",
       vaults: [
-        { path: "D:\\a", name: "Alpha", shared: true },
-        { path: "D:\\b", name: "Beta", shared: true },
-        { path: "D:\\c", name: "Private", shared: false },
+        { path: "D:\\a", name: "Alpha", assistantAccess: true },
+        { path: "D:\\b", name: "Beta", assistantAccess: true },
+        { path: "D:\\c", name: "Private", assistantAccess: false },
       ],
     },
     async (env) => {
@@ -95,12 +95,12 @@ test("the config lists the shared vaults and says which one is open", async () =
   );
 });
 
-test("when the open vault is not shared, the first shared one stands in for it", async () => {
+test("when the open vault is closed to assistants, the first open one stands in for it", async () => {
   await withConfig(
     {
       active: "D:/a",
       vaults: [
-        { path: "D:/a", name: "Alpha", shared: false },
+        { path: "D:/a", name: "Alpha", assistantAccess: false },
         { path: "D:/b", name: "Beta" },
       ],
     },
@@ -110,7 +110,7 @@ test("when the open vault is not shared, the first shared one stands in for it",
   );
 });
 
-test("a vault no longer shared drops out at the next call, without a restart", async () => {
+test("a vault closed to assistants drops out at the next call, without a restart", async () => {
   await withConfig(
     { vaults: [{ path: "D:/a" }, { path: "D:/b" }] },
     async (env, file) => {
@@ -141,7 +141,25 @@ test("a config that cannot be read for a moment keeps the last good list", async
   });
 });
 
-test("nothing is shared is an empty list, not an error", async () => {
+test("a config from before assistantAccess still reads: `shared` says the same, and the new key wins", async () => {
+  await withConfig(
+    {
+      vaults: [
+        { path: "D:/a", shared: false },
+        { path: "D:/b", shared: true },
+        { path: "D:/c", shared: true, assistantAccess: false },
+      ],
+    },
+    async (env) => {
+      assert.deepEqual(
+        (await vaultSource([], env)()).vaults.map((v) => v.name),
+        ["b"],
+      );
+    },
+  );
+});
+
+test("no vault open to assistants is an empty list, not an error", async () => {
   await withConfig(
     { vaults: [{ path: "D:/a", shared: false }] },
     async (env) => {

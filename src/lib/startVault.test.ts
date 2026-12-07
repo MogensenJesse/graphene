@@ -4,7 +4,11 @@ import { test } from "vitest";
 import { startVault } from "./startVault";
 import { pathKey, type VaultConfig } from "./vaultList";
 
-const vault = (path: string, name: string) => ({ path, name, shared: true });
+const vault = (path: string, name: string) => ({
+  path,
+  name,
+  assistantAccess: true,
+});
 const config = (active: string | null): VaultConfig => ({
   active,
   vaults: [vault("C:/a", "Work"), vault("C:/b", "Home"), vault("C:/c", "Old")],

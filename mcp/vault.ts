@@ -17,10 +17,10 @@ import { ATTACH_DIR } from "../src/lib/attachments";
 import { parseNoteFile, serializeItem } from "../src/lib/fileFormat";
 import { joinPath, relativePath } from "../src/lib/paths";
 import {
+  assistantVaults,
   folderName,
   parseVaultConfig,
   pathKey,
-  sharedVaults,
   type VaultConfig,
 } from "../src/lib/vaultList";
 import type { Item } from "../src/types";
@@ -143,7 +143,7 @@ export interface VaultRef {
   path: string;
 }
 
-/** The vaults shared with assistants right now, and the name of the one open in Graphene (null when it is not shared). */
+/** The vaults open to assistants right now, and the name of the one open in Graphene (null when it is not shared). */
 export interface VaultView {
   vaults: VaultRef[];
   active: string | null;
@@ -164,7 +164,7 @@ export function singleVault(path: string): VaultSource {
 }
 
 /**
- * The vaults in the app's config (see src/lib/vaultList.ts), those it shares. If the file cannot be read for a moment
+ * The vaults in the app's config (see src/lib/vaultList.ts), those AI assistants may use. If the file cannot be read for a moment
  * the list from the last good read stays in use.
  */
 export function configVaults(env: NodeJS.ProcessEnv): VaultSource {
@@ -183,9 +183,9 @@ export function configVaults(env: NodeJS.ProcessEnv): VaultSource {
       if (!lastGood) throw new Error(NO_VAULT);
       return lastGood;
     }
-    // Graphene has never had a vault chosen: that is the "open Graphene once" case, not "nothing is shared"
+    // Graphene has never had a vault chosen: that is the "open Graphene once" case, not "nothing is open to assistants"
     if (config.vaults.length === 0 && !lastGood) throw new Error(NO_VAULT);
-    const vaults = sharedVaults(config).map(({ name, path }) => ({
+    const vaults = assistantVaults(config).map(({ name, path }) => ({
       name,
       path: joinPath(path),
     }));

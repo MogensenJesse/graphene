@@ -141,14 +141,14 @@ test("no file is the first run: an empty list, not corrupt", async () => {
   assert.equal(tauri.writeTextFile.mock.calls.length, 0);
 });
 
-test("the old { vaultPath } file is one shared vault", async () => {
+test("the old { vaultPath } file is one vault open to assistants", async () => {
   tauri.invoke.mockResolvedValue({
     text: JSON.stringify({ vaultPath: "D:/Old" }),
     exists: { "D:/Old": true },
   });
   const loaded = await loadVaultConfig();
   assert.equal(loaded.config.vaults.length, 1);
-  assert.equal(loaded.config.vaults[0].shared, true);
+  assert.equal(loaded.config.vaults[0].assistantAccess, true);
   assert.equal(loaded.config.active, "D:/Old");
   assert.equal(loaded.missing.size, 0);
 });

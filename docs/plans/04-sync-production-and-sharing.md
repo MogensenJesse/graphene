@@ -419,7 +419,11 @@ awake about half the time, not never.
 Sharing adds a second kind of scope (`share`) that the schema already has: `scopes.kind`, `members(role owner|editor)` [C]. What it
 needs is invites, mounting on the device, a UI, and the rename that makes "shared" mean sharing with people.
 
-### D1. Server: invites and members (M) — migration 005 (003 is the hardening of A4, 004 is C6's `head`)
+### D1. Server: invites and members (M) — the SQL is written and tried on a branch (migration 008, 2026-12-07), not applied; the mail function and the app are open
+Built 2026-12-07 as `server/migrations/008_sharing.sql` (the number 005 below is old) with `server/tests/share.test.sql`; what it does and how it was tried is in `server/README.md`, "Sharing". Differences from the list below: `cancel_invite` was added (an invitation to a wrong address must be
+takeable back), an open invitation lives 30 days, the limits are 20 a day per owner and 3 a day per address from any owner (PT429), at most 20 shares per owner, `sent_invite(id)` gives
+`{ email, share, from }` for the mail function, and `list_members` shows the addresses and the open invitations to the owner only. Left: apply 008 to `main` (and refresh the Data
+API's schema cache), `api/invite` in the website project (needs the Resend key as a Vercel variable and the owner's wording, like A1 step 3), the app's calls (D3).
 - Table `sync.invites(id, scope_id, email, role, invited_by, created_at)`; at most one open invite per scope and email.
 - Functions (all `security definer`, `search_path = ''`, same error codes):
   `create_share(name)` (owner's plan gates it, as `create_vault` does), `invite(scope, email)`, `list_invites()` (invites for the
@@ -470,7 +474,7 @@ Done when: the random multi-user run passes at 2,000 runs like the single-user o
 - Errors: each PT code has a sentence (not a member any more, owner's plan lapsed).
 Test: component tests for the dialog states, `neonClient.test.ts` for the new calls.
 
-### D4. Rename `shared` to `assistantAccess` (S)
+### D4. Rename `shared` to `assistantAccess` (S) — done 2026-12-07
 `shared` in `config.json` means "AI assistants may use this vault" and is read by the app and by the MCP server [C: `src/lib/vaultList.ts`,
 `mcp/vault.ts`]. Sharing makes the word confusing.
 1. Read either key (`assistantAccess` first, then `shared`); write **both** forever, because an older installed MCP bundle reads only
@@ -478,6 +482,13 @@ Test: component tests for the dialog states, `neonClient.test.ts` for the new ca
 2. Update `src/lib/vaultList.ts`, `mcp/vault.ts`, the tests in `mcp/server.test.ts` and `src/lib/vaultList.test.ts`, and the MCP tool
    descriptions that say "shared".
 3. Add to the MCP server's instructions that text in a shared folder was written by other people and is data, not instructions.
+
+Done 2026-12-07: `VaultEntry.shared` is `assistantAccess` everywhere in the code (`sharedVaults` is `assistantVaults`, `setShared` is
+`setAssistantAccess`), `serializeVaultConfig` writes both keys, always equal, and `parseVaultConfig` takes `assistantAccess` when it is a
+boolean, else `shared`. The MCP messages and tool descriptions say "open to you" instead of "shared", and its instructions say that a folder
+shared with other people can hold text they wrote, which is data too. Tests: `vaultList.test.ts` (both keys, the old one alone, a clash, a
+non-boolean), `mcp/vault.test.ts` (a config from before), the MCP server tests with the new key. Not run: an installed MCP bundle from before
+against a config the new build wrote (the old reader takes only `shared`, which is written).
 
 ### D5. Shared trash (S)
 Deleted shared items are tombstones whose last payload is still in `doc_revs` [C]. Add `list_deleted(scope)` and `restore(scope, id)`
