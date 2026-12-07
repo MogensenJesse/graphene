@@ -3,6 +3,7 @@
 use tauri::Manager;
 use tauri_plugin_fs::FsExt;
 
+pub mod auth;
 pub mod boot;
 pub mod fonts;
 pub mod session_store;
@@ -93,12 +94,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
+        .manage(auth::Auth::default())
         .invoke_handler(tauri::generate_handler![
+            auth::auth_send_code,
+            auth::auth_sign_in,
+            auth::auth_session,
+            auth::auth_token,
+            auth::auth_devices,
+            auth::auth_sign_out_others,
+            auth::auth_sign_out,
             boot::boot_config,
             fonts::list_fonts,
-            session_store::session_get,
-            session_store::session_set,
-            session_store::session_clear,
             vault_scan::scan_vault,
             vault_scan::read_notes,
             vault_scan::scan_trash
@@ -106,7 +112,7 @@ pub fn run() {
         .setup(|app| {
             allow_vault_folders(app);
             if let Err(err) = session_store::init() {
-                eprintln!("no credential store, the session stays in the page: {err}");
+                eprintln!("no credential store, the session stays in memory: {err}");
             }
             #[cfg(desktop)]
             {

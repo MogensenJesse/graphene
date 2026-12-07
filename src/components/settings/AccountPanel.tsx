@@ -18,7 +18,11 @@ import {
 } from "../../lib/sync/account";
 import { buildDiagnostics } from "../../lib/sync/diagnostics";
 import { ApiError, type Tier } from "../../lib/sync/neonApi";
-import { AuthError, type Device } from "../../lib/sync/neonAuth";
+import {
+  AuthError,
+  type Device,
+  SessionNotFresh,
+} from "../../lib/sync/neonAuth";
 import { deleteAccount, explain } from "../../lib/sync/service";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
@@ -52,6 +56,8 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
     quota: number;
   } | null>(null);
   const [deviceList, setDeviceList] = useState<Device[]>([]);
+  // The sentence when the server will not list the devices because this sign-in is more than a day old
+  const [devicesRefused, setDevicesRefused] = useState<string | null>(null);
   const [othersOut, setOthersOut] = useState(false);
 
   // The plan and the devices live on the server and are changed there: look when the section opens
@@ -60,6 +66,7 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
     setTier(null);
     setStorage(null);
     setDeviceList([]);
+    setDevicesRefused(null);
     setOthersOut(false);
     if (!userId) return;
     let cancelled = false;
@@ -75,7 +82,11 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
       (list) => {
         if (!cancelled) setDeviceList(list);
       },
-      () => {}, // offline: the list is only a convenience
+      (err) => {
+        // anything else (offline...): the list is only a convenience
+        if (!cancelled && err instanceof SessionNotFresh)
+          setDevicesRefused(err.message);
+      },
     );
     return () => {
       cancelled = true;
@@ -141,6 +152,7 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
             )}
           </section>
         </div>
+        {devicesRefused && <p className="settings__muted">{devicesRefused}</p>}
         {deviceList.length > 0 && (
           <>
             <p className="settings__text">Signed in on</p>

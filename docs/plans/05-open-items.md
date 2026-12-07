@@ -5,9 +5,11 @@ unused pictures) were built, and updated the same day after they were checked on
 (earlier versions, with the results of wave 1, are in Git history: commit `2e4a222`; the plans 02 to 04 keep their struck-through text).
 Item ids (V24, A2, K1...) are kept so the plans and `AGENTS.md` can still point here.
 
-**Where things stand:** v1.10.0 is released and live. P1, P2, C2 and P3 are built, tested (tsc, Biome, 581 tests, the Rust tests, the
-SQL tests on a branch) and were run on the Windows debug build and the emulator against the real server on 2026-12-04 (below). They are
-committed on the branch `ccr-e5d99dda-20d9kw` (`626d767` the code, `6e5cebd` the docs) and pushed to `origin` (no pull request and no tag yet). Migration 007 (P3) is already applied to `main`; it does not change what v1.10.0 does.
+**Where things stand:** v1.11.0 is released and live (tagged 2026-12-04, published 2026-12-07; pull request 3). It holds P1, P2, C2 and P3,
+which were tested (tsc, Biome, 581 tests, the Rust tests, the SQL tests on a branch) and run on the Windows debug build and the emulator
+against the real server on 2026-12-04 (below). The release build passed on its first run with the new workflow: the installer without the
+version was attached by the workflow, and the Windows job restored its Rust cache and took about 5.5 minutes instead of 9 (W1). **No device
+of yours runs it yet: F12 is the first step.** Migration 007 (P3) has been applied to `main` since 2026-12-04.
 
 **Checked on two devices, 2026-12-04** (a throwaway paid account; the emulator and the Windows debug build): V26 folder ids (a folder renamed
 on one device arrives on the other as a directory rename with its notes; the same folder renamed differently on both while one was offline
@@ -32,34 +34,26 @@ Items the owner skipped are not listed.
 
 | # | What | Who | Needs |
 |---|---|---|---|
-| 1 | Commit and release it; update both of your devices together (F12); check the release workflow (W1) | you approve, then me | the two-device checks passed (2026-12-04) |
+| 1 | Update both of your devices to v1.11.0 together (F12) | you | the release is live (2026-12-07) |
 | 2 | A1 step 3: the text of the sign-in code mail | you and me | your wording; the Resend key set on Vercel |
-| 3 | F5: sign in and exchange the token in Rust, and a content security policy | me | before anyone else's notes reach the page |
-| 4 | Sharing: D1, D4, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 to 3 |
-| 5 | When payments start: what is left of O2 | you | the decision to charge |
-| 6 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
+| 3 | Sharing: D1, D4, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 and 2 |
+| 4 | When payments start: what is left of O2 | you | the decision to charge |
+| 5 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
 | dated | V28: a real picture is collected | you and me | on or after 2027-01-03 |
 | last | Clean up the test leftovers | me, with your yes | everything above built and checked |
 
-## 1. Commit and release it
+## 1. F12: update both devices to v1.11.0
 
-Needs your go-ahead for each of: the commit, the push, the tag. Nothing is pushed or tagged without it. Every Graphene build on the PC
-shares one stored sign-in, so the debug build of the two-device checks never ran against your real account: until the phone and the
-desktop are updated together (F12), do not run a new build against it.
+Every Graphene build on the PC shares one stored sign-in, so the debug build of the two-device checks never ran against your real
+account.
 
-- **Commit: done** (2026-12-04, as two commits, the code and the docs; one commit for the four features because they share `types.ts`,
-  `fakeServer.ts`, `service.ts` and `payload.ts`). `detect-changes` reported critical risk before it, because P1 changes the sync format;
-  the new files were probably not in the index. The branch is pushed. What is left of this step is merging it into `main` and the tag (F12 and W1 below), each on your go-ahead.
 - **F12. Update both devices together.** A build with folder ids and one from before cannot share an account: the old one makes a directory
   named after each id and sends the ids back as paths (nothing is lost, but the folders look wrong on that device, and the other devices
-  ignore the entries it sends). Install the new build on the phone and the desktop, and sync neither in between. The first sync with the new
-  build turns the old docs into the new form by itself (every note in a folder is sent once more). Do it before anyone else signs in. [S]
-- **W1. The release workflow's new parts, first run on a tag** [S] (built 2026-12-04; v1.10.0 was released with the old workflow): (a) the
-  step that attaches `Graphene_x64-setup.exe` (the installer without the version, which the website's Download address needs) runs for
-  the first time: check the asset is on the draft, else attach it by hand (as done for v1.10.0); (b) `warm-caches.yml` has been on `main`
-  since 2026-12-04 and saved the Windows Rust cache and the npm cache there: this tag build's Windows job should say "Cache restored" and
-  take about half its 9 minutes (if not, compare the cache key in its log with the one the warm-up saved). The Android caches come from a
-  manual "Run workflow" on `main` and still work. Details in `AGENTS.md`.
+  ignore the entries it sends). Install v1.11.0 on the phone (the APK on the release page) and on the desktop (the update dialog, or the
+  installer), and sync neither in between. The first sync with the new build turns the old docs into the new form by itself (every note
+  in a folder is sent once more). Do it before anyone else signs in. After it, look at your real vault on both devices: the folders and the
+  notes in them, and Settings, Account (the devices list shows both only for a sign-in less than a day old; v1.11.0 leaves it empty for an older one, the build with the
+  sign-in in Rust says to sign in again). [S]
 
 ## 2. A1 step 3: the text of the sign-in code mail
 
@@ -68,13 +62,7 @@ desktop are updated together (F12), do not run a new build against it.
 folder `D:\graphene-website\`). **You:** the wording, and the Resend key as an environment variable on Vercel (set there, never in chat or
 the repo). **Me:** the function, the webhook setting in Neon, and a test with `delivered@resend.dev`. Before anyone else signs in.
 
-## 3. F5: the session cookie reaches the page
-
-[M] [04 A2]. Do the sign-in and the token exchange in Rust, so the page holds only the 15-minute token and not the 7-day cookie; and set a
-content security policy (`csp` is `null` today). Both before sharing brings other people's notes into the page. Accepted by you as
-planned.
-
-## 4. Sharing (phase D)
+## 3. Sharing (phase D)
 
 In this order. The website's `api/` function folder is shared with step 2.
 
@@ -86,13 +74,13 @@ In this order. The website's `api/` function folder is shared with step 2.
 4. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
 5. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
 
-## 5. When payments start: what is left of O2
+## 4. When payments start: what is left of O2
 
 [you] The privacy policy and terms are final and live on the website (`/privacy`, `/terms`; the owner notes are in `docs/legal/README.md`).
 What is open is everything that payments bring: business registration, VAT, the right to withdraw, the dispute-resolution details, and a
 rewrite of terms 3, 5 and 8 (see the README). [04 decisions; 03 Accounts]
 
-## 6. The product backlog
+## 5. The product backlog
 
 None of it blocks sync; take it in this order, or choose another. Bug-sized things first, then the phone gains, then what waits on you.
 

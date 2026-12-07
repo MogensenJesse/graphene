@@ -72,7 +72,7 @@ sign-in code requested through the real endpoint was delivered by Resend (to `de
   `server/README.md`. The app already shows the "Too many tries" sentence for a 429.
 - From now on tests must not use `@graphene.test` addresses (they bounce and damage the domain's reputation): use `delivered@resend.dev`.
 
-### A2. Session in the OS keychain (M) — done 2026-12-02
+### A2. Session in the OS keychain (M) — done 2026-12-02, and the cookie kept out of the page 2026-12-07
 The session cookie lives in `localStorage` under `graphene.syncSession` [C: `src/lib/sync/account.ts`]. A cookie valid for 7 days that
 any script in the page can read is the weakest point of the build.
 1. ~~**Spike:** pick the storage. Windows Credential Manager and the Android Keystore both need a plugin or a small Rust command.
@@ -101,11 +101,43 @@ restart stayed signed in; on the Android emulator the same sign-in, restart and 
 ciphertext in `keyring-default.xml`. Not tried: sync itself with the new storage (the sync reads the session through `getSession` as before),
 and a locked or broken store on a real device.
 
-What this does and does not protect: a script in the page can still call `session_get`, and any process of the same Windows user can
-read the Credential Manager. So it keeps the 7-day cookie out of the WebView's profile files and out of copies and backups of them, not
-out of an injected script. Stronger (L): do the sign-in and the token exchange in Rust, so the cookie never reaches the page and the
-page only holds the 15-minute token; worth doing before sharing brings other people's notes into the page. `csp` is `null` in
-`tauri.conf.json`; a content security policy is a cheap extra (the code renders no raw HTML today).
+What the first version protected (2026-12-02): it kept the 7-day cookie out of the WebView's profile files and out of copies and backups of
+them, but a script in the page could still call `session_get`, and any process of the same Windows user can read the Credential Manager.
+
+**The stronger step, done 2026-12-07** (the sign-in and the token exchange in Rust, so the cookie never reaches the page and the page only
+holds the 15-minute token; it was the last thing to do before sharing brings other people's notes into the page): `src-tauri/src/auth.rs`
+makes every Neon Auth call (send the code, sign in, `/token`, `list-sessions`, `revoke-other-sessions`, `sign-out`) on the `reqwest` that
+`tauri-plugin-http` re-exports (no new crate, the same rustls build that already compiled for Android), and keeps the session in the store
+through `session_store.rs` (now a `Keeper` trait; the stored JSON `{cookie, userId, email}` and the Credential Manager entry are unchanged, so a
+session an earlier build made keeps working). `session_get` and `session_set` are gone and `session_clear` is part of sign-out. The commands
+answer `{userId, email}`, a JWT, a device list or a failure with a kind (`auth` with the server's sentence, `expired`, `network`); a 401
+clears the session, a renewed cookie is kept, token exchanges go one at a time, and a late answer cannot undo a newer sign-in. The page
+(`neonAuth.ts`, `account.ts`) holds `{userId, email}` and the cached JWT; the localStorage fallback and the move into the store are gone (a
+`graphene.syncSession` copy a first build left behind is emptied at start). The http capability no longer allows the sign-in host and the
+plugin's `unsafe-headers` feature is off, so the page cannot reach the sign-in host at all. Tests: 18 in Rust against a local test server
+(send code, wrong code, cookie extraction, renewed cookie, a 401 ending the session, concurrent token calls, device naming and `current`, sign
+out others, the 429 sentence, the late-answer guard) and 7 in `account.test.ts` for the `invoke` wiring; `neonClient.test.ts` keeps the token
+cache and the Data API wrapper. A content security policy was set in `tauri.conf.json` on the same day (see `AGENTS.md`).
+
+Run on the Android emulator on 2026-12-07 (a debug build of the commit before this change, signed in as `delivered@resend.dev` with a code
+read through the Resend tools, then the new build installed over it with `adb install -r`): the session survived the upgrade (the Keystore file
+`keyring-default.xml` was byte-identical, nothing asked for a new sign-in) and the plan and storage were fetched through Rust; a wrong code
+says "That code is wrong or has expired."; a second sign-in made a second device, the list marked the newer one "this device", and "Sign out
+other devices" left one; a restart stayed signed in. From the page: `session_get`, `session_set` and `session_clear` answer "Command not
+found", the http plugin answers "url not allowed on the configured scope" for the sign-in host (and still reaches the Data API host), and
+`auth_session`, `auth_devices` and `auth_token` give only `{userId, email}`, names and dates, and a JWT; `localStorage`, `sessionStorage`,
+`document.cookie`, IndexedDB and the DOM hold no cookie (checked again after the sync below). With the account set to paid by the owner's
+word: "Sync this vault" made a server vault and sent two notes and a folder (the token came from Rust), a note edited outside the app went up
+as revision 2 at "Sync now", "Delete synced copy…" removed the server copy, and "Sign out" emptied the Keystore entry (the file went from 619 to
+238 bytes) and a restart found nobody signed in, with `auth_token` answering `expired`. The same on the Windows debug build (your Graphene closed; the stored sign-in, the vault config and the window state were
+backed up and restored, hashes checked, the backup files deleted): your own stored session (written by the earlier build, 424 bytes) was read by
+the new code without a sign-in and bought a JWT; the content security policy was live (an inline script, a `fetch` and an iframe to another
+host were all blocked) and blocked nothing the app needs (Settings, a note with a web picture and a table, a code block, the Tasks tab: no
+violation event, no console line); then, with the entry removed, a sign-in as `delivered@resend.dev` wrote an entry of the same shape as yours
+(UTF-16 JSON `{cookie, userId, email}`, same type, persistence and user), a restart stayed signed in, a vault synced (revision 2 after an outside
+edit), and the copy delete and Sign out left no entry. Not run: a revoked session refused live (the Rust test covers it), and a locked or broken
+store on a real device. Found: your older session got 403 "Session is not fresh" from `list-sessions`, which is not new (Neon Auth wants a sign-in less than a day
+old for the device calls); the Account panel now says to sign out and in again, checked on the Windows build with your stored session.
 
 ### A3. Storage limit per account (M) — server side done 2026-12-01 (migration 002), app side partly
 The schema caps one payload (6 MB) and one image (8 MB) but not an account's total, and `doc_revs` keeps up to 30 old copies of every

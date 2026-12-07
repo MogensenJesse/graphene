@@ -1,11 +1,12 @@
 // src/lib/sync/neonAuth.ts
-// Signing in with an email code against Neon Auth (managed Better Auth), over a `fetch` that runs in Rust (tauri-plugin-http), so there
-// is no CORS and no Origin check, and the session cookie can be read. The cookie is the long-lived credential (7 days, renewed as it is
-// used); the token the Data API wants is a short JWT (15 minutes) that the cookie buys from /token.
+// Signing in with an email code against Neon Auth (managed Better Auth) is done in Rust (src-tauri/src/auth.rs): the session cookie, the
+// long-lived credential (7 days, renewed as it is used), goes from the server into the credential store and never reaches the page.
+// What is here: the commands that do it, the errors they answer with, and the short token (a JWT, 15 minutes) that the cookie buys and
+// the Data API wants. The Data API calls themselves still run from the page, over a `fetch` that goes through Rust (tauri-plugin-http),
+// with that token.
+import { invoke } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
-export const AUTH_URL =
-  "https://ep-spring-fog-bgyq4f3j.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth";
 export const API_URL =
   "https://ep-spring-fog-bgyq4f3j.apirest.c-9.eu-central-1.aws.neon.tech/neondb/rest/v1";
 
@@ -29,9 +30,8 @@ const CALL_TIMEOUT_MS = 120_000;
 /** The app's `fetch`: the one that goes through Rust. */
 export const appHttp: Http = withTimeout(tauriFetch, CALL_TIMEOUT_MS);
 
-/** What is kept between runs: the session cookie (`name=value`) and who it is for. */
+/** Who is signed in on this device. The cookie that proves it is in Rust and is never given to the page. */
 export interface Session {
-  cookie: string;
   userId: string;
   email: string;
 }
@@ -53,87 +53,69 @@ export class SessionExpired extends AuthError {
   }
 }
 
-const COOKIE_NAME = "__Secure-neon-auth.session_token";
-
-/** The session cookie a response sets, as `name=value`, or null. */
-export function cookieFrom(res: Response): string | null {
-  const list = res.headers.getSetCookie?.() ?? [
-    res.headers.get("set-cookie") ?? "",
-  ];
-  for (const line of list) {
-    const m = new RegExp(`${COOKIE_NAME}=([^;,\\s]+)`).exec(line);
-    if (m) return `${COOKIE_NAME}=${m[1]}`;
+/**
+ * The session is valid but too old for the device calls (Neon Auth wants a sign-in less than a day old for them): it is kept, and signing
+ * out and in again makes them work.
+ */
+export class SessionNotFresh extends AuthError {
+  constructor() {
+    super(
+      "This sign-in is more than a day old, so the device list and signing out the other devices need a new one: sign out, then sign in again.",
+      403,
+    );
   }
-  return null;
-}
-
-// Better Auth refuses a request that has no Origin (it treats it as a script on someone else's page). This is the origin of the app's own
-// page, which the project lists as trusted (server/README.md).
-const ORIGIN = "http://tauri.localhost";
-const json = { "Content-Type": "application/json", Origin: ORIGIN };
-
-async function fail(res: Response, doing: string): Promise<never> {
-  let message = "";
-  try {
-    const body = (await res.json()) as { message?: unknown };
-    if (typeof body.message === "string") message = body.message;
-  } catch {}
-  if (res.status === 429)
-    throw new AuthError("Too many tries. Wait a minute and try again.", 429);
-  throw new AuthError(
-    message ? `${doing}: ${message}` : `${doing} (error ${res.status})`,
-    res.status,
-  );
-}
-
-/** Mails a six-digit code to `email` (a new address makes an account when the code is used). */
-export async function sendCode(http: Http, email: string): Promise<void> {
-  const res = await http(`${AUTH_URL}/email-otp/send-verification-otp`, {
-    method: "POST",
-    headers: json,
-    body: JSON.stringify({ email, type: "sign-in" }),
-  });
-  if (!res.ok) await fail(res, "Could not send the code");
 }
 
 /**
- * Signs in with the code from the mail. `device` (Windows, Android...) goes into the user agent that the server keeps with the session,
- * which is how the Account panel names a device later; the plugin's own agent says nothing about which device it is.
+ * What a command that failed rejects with (`AuthError` in auth.rs): a sentence from the server or from the sign-in steps, a session that
+ * is over (already cleared there), one too old for the device calls, or a call that got no answer, which stays a plain error for `explain` to word.
  */
-export async function verifyCode(
-  http: Http,
-  email: string,
-  code: string,
-  device?: string,
-): Promise<Session> {
-  const res = await http(`${AUTH_URL}/sign-in/email-otp`, {
-    method: "POST",
-    headers: device ? { ...json, "User-Agent": `Graphene (${device})` } : json,
-    body: JSON.stringify({ email, otp: code.trim() }),
-  });
-  if (!res.ok) {
-    if (res.status === 400 || res.status === 401)
-      throw new AuthError("That code is wrong or has expired.", res.status);
-    await fail(res, "Could not sign in");
-  }
-  const cookie = cookieFrom(res);
-  const body = (await res.json()) as { user?: { id?: string; email?: string } };
-  if (!cookie || !body.user?.id)
-    throw new AuthError("The sign-in did not come back with a session.");
-  return { cookie, userId: body.user.id, email: body.user.email ?? email };
+function fromRust(err: unknown): unknown {
+  const e = err as {
+    kind?: string;
+    message?: unknown;
+    status?: unknown;
+  } | null;
+  if (e?.kind === "expired") return new SessionExpired();
+  if (e?.kind === "notFresh") return new SessionNotFresh();
+  if (e?.kind === "auth")
+    return new AuthError(
+      String(e.message),
+      typeof e.status === "number" ? e.status : 0,
+    );
+  return new Error(typeof e?.message === "string" ? e.message : String(err));
 }
 
-export async function signOut(http: Http, session: Session): Promise<void> {
+async function call<T>(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<T> {
   try {
-    await http(`${AUTH_URL}/sign-out`, {
-      method: "POST",
-      headers: { ...json, Cookie: session.cookie },
-      body: "{}",
-    });
-  } catch {
-    // signing out here must work offline: the session is dropped on this device either way
+    return await invoke<T>(command, args);
+  } catch (err) {
+    throw fromRust(err);
   }
 }
+
+/** Mails a six-digit code to `email` (a new address makes an account when the code is used). */
+export const sendCode = (email: string) =>
+  call<void>("auth_send_code", { email });
+
+/** Signs in with the code from the mail. Rust keeps the cookie and answers who it is for. */
+export const signInWithCode = (email: string, code: string) =>
+  call<Session>("auth_sign_in", { email, code });
+
+/** Who is signed in, from what Rust keeps between runs, or nobody. */
+export const savedSession = () => call<Session | null>("auth_session");
+
+/** Drops the session on this device and tells the server, which may fail without anyone noticing: signing out works offline. */
+export const signOut = () => call<void>("auth_sign_out");
+
+/**
+ * Ends every session of this account but this one. The other devices are refused at their next token, so they stop syncing within
+ * the 15 minutes their last token has left. A session the server does not accept throws `SessionExpired`.
+ */
+export const signOutOthers = () => call<void>("auth_sign_out_others");
 
 /** A device this account is signed in on, as the server lists it (its sessions; the secret token is left out). */
 export interface Device {
@@ -143,56 +125,23 @@ export interface Device {
   current: boolean;
 }
 
-/** The name `verifyCode` gave a device, or a plain one for a sign-in from before names. */
-export const deviceName = (userAgent: unknown): string =>
-  (typeof userAgent === "string" &&
-    /^Graphene \((.+)\)$/.exec(userAgent)?.[1]) ||
-  "Another device";
-
-/** The session token inside the cookie (`name=token.signature`). */
-const tokenOf = (cookie: string): string =>
-  cookie.slice(COOKIE_NAME.length + 1).split(".")[0];
-
 /** The devices signed in to this account, newest first. A session the server does not accept throws `SessionExpired`. */
-export async function listDevices(
-  http: Http,
-  session: Session,
-): Promise<Device[]> {
-  const res = await http(`${AUTH_URL}/list-sessions`, {
-    headers: { Cookie: session.cookie, Origin: ORIGIN },
-  });
-  if (res.status === 401) throw new SessionExpired();
-  if (!res.ok) await fail(res, "Could not list your devices");
-  const rows = (await res.json()) as unknown;
-  const mine = tokenOf(session.cookie);
-  return (Array.isArray(rows) ? rows : [])
-    .map(
-      (r: { token?: unknown; userAgent?: unknown; createdAt?: unknown }) => ({
-        name: deviceName(r.userAgent),
-        signedInAt:
-          typeof r.createdAt === "string" ? Date.parse(r.createdAt) : 0,
-        current: r.token === mine,
-      }),
-    )
+export async function listDevices(): Promise<Device[]> {
+  const rows =
+    await call<{ name: string; createdAt: string | null; current: boolean }[]>(
+      "auth_devices",
+    );
+  return rows
+    .map((r) => ({
+      name: r.name,
+      signedInAt: (r.createdAt && Date.parse(r.createdAt)) || 0,
+      current: r.current,
+    }))
     .sort((a, b) => b.signedInAt - a.signedInAt);
 }
 
-/**
- * Ends every session of this account but this one. The other devices are refused at their next token, so they stop syncing within
- * the 15 minutes their last token has left.
- */
-export async function signOutOthers(
-  http: Http,
-  session: Session,
-): Promise<void> {
-  const res = await http(`${AUTH_URL}/revoke-other-sessions`, {
-    method: "POST",
-    headers: { ...json, Cookie: session.cookie },
-    body: "{}",
-  });
-  if (res.status === 401) throw new SessionExpired();
-  if (!res.ok) await fail(res, "Could not sign out the other devices");
-}
+/** A new JWT, bought with the cookie Rust holds. A cookie the server does not accept throws `SessionExpired`. */
+export const requestToken = () => call<string>("auth_token");
 
 /** The expiry of a JWT in ms since 1970, or 0 when it has none. */
 export function jwtExpiry(jwt: string): number {
@@ -208,37 +157,27 @@ export function jwtExpiry(jwt: string): number {
 const SKEW_MS = 60_000;
 
 /**
- * A function that gives a valid JWT: the last one while it has more than a minute left, else a new one from the cookie. A cookie
- * the server renewed is handed to `onSession` so it is kept. `forget` drops the cached token (after a 401). A cookie the server
- * does not accept throws `SessionExpired`.
+ * A function that gives a valid JWT: the last one while it has more than a minute left, else a new one from `ask`. `onExpired` is told
+ * when `ask` finds the session over. `forget` drops the cached token (after a 401).
  */
 export function tokenSource(
-  http: Http,
-  getSession: () => Session | null,
-  onSession: (s: Session | null) => void,
+  ask: () => Promise<string>,
+  onExpired: () => void,
   now: () => number = Date.now,
 ) {
   let cached: { jwt: string; exp: number } | null = null;
   let pending: Promise<string> | null = null;
 
   async function fetchToken(): Promise<string> {
-    const session = getSession();
-    if (!session) throw new SessionExpired();
-    const res = await http(`${AUTH_URL}/token`, {
-      headers: { Cookie: session.cookie, Origin: ORIGIN },
-    });
-    if (res.status === 401) {
-      onSession(null);
-      throw new SessionExpired();
+    let jwt: string;
+    try {
+      jwt = await ask();
+    } catch (err) {
+      if (err instanceof SessionExpired) onExpired();
+      throw err;
     }
-    if (!res.ok) await fail(res, "Could not reach the sync service");
-    const renewed = cookieFrom(res);
-    if (renewed && renewed !== session.cookie)
-      onSession({ ...session, cookie: renewed });
-    const { token } = (await res.json()) as { token?: string };
-    if (!token) throw new AuthError("The sync service gave no token.");
-    cached = { jwt: token, exp: jwtExpiry(token) };
-    return token;
+    cached = { jwt, exp: jwtExpiry(jwt) };
+    return jwt;
   }
 
   return {

@@ -18,8 +18,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("./account", () => ({
-  getSession: () =>
-    h.signedIn ? { cookie: "c", userId: "u", email: "e" } : null,
+  getSession: () => (h.signedIn ? { userId: "u", email: "e" } : null),
   leave: async () => {
     h.signedIn = false;
   },
