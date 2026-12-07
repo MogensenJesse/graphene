@@ -12,7 +12,7 @@ functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete
 `list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails) is written and tried on a branch, not applied to `main` yet. **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails, 2026-12-07). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
 
@@ -50,7 +50,12 @@ address that someone else chose, so one invitation could be turned into many mai
 `sync.invites.mail_count` and makes `sent_invite` count its answers: the third ask says PT404 (a retry after a send that failed is allowed, nothing more).
 Asks that are refused are not counted. With the limits above that is at most 6 mails a day to one address. Tried on `scratch-p3-collect` with the
 extended `tests/share.test.sql` (the whole file passed); a copy of the function loosened to 3 answers failed the new assertion, as it should.
-`sent_invite` writes now, so it is no longer `stable`: the Data API calls it with POST, as the website's function does. Not applied to `main`.
+`sent_invite` writes now, so it is no longer `stable`: the Data API calls it with POST, as the website's function does.
+**Applied to `main` on 2026-12-07** (the owner said go), in one transaction, when `main` had 6 accounts, 4 vaults and no invitation. Checked there: the function body equals the file
+(whitespace aside), it is `security definer` with the same grants (only `authenticated`, not `PUBLIC`), `mail_count` is `integer not null default 0`, every account's `used_bytes` still
+equals `recount`. Then `update_data_api` with the settings it had, and through the Data API as `delivered@resend.dev` (signed in by the real flow, signed out again): `sent_invite` with an id that
+is not there answered 404 PT404 over POST (a read-only transaction would have refused its UPDATE with another error, so it runs read-write), and `list_invites` 200 `[]`. The first call after
+the cache refresh, `ensure_profile`, answered PT401 once again, as after 008, and nothing was written.
 
 **Tried** on the branch `scratch-p3-collect` (the old scratch branch, migrations 001 to 007 plus 008) with `tests/share.test.sql`: every rule above
 as made-up users (a stranger, an editor, a free account, a lapsed owner, an address that is someone else's), PT410 against PT403, the limits and
