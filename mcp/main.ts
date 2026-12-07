@@ -24,7 +24,7 @@ async function main() {
   await createServer(source).connect(new StdioServerTransport());
   // stdout carries the protocol, so anything for a human goes to stderr
   console.error(
-    `graphene-mcp: serving ${vaults.map((v) => v.name).join(", ") || "no vault yet (none is shared)"}`,
+    `graphene-mcp: serving ${vaults.map((v) => v.name).join(", ") || "no vault yet (none is open to assistants)"}`,
   );
 }
 

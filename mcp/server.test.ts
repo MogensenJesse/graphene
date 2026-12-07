@@ -29,7 +29,7 @@ const note = (id: string, title: string, body: string): Item => ({
 });
 
 interface Setup {
-  /** Paths of the vaults "Home" and "Work", and a third, not shared, "Diary" */
+  /** Paths of the vaults "Home" and "Work", and a third, closed to assistants, "Diary" */
   home: string;
   work: string;
   diary: string;
@@ -62,9 +62,9 @@ async function withServer(
     config?.({ home, work, diary }) ?? {
       active: work,
       vaults: [
-        { path: home, name: "Home", shared: true },
-        { path: work, name: "Work", shared: true },
-        { path: diary, name: "Diary", shared: false },
+        { path: home, name: "Home", assistantAccess: true },
+        { path: work, name: "Work", assistantAccess: true },
+        { path: diary, name: "Diary", assistantAccess: false },
       ],
     },
   );
@@ -97,7 +97,7 @@ async function call(
 const titles = (answer: { ok?: Record<string, unknown> }) =>
   ((answer.ok?.notes ?? []) as { title: string }[]).map((n) => n.title);
 
-test("list_vaults names the shared vaults and marks the one open in Graphene", () =>
+test("list_vaults names the vaults open to assistants and marks the one open in Graphene", () =>
   withServer(async ({ client }) => {
     const answer = await call(client, "list_vaults");
     assert.deepEqual(answer.ok, {
@@ -124,11 +124,11 @@ test("reads go to the vault open in Graphene unless one is named, and say which 
     assert.equal(folders.ok?.notesWithoutFolder, 1);
   }));
 
-test("a vault that is not shared cannot be read or named", () =>
+test("a vault closed to assistants cannot be read or named", () =>
   withServer(async ({ client, diary }) => {
     for (const vault of ["Diary", diary, "../diary-folder"]) {
       const answer = await call(client, "search_notes", { vault });
-      assert.match(answer.error ?? "", /no shared vault called/);
+      assert.match(answer.error ?? "", /no vault called/);
       assert.match(answer.error ?? "", /Home, Work/); // says what can be named
     }
     // and its notes never turn up in the others
@@ -141,10 +141,10 @@ test("a vault that is not shared cannot be read or named", () =>
 test("a path is not a vault name", () =>
   withServer(async ({ client, home }) => {
     const answer = await call(client, "read_note", { id: "h1", vault: home });
-    assert.match(answer.error ?? "", /no shared vault called/);
+    assert.match(answer.error ?? "", /no vault called/);
   }));
 
-test("with several vaults shared, a write has to name one", () =>
+test("with several vaults open to assistants, a write has to name one", () =>
   withServer(async ({ client, home, work }) => {
     for (const [name, args] of [
       ["create_note", { title: "X" }],
@@ -162,7 +162,7 @@ test("with several vaults shared, a write has to name one", () =>
       ["move_note", { id: "h1", folder: "X" }],
     ] as const) {
       const answer = await call(client, name, args);
-      assert.match(answer.error ?? "", /Several vaults are shared/, name);
+      assert.match(answer.error ?? "", /Several vaults are open to you/, name);
     }
     assert.equal(readdirSync(home).length, 1); // nothing was written anywhere
     assert.equal(readdirSync(work).length, 1);
@@ -187,7 +187,7 @@ test("a write goes to the vault it names and to no other", () =>
     assert.ok(missing.error);
   }));
 
-test("with one vault shared, a write needs no name", () =>
+test("with one vault open to assistants, a write needs no name", () =>
   withServer(
     async ({ client, home }) => {
       const created = await call(client, "create_note", { title: "Plan" });
@@ -198,19 +198,19 @@ test("with one vault shared, a write needs no name", () =>
       active: work,
       vaults: [
         { path: home, name: "Home" },
-        { path: work, name: "Work", shared: false },
+        { path: work, name: "Work", assistantAccess: false },
       ],
     }),
   ));
 
 test("changes made in the app apply to the next call", () =>
   withServer(async ({ client, home, work, writeConfig }) => {
-    // Work is no longer shared, and Home is renamed
+    // Work is closed to assistants now, and Home is renamed
     writeConfig({
       active: home,
       vaults: [
         { path: home, name: "Personal" },
-        { path: work, name: "Work", shared: false },
+        { path: work, name: "Work", assistantAccess: false },
       ],
     });
     assert.deepEqual((await call(client, "list_vaults")).ok, {
@@ -218,12 +218,12 @@ test("changes made in the app apply to the next call", () =>
     });
     assert.match(
       (await call(client, "search_notes", { vault: "Work" })).error ?? "",
-      /no shared vault called/,
+      /no vault called/,
     );
     assert.deepEqual(titles(await call(client, "search_notes")), ["Groceries"]);
   }));
 
-test("with nothing shared the tools say how to share a vault", () =>
+test("with no vault open to assistants the tools say how to open one", () =>
   withServer(
     async ({ client }) => {
       assert.deepEqual((await call(client, "list_vaults")).ok, { vaults: [] });
@@ -232,5 +232,5 @@ test("with nothing shared the tools say how to share a vault", () =>
         /Share with AI assistants/,
       );
     },
-    ({ home }) => ({ vaults: [{ path: home, shared: false }] }),
+    ({ home }) => ({ vaults: [{ path: home, assistantAccess: false }] }),
   ));

@@ -5,15 +5,18 @@
 // {
 //   "active": "<path of the vault open in the app>",
 //   "vaultPath": "<the same, for Graphene and MCP servers from before there were several vaults>",
-//   "vaults": [ { "path": "...", "name": "Notes", "shared": true } ]
+//   "vaults": [ { "path": "...", "name": "Notes", "assistantAccess": true, "shared": true } ]
 // }
+// `assistantAccess` says whether AI assistants may use the vault. It used to be called `shared`, which sharing with people now needs
+// for itself, but an MCP bundle installed from before reads only `shared`, so both keys are written, always the same; reading takes
+// `assistantAccess` first.
 import { joinPath } from "./paths";
 
 export interface VaultEntry {
   path: string;
   name: string;
   /** Whether AI assistants may use it */
-  shared: boolean;
+  assistantAccess: boolean;
 }
 
 export interface VaultConfig {
@@ -63,19 +66,24 @@ function uniqueName(
 
 function readEntry(
   value: unknown,
-): { path: string; name: string | null; shared: boolean } | null {
+): { path: string; name: string | null; assistantAccess: boolean } | null {
   if (typeof value !== "object" || value === null) return null;
-  const { path, name, shared } = value as Record<string, unknown>;
+  const { path, name, assistantAccess, shared } = value as Record<
+    string,
+    unknown
+  >;
   if (typeof path !== "string" || path.trim() === "") return null;
   return {
     path,
     name: typeof name === "string" && name.trim() !== "" ? name.trim() : null,
-    shared: shared !== false, // sharing is on unless it was switched off
+    // on unless it was switched off; the new key wins, the old one is for a file an older Graphene wrote
+    assistantAccess:
+      typeof assistantAccess === "boolean" ? assistantAccess : shared !== false,
   };
 }
 
 /**
- * Reads the parsed JSON of config.json. The old shape, { "vaultPath": "..." }, becomes one shared vault.
+ * Reads the parsed JSON of config.json. The old shape, { "vaultPath": "..." }, becomes one vault open to assistants.
  * Entries that are not objects with a path are dropped, repeated paths and names are made unique.
  */
 export function parseVaultConfig(raw: unknown): VaultConfig {
@@ -114,14 +122,17 @@ export function serializeVaultConfig(
   config: VaultConfig,
 ): Record<string, unknown> {
   const active = findVault(config.vaults, config.active);
-  // An older program has one vault in mind; it must not be handed one that is not shared
+  // An older program has one vault in mind; it must not be handed one that assistants may not use
   const legacy =
-    active?.shared === true ? active : config.vaults.find((v) => v.shared);
+    active?.assistantAccess === true
+      ? active
+      : config.vaults.find((v) => v.assistantAccess);
   return {
     ...config.extra,
     ...(config.active ? { active: config.active } : {}),
     ...(legacy ? { vaultPath: legacy.path } : {}),
-    vaults: config.vaults,
+    // `shared` is the old name of `assistantAccess`, kept for an MCP bundle from before it
+    vaults: config.vaults.map((v) => ({ ...v, shared: v.assistantAccess })),
   };
 }
 
@@ -132,8 +143,8 @@ export function findVault(
   return path === null ? undefined : vaults.find((v) => samePath(v.path, path));
 }
 
-export const sharedVaults = (config: VaultConfig): VaultEntry[] =>
-  config.vaults.filter((v) => v.shared);
+export const assistantVaults = (config: VaultConfig): VaultEntry[] =>
+  config.vaults.filter((v) => v.assistantAccess);
 
 export type VaultProblem = {
   /** the folder is already a vault, is inside one, or has one inside it */
@@ -166,7 +177,7 @@ export function checkNewVault(
 export const nameTaken = (vaults: VaultEntry[], name: string): boolean =>
   vaults.some((v) => v.name.toLowerCase() === name.trim().toLowerCase());
 
-/** Adds a vault at the end, shared. It does not become the open one. Without a `name` it is the folder's; a name a vault has gets a number. */
+/** Adds a vault at the end, open to assistants. It does not become the open one. Without a `name` it is the folder's; a name a vault has gets a number. */
 export function addVault(
   config: VaultConfig,
   path: string,
@@ -177,7 +188,7 @@ export function addVault(
   const entry: VaultEntry = {
     path,
     name: uniqueName(name ?? folderName(path), config.vaults),
-    shared: true,
+    assistantAccess: true,
   };
   return {
     config: {
@@ -210,11 +221,11 @@ export function renameVault(
   return mapVault(config, path, (v) => ({ ...v, name: clean }));
 }
 
-export const setShared = (
+export const setAssistantAccess = (
   config: VaultConfig,
   path: string,
-  shared: boolean,
-): VaultConfig => mapVault(config, path, (v) => ({ ...v, shared }));
+  assistantAccess: boolean,
+): VaultConfig => mapVault(config, path, (v) => ({ ...v, assistantAccess }));
 
 /** The vault with this path becomes the open one; a path that is not on the list changes nothing */
 export function setActive(config: VaultConfig, path: string): VaultConfig {

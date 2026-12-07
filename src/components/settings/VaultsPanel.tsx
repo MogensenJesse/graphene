@@ -228,9 +228,12 @@ function VaultsPanel({
                     // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
                     <label className="settings__check">
                       <Checkbox
-                        checked={vault.shared}
+                        checked={vault.assistantAccess}
                         onChange={(e) =>
-                          vaults.setShared(vault.path, e.target.checked)
+                          vaults.setAssistantAccess(
+                            vault.path,
+                            e.target.checked,
+                          )
                         }
                       />
                       Share with AI assistants

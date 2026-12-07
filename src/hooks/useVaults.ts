@@ -22,7 +22,7 @@ import {
   removeVault,
   renameVault,
   setActive,
-  setShared,
+  setAssistantAccess,
   type VaultConfig,
   type VaultEntry,
   type VaultProblem,
@@ -69,7 +69,7 @@ export interface Vaults {
   /** False when the name is empty or taken */
   rename: (path: string, name: string) => boolean;
   move: (path: string, delta: -1 | 1) => void;
-  setShared: (path: string, shared: boolean) => void;
+  setAssistantAccess: (path: string, assistantAccess: boolean) => void;
 }
 
 async function missingKeys(vaults: VaultEntry[]): Promise<Set<string>> {
@@ -272,9 +272,9 @@ export function useVaults(
     [commit],
   );
 
-  const share = useCallback(
-    (path: string, shared: boolean) =>
-      commit(setShared(configRef.current, path, shared)),
+  const allowAssistants = useCallback(
+    (path: string, assistantAccess: boolean) =>
+      commit(setAssistantAccess(configRef.current, path, assistantAccess)),
     [commit],
   );
 
@@ -302,7 +302,7 @@ export function useVaults(
       erase,
       rename,
       move,
-      setShared: share,
+      setAssistantAccess: allowAssistants,
     }),
     [
       ready,
@@ -319,7 +319,7 @@ export function useVaults(
       erase,
       rename,
       move,
-      share,
+      allowAssistants,
     ],
   );
 }
