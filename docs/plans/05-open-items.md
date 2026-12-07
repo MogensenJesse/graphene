@@ -36,7 +36,7 @@ Items the owner skipped are not listed.
 |---|---|---|---|
 | 1 | Update both of your devices to v1.11.0 together (F12) | you | the release is live (2026-12-07) |
 | 2 | A1 step 3: the text of the sign-in code mail | you and me | your wording; the Resend key set on Vercel |
-| 3 | F5: sign in and exchange the token in Rust, and a content security policy | me | before anyone else's notes reach the page |
+| 3 | One Windows look at the sign-in in Rust and the content security policy | you (your Graphene closed), or me on your word | before anyone else's notes reach the page |
 | 4 | Sharing: D1, D4, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 to 3 |
 | 5 | When payments start: what is left of O2 | you | the decision to charge |
 | 6 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
@@ -62,11 +62,14 @@ account.
 folder `D:\graphene-website\`). **You:** the wording, and the Resend key as an environment variable on Vercel (set there, never in chat or
 the repo). **Me:** the function, the webhook setting in Neon, and a test with `delivered@resend.dev`. Before anyone else signs in.
 
-## 3. F5: the session cookie reaches the page
+## 3. One Windows look at the sign-in in Rust and the content security policy
 
-[M] [04 A2]. Do the sign-in and the token exchange in Rust, so the page holds only the 15-minute token and not the 7-day cookie; and set a
-content security policy (`csp` is `null` today). Both before sharing brings other people's notes into the page. Accepted by you as
-planned.
+[S] [04 A2]. The session cookie no longer reaches the page (the sign-in and the token exchange are in `src-tauri/src/auth.rs`; plan 04 A2
+says what was done and run), and a content security policy is set in `tauri.conf.json`. Both were run on the Android emulator only: every
+Windows build shares your stored sign-in (and your Graphene was open), so a Windows debug build was not started. Do it with your Graphene
+closed, the console open, and the stored sign-in backed up first: (1) the app starts signed in as you without asking again (the stored text
+is unchanged, so it should), a sync runs, and Settings, Account lists the devices; (2) no "violates the following Content Security Policy"
+line appears in the console while you open Settings, a note with a web picture, a code block and the Tasks tab.
 
 ## 4. Sharing (phase D)
 
