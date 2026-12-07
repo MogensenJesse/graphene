@@ -126,7 +126,11 @@ says "That code is wrong or has expired."; a second sign-in made a second device
 other devices" left one; a restart stayed signed in. From the page: `session_get`, `session_set` and `session_clear` answer "Command not
 found", the http plugin answers "url not allowed on the configured scope" for the sign-in host (and still reaches the Data API host), and
 `auth_session`, `auth_devices` and `auth_token` give only `{userId, email}`, names and dates, and a JWT; `localStorage`, `sessionStorage`,
-`document.cookie`, IndexedDB and the DOM hold no cookie.
+`document.cookie`, IndexedDB and the DOM hold no cookie (checked again after the sync below). With the account set to paid by the owner's
+word: "Sync this vault" made a server vault and sent two notes and a folder (the token came from Rust), a note edited outside the app went up
+as revision 2 at "Sync now", "Delete synced copy…" removed the server copy, and "Sign out" emptied the Keystore entry (the file went from 619 to
+238 bytes) and a restart found nobody signed in, with `auth_token` answering `expired`. Not run: a Windows build (see plan 05, item 3), a revoked
+session refused live (the Rust test covers it), and a locked or broken Keystore on a real device.
 
 ### A3. Storage limit per account (M) — server side done 2026-12-01 (migration 002), app side partly
 The schema caps one payload (6 MB) and one image (8 MB) but not an account's total, and `doc_revs` keeps up to 30 old copies of every
