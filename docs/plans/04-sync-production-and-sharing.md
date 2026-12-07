@@ -129,8 +129,14 @@ found", the http plugin answers "url not allowed on the configured scope" for th
 `document.cookie`, IndexedDB and the DOM hold no cookie (checked again after the sync below). With the account set to paid by the owner's
 word: "Sync this vault" made a server vault and sent two notes and a folder (the token came from Rust), a note edited outside the app went up
 as revision 2 at "Sync now", "Delete synced copy…" removed the server copy, and "Sign out" emptied the Keystore entry (the file went from 619 to
-238 bytes) and a restart found nobody signed in, with `auth_token` answering `expired`. Not run: a Windows build (see plan 05, item 3), a revoked
-session refused live (the Rust test covers it), and a locked or broken Keystore on a real device.
+238 bytes) and a restart found nobody signed in, with `auth_token` answering `expired`. The same on the Windows debug build (your Graphene closed; the stored sign-in, the vault config and the window state were
+backed up and restored, hashes checked, the backup files deleted): your own stored session (written by the earlier build, 424 bytes) was read by
+the new code without a sign-in and bought a JWT; the content security policy was live (an inline script, a `fetch` and an iframe to another
+host were all blocked) and blocked nothing the app needs (Settings, a note with a web picture and a table, a code block, the Tasks tab: no
+violation event, no console line); then, with the entry removed, a sign-in as `delivered@resend.dev` wrote an entry of the same shape as yours
+(UTF-16 JSON `{cookie, userId, email}`, same type, persistence and user), a restart stayed signed in, a vault synced (revision 2 after an outside
+edit), and the copy delete and Sign out left no entry. Not run: a revoked session refused live (the Rust test covers it), and a locked or broken
+store on a real device. Found: your older session got 403 "Session is not fresh" from `list-sessions` (plan 05, K6), which is not new.
 
 ### A3. Storage limit per account (M) — server side done 2026-12-01 (migration 002), app side partly
 The schema caps one payload (6 MB) and one image (8 MB) but not an account's total, and `doc_revs` keeps up to 30 old copies of every

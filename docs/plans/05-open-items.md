@@ -36,10 +36,9 @@ Items the owner skipped are not listed.
 |---|---|---|---|
 | 1 | Update both of your devices to v1.11.0 together (F12) | you | the release is live (2026-12-07) |
 | 2 | A1 step 3: the text of the sign-in code mail | you and me | your wording; the Resend key set on Vercel |
-| 3 | One Windows look at the sign-in in Rust and the content security policy | you (your Graphene closed), or me on your word | before anyone else's notes reach the page |
-| 4 | Sharing: D1, D4, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 to 3 |
-| 5 | When payments start: what is left of O2 | you | the decision to charge |
-| 6 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
+| 3 | Sharing: D1, D4, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 and 2 |
+| 4 | When payments start: what is left of O2 | you | the decision to charge |
+| 5 | The product backlog: K1, K2, K6, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
 | dated | V28: a real picture is collected | you and me | on or after 2027-01-03 |
 | last | Clean up the test leftovers | me, with your yes | everything above built and checked |
 
@@ -53,7 +52,7 @@ account.
   ignore the entries it sends). Install v1.11.0 on the phone (the APK on the release page) and on the desktop (the update dialog, or the
   installer), and sync neither in between. The first sync with the new build turns the old docs into the new form by itself (every note
   in a folder is sent once more). Do it before anyone else signs in. After it, look at your real vault on both devices: the folders and the
-  notes in them, and Settings, Account (the devices list should show both). [S]
+  notes in them, and Settings, Account (the devices list should show both, but it stays empty for a sign-in older than a day: see K6). [S]
 
 ## 2. A1 step 3: the text of the sign-in code mail
 
@@ -62,16 +61,7 @@ account.
 folder `D:\graphene-website\`). **You:** the wording, and the Resend key as an environment variable on Vercel (set there, never in chat or
 the repo). **Me:** the function, the webhook setting in Neon, and a test with `delivered@resend.dev`. Before anyone else signs in.
 
-## 3. One Windows look at the sign-in in Rust and the content security policy
-
-[S] [04 A2]. The session cookie no longer reaches the page (the sign-in and the token exchange are in `src-tauri/src/auth.rs`; plan 04 A2
-says what was done and run), and a content security policy is set in `tauri.conf.json`. Both were run on the Android emulator only: every
-Windows build shares your stored sign-in (and your Graphene was open), so a Windows debug build was not started. Do it with your Graphene
-closed, the console open, and the stored sign-in backed up first: (1) the app starts signed in as you without asking again (the stored text
-is unchanged, so it should), a sync runs, and Settings, Account lists the devices; (2) no "violates the following Content Security Policy"
-line appears in the console while you open Settings, a note with a web picture, a code block and the Tasks tab.
-
-## 4. Sharing (phase D)
+## 3. Sharing (phase D)
 
 In this order. The website's `api/` function folder is shared with step 2.
 
@@ -83,13 +73,13 @@ In this order. The website's `api/` function folder is shared with step 2.
 4. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
 5. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
 
-## 5. When payments start: what is left of O2
+## 4. When payments start: what is left of O2
 
 [you] The privacy policy and terms are final and live on the website (`/privacy`, `/terms`; the owner notes are in `docs/legal/README.md`).
 What is open is everything that payments bring: business registration, VAT, the right to withdraw, the dispute-resolution details, and a
 rewrite of terms 3, 5 and 8 (see the README). [04 decisions; 03 Accounts]
 
-## 6. The product backlog
+## 5. The product backlog
 
 None of it blocks sync; take it in this order, or choose another. Bug-sized things first, then the phone gains, then what waits on you.
 
@@ -99,6 +89,12 @@ None of it blocks sync; take it in this order, or choose another. Bug-sized thin
   until the next focus); `.app__sidebar` has the same hidden-visibility transition the task details pane had.
 - **K2. Seen once, never confirmed fixed:** a click on a dialog's backdrop leaves the focus on `<body>`; a blue focus ring round the whole
   sidebar tree after the first click on a note while a draft's textarea had the focus.
+- **K6. The device list needs a sign-in less than a day old** [S]: Neon Auth answers `list-sessions` with 403 "Session is not fresh" for an older
+  session (seen 2026-12-07 on your own stored session, a few days old; a sign-in a minute old lists its devices), and `revoke-other-sessions` very
+  probably does the same. The Account panel then shows no "Signed in on" list and no "Sign out other devices" and says nothing (the list is only a
+  convenience, so its error is swallowed); a press on Sign out other devices would say "Could not sign out the other devices: Session is not
+  fresh". Fix by a sentence, not a feature: on that 403, say that the list needs a newer sign-in (Sign out, then a new code). The calls were the
+  same before the sign-in moved to Rust.
 - **A8. Small things from the audits:**
   - the status-bar icons do not follow the app's Theme setting (#33);
   - a tapped toolbar button keeps its hover look until the next tap (#20);
