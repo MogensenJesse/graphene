@@ -52,7 +52,8 @@ account.
   ignore the entries it sends). Install v1.11.0 on the phone (the APK on the release page) and on the desktop (the update dialog, or the
   installer), and sync neither in between. The first sync with the new build turns the old docs into the new form by itself (every note
   in a folder is sent once more). Do it before anyone else signs in. After it, look at your real vault on both devices: the folders and the
-  notes in them, and Settings, Account (the devices list shows both only for a sign-in less than a day old; an older one says so there and wants a new sign-in). [S]
+  notes in them, and Settings, Account (the devices list shows both only for a sign-in less than a day old; v1.11.0 leaves it empty for an older one, the build with the
+  sign-in in Rust says to sign in again). [S]
 
 ## 2. A1 step 3: the text of the sign-in code mail
 
