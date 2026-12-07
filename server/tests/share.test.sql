@@ -1,6 +1,6 @@
 -- server/tests/share.test.sql
--- Tests of sharing (migration 008: invitations, members, leaving, stopping). Run it, like sync.test.sql, on a Neon BRANCH of the project
--- that has migrations 001 to 008, never on main by hand:
+-- Tests of sharing (migrations 008 and 009: invitations, members, leaving, stopping, the limit on invitation mails). Run it, like
+-- sync.test.sql, on a Neon BRANCH of the project that has migrations 001 to 009, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/share.test.sql
 --
@@ -119,6 +119,13 @@ begin
   perform pg_temp.expect_error('PT404', format('select public.sent_invite(%L)', v_inv));
   update sync.invites set created_at = now() where id = v_inv;
   perform pg_temp.expect_error('PT404', format('select public.sent_invite(%L)', gen_random_uuid()));
+
+  -- ── An invitation is mailed at most twice (migration 009) ───────────────────────────────────────────────────────────────
+  perform pg_temp.assert_ok((select mail_count from sync.invites where id = v_inv) = 1, 'the asks that were refused above were not counted');
+  r := public.sent_invite(v_inv);
+  perform pg_temp.assert_ok(r ->> 'email' = 'test-ben@test.invalid', 'a second answer is allowed, for a mail that did not go out');
+  perform pg_temp.expect_error('PT404', format('select public.sent_invite(%L)', v_inv)); -- a third is not
+  perform pg_temp.assert_ok((select mail_count from sync.invites where id = v_inv) = 2, 'the refused third ask was not counted');
 
   -- ── Seeing, declining and accepting ─────────────────────────────────────────────────────────────────────────────────────
   perform pg_temp.as_user('test-ben');

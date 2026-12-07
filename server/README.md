@@ -12,7 +12,7 @@ functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete
 `list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails) is written and tried on a branch, not applied to `main` yet. **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
 
@@ -45,6 +45,13 @@ address that already has an open one gives the same id instead of an error, so a
 invitation, only while it is open and under 10 minutes old (PT404 otherwise), so that function cannot be used to mail someone else's or an old
 invitation.
 
+**An invitation is mailed at most twice (migration 009).** In 008 `sent_invite` answered every time for 10 minutes, and each answer is one mail to an
+address that someone else chose, so one invitation could be turned into many mails by calling the website's `api/invite` again and again. 009 adds
+`sync.invites.mail_count` and makes `sent_invite` count its answers: the third ask says PT404 (a retry after a send that failed is allowed, nothing more).
+Asks that are refused are not counted. With the limits above that is at most 6 mails a day to one address. Tried on `scratch-p3-collect` with the
+extended `tests/share.test.sql` (the whole file passed); a copy of the function loosened to 3 answers failed the new assertion, as it should.
+`sent_invite` writes now, so it is no longer `stable`: the Data API calls it with POST, as the website's function does. Not applied to `main`.
+
 **Tried** on the branch `scratch-p3-collect` (the old scratch branch, migrations 001 to 007 plus 008) with `tests/share.test.sql`: every rule above
 as made-up users (a stranger, an editor, a free account, a lapsed owner, an address that is someone else's), PT410 against PT403, the limits and
 their reset, expiry, a member's push and who pays for it, stopping and the storage given back, `delete_account` with and without another member
@@ -57,7 +64,7 @@ grant); every account's `used_bytes` still equals `recount`; the vaults are unch
 the Data API as the test account `delivered@resend.dev` (signed in by the real flow, read-only calls): `list_invites` 200 `[]`, `list_members`, `invite` and `stop_sharing` on
 a scope that is not there PT403, `sent_invite` PT404, and `ensure_profile` and `list_scopes` as before. The very first call after the cache refresh, `ensure_profile`,
 answered PT401 once; the same call 4 more times, with a new sign-in, was fine, so it was taken for the Data API warming up; if a sign-in ever shows "signed out" right
-after a Data API settings change, that is the likely cause. Not done: the invite mail function in the website's project, and everything in the app.
+after a Data API settings change, that is the likely cause. Not done: the website's mail functions are written (in the website's repository, branch `claude/mail-functions`) but not deployed, and nothing in the app.
 
 ## Unused images (migration 007, plan 05 P3)
 

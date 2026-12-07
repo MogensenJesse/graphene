@@ -62,13 +62,20 @@ account.
 folder `D:\graphene-website\`). **You:** the wording, and the Resend key as an environment variable on Vercel (set there, never in chat or
 the repo). **Me:** the function, the webhook setting in Neon, and a test with `delivered@resend.dev`. Before anyone else signs in.
 
+**Status (2026-12-07):** both functions (`api/auth-mail`, `api/invite`) and their tests are written, with the mail texts you approved, in the website
+repository on the branch `claude/mail-functions` (local, not pushed, not deployed); the Neon webhook is still off, so sign-in mails still come from Neon.
+**You:** set `RESEND_API_KEY` on Vercel (Production and Preview), connect the Vercel project to the GitHub repository, say OK to pushing the branch,
+approve the privacy-policy wording (the sign-in code now passes through Vercel on its way to Resend), and give the go-ahead to switch the webhook on.
+**Me, after that:** deploy, test with `delivered@resend.dev`, switch the webhook on, watch the first real code. Rollback is one setting (webhook off).
+
 ## 3. Sharing (phase D)
 
 In this order. The website's `api/` function folder is shared with step 2.
 
 1. **D1. Invites and members** [M], migration 008 (005 is C5, 006 is C3, 007 is P3), plus the invite mail from the Vercel function. **The SQL is
    done (2026-12-07, `server/migrations/008_sharing.sql`, `server/tests/share.test.sql`), tried on a branch and applied to `main` on your go-ahead.**
-   Left: the invite mail function (Resend key and wording, with step 2) and the app's calls (D3). An account delete
+   The invite mail function is written (website repository, branch `claude/mail-functions`, not deployed; migration 009 limits it to two mails per
+   invitation, tried on a branch, not on `main` yet); left: deploying it (with step 2) and the app's calls (D3). An account delete
    with another member in a vault is refused (PT409) and tested. [04 D1]
 2. **The D2 spike: the partition.** [04 D2]
 3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
