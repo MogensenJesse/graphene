@@ -48,7 +48,7 @@ export function folderName(path: string): string {
 }
 
 /** `name`, or "name 2", "name 3"... when another vault (not `exceptPath`) already has it. Case does not matter. */
-function uniqueName(
+export function uniqueName(
   name: string,
   vaults: VaultEntry[],
   exceptPath?: string,

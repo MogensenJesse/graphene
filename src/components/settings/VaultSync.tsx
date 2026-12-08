@@ -20,7 +20,7 @@ import {
 } from "../../lib/sync/service";
 import { clock } from "../../lib/sync/syncMark";
 import { pickVaultPath } from "../../lib/vault";
-import { addVault, type VaultEntry } from "../../lib/vaultList";
+import { addVault, uniqueName, type VaultEntry } from "../../lib/vaultList";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
 import ConfirmBar from "../ui/ConfirmBar";
@@ -197,8 +197,10 @@ export function AddSyncedVault({ vaults, onMessage, onClose }: AddSyncedProps) {
     setBusy(true);
     try {
       if (IS_ANDROID) {
-        const result = await vaults.create(remote.name, (path) =>
-          expectDownload(path, remote.id),
+        // Two vaults can have the same name on the server, and this device may have one of that name: the new vault gets a number
+        const result = await vaults.create(
+          uniqueName(remote.name, vaults.vaults),
+          (path) => expectDownload(path, remote.id),
         );
         if (result === "created") onClose();
         else if (result === "taken")

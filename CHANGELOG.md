@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- **Phone:** downloading a synced vault whose name another vault here already has gives it a number ("Notes 2") instead of refusing it
+
 ## v1.11.0
 
 ### New

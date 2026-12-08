@@ -14,6 +14,7 @@ import {
   serializeVaultConfig,
   setActive,
   setAssistantAccess,
+  uniqueName,
   type VaultConfig,
 } from "./vaultList";
 
@@ -214,6 +215,14 @@ describe("adding a vault", () => {
     const again = addVault(made.config, "E:/x2", "work");
     if ("kind" in again) throw new Error("should have been added");
     expect(again.entry.name).toBe("work 2");
+  });
+
+  test("a free name is kept, a taken one gets the next number", () => {
+    expect(uniqueName("Work", base.vaults)).toBe("Work");
+    expect(uniqueName("notes", base.vaults)).toBe("notes 2");
+    const two = addVault(base, "E:/n2", "Notes 2");
+    if ("kind" in two) throw new Error("should have been added");
+    expect(uniqueName("Notes", two.config.vaults)).toBe("Notes 3");
   });
 
   test("a name is taken whatever its case, and spaces around it", () => {
