@@ -44,6 +44,8 @@ const { ApiError } = await import("./neonApi");
 type Remote = import("./types").Remote;
 type Invitation = import("./neonApi").Invitation;
 const service = await import("./service");
+const messages = await import("./syncMessages");
+const status = await import("./syncStatus");
 
 type Role = "owner" | "editor";
 
@@ -265,7 +267,7 @@ test("sharing most of a vault is not taken for a wiped vault", async () => {
     service.shareFolder("/ann", "Plans", "Plans"),
   );
   assert.ok(await sync("ann", "/ann"));
-  assert.equal(service.getStatus("/ann").state, "idle");
+  assert.equal(status.getStatus("/ann").state, "idle");
   assert.equal(live(cloud.servers.get(share)).length, 12);
   assert.deepEqual(live(cloud.servers.get(personalOf("/ann"))), ["out"]);
 });
@@ -277,10 +279,10 @@ test("a member who was removed lets go of the share: the folder is theirs, goes 
   assert.deepEqual(await service.listShares("/ben"), []);
   assert.deepEqual(filesIn(ben, "From Ann"), ["a1", "a2"]);
   assert.match(
-    service.getStatus("/ben").message ?? "",
+    status.getStatus("/ben").message ?? "",
     /not in "Plans" any more/,
   );
-  assert.equal(service.getStatus("/ben").state, "idle");
+  assert.equal(status.getStatus("/ben").state, "idle");
   // the next run, which the service asked for itself, sent the folder's notes to Ben's own scope
   assert.deepEqual(live(cloud.servers.get(personalOf("/ben"))), ["a1", "a2"]);
   assert.deepEqual(live(cloud.servers.get(share)), ["a1", "a2"]); // and the share is as it was
@@ -292,19 +294,19 @@ test("when the owner's plan ends a member lets go of the share and is told whose
   assert.ok(await sync("ben", "/ben"));
   assert.deepEqual(await service.listShares("/ben"), []);
   assert.equal(
-    service.getStatus("/ben").message,
+    status.getStatus("/ben").message,
     'ann\'s plan ended. "Plans" is now your own copy and is no longer shared.',
   );
   assert.deepEqual(live(cloud.servers.get(personalOf("/ben"))), ["a1", "a2"]);
 
   assert.equal(await sync("ann", "/ann"), null);
-  assert.match(service.getShareStatus(share).message ?? "", /paid feature/);
+  assert.match(status.getShareStatus(share).message ?? "", /paid feature/);
   assert.equal((await service.listShares("/ann")).length, 1); // the mount stays
   assert.deepEqual(filesIn(ann, "Plans"), ["a1", "a2"]);
 
   cloud.paid.add("ann"); // paying again brings the owner's share back as it was
   assert.ok(await sync("ann", "/ann"));
-  assert.equal(service.getShareStatus(share).state, "idle");
+  assert.equal(status.getShareStatus(share).state, "idle");
 });
 
 test("a member whose own plan ended keeps the share mounted and syncs again when they pay", async () => {
@@ -312,7 +314,7 @@ test("a member whose own plan ended keeps the share mounted and syncs again when
   cloud.paid.delete("ben");
   assert.equal(await sync("ben", "/ben"), null);
   assert.equal((await service.listShares("/ben")).length, 1);
-  assert.match(service.getShareStatus(share).message ?? "", /paid feature/);
+  assert.match(status.getShareStatus(share).message ?? "", /paid feature/);
   ben.note("b1", {}, "From Ann");
   cloud.paid.add("ben");
   assert.ok(await sync("ben", "/ben"));
@@ -356,10 +358,10 @@ test("a shared folder that is renamed by the app stays shared; one renamed by an
   await ann.renameFolder("Team", "Elsewhere"); // by something else
   assert.equal(await sync("ann", "/ann"), null);
   assert.match(
-    service.getStatus("/ann").message ?? "",
+    status.getStatus("/ann").message ?? "",
     /"Team" is not in the vault/,
   );
-  assert.equal(service.getShareStatus(share).state, "error");
+  assert.equal(status.getShareStatus(share).state, "error");
   assert.deepEqual(live(cloud.servers.get(share)), ["a1", "a2"]); // not deleted for anyone
 });
 
@@ -369,7 +371,7 @@ test("another account that signs in on the device does not sync the share and do
   assert.equal(await sync("cat", "/ann"), null);
   assert.equal((await service.listShares("/ann")).length, 1);
   assert.match(
-    service.getStatus("/ann").message ?? "",
+    status.getStatus("/ann").message ?? "",
     /Could not|no longer has access/,
   );
 });
@@ -383,7 +385,7 @@ test("an invitation is not accepted for a name that cannot be used, a folder tha
   for (const folder of ["", "a//b", "../x", "Taken", "taken", "Missing/Sub"])
     await assert.rejects(
       as("cat", () => service.acceptInvitation("/cat", inv, folder)),
-      service.ShareError,
+      messages.ShareError,
       folder,
     );
   assert.equal(cloud.calls.filter((c) => c === "accept").length, 1); // only Ben's, at the start
@@ -392,7 +394,7 @@ test("an invitation is not accepted for a name that cannot be used, a folder tha
     as("ben", () =>
       service.acceptInvitation("/ben", { ...inv, id: "x" }, "From Ann/Inner"),
     ),
-    service.ShareError,
+    messages.ShareError,
   );
 });
 
@@ -405,7 +407,7 @@ test("a folder can be shared once, and not inside or around another share", asyn
   for (const folder of ["A/B", "A/B/D", "A", "Nowhere", ""])
     await assert.rejects(
       as("ann", () => service.shareFolder("/ann", folder, "x")),
-      service.ShareError,
+      messages.ShareError,
       folder,
     );
   await as("ann", () => service.shareFolder("/ann", "C", "C"));
@@ -450,7 +452,7 @@ test("a task list is shared as its own scope, and the one who joins gets a list 
   await sync("ann", "/ann");
   await assert.rejects(
     as("ann", () => service.shareList("/ann", "tasks", "Tasks")),
-    service.ShareError,
+    messages.ShareError,
   );
   const share = await as("ann", () =>
     service.shareList("/ann", "groceries", "Groceries"),
@@ -518,7 +520,7 @@ test("a note deleted for good in a share is put back by pushing its last text, a
   assert.deepEqual(filesIn(ben, "From Ann"), ["a1", "a2"]);
   await assert.rejects(
     as("ben", () => service.restoreDeleted(share, entry)),
-    service.ShareError,
+    messages.ShareError,
   );
 });
 
@@ -678,7 +680,7 @@ async function randomRun(seed: number) {
       const report = await sync(d.user, path(d));
       assert.ok(
         report,
-        `${d.id}'s sync failed: ${service.getStatus(path(d)).message} (seed ${seed})`,
+        `${d.id}'s sync failed: ${status.getStatus(path(d)).message} (seed ${seed})`,
       );
       moved += report.pulled + report.pushed + report.merged + report.copies;
     }

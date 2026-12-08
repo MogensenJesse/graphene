@@ -6,14 +6,14 @@ import { api } from "../../lib/sync/account";
 import type { Invitation, ScopeInfo } from "../../lib/sync/neonApi";
 import {
   acceptInvitation,
-  explain,
   listShares,
   notesIn,
   placesFor,
   remoteShares,
   setUpShare,
-  subscribeShares,
 } from "../../lib/sync/service";
+import { explain } from "../../lib/sync/syncMessages";
+import { subscribeShares } from "../../lib/sync/syncStatus";
 import Button from "../ui/Button";
 
 type Places = Awaited<ReturnType<typeof placesFor>>;

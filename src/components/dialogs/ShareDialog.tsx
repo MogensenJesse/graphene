@@ -13,8 +13,6 @@ import type {
 } from "../../lib/sync/neonApi";
 import {
   detachShare,
-  explain,
-  getShareStatus,
   inviteByEmail,
   leaveShare,
   purgeDeleted,
@@ -25,9 +23,10 @@ import {
   shareList,
   shareTrash,
   stopSharing,
-  subscribeStatus,
   syncVaultNow,
 } from "../../lib/sync/service";
+import { explain } from "../../lib/sync/syncMessages";
+import { getShareStatus, subscribeStatus } from "../../lib/sync/syncStatus";
 import { type ShareTarget, shareOf } from "../sharing/ShareContext";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";

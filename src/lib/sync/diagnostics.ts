@@ -4,8 +4,8 @@
 // address is not in it: the account id is what finds the account on the server.
 import { getVersion } from "@tauri-apps/api/app";
 import { accountInfo, getSession } from "./account";
-import { getStatus } from "./service";
 import { recentSyncs, type SyncLogEntry } from "./syncLog";
+import { getStatus } from "./syncStatus";
 import { vaultIoTauri } from "./vaultIoTauri";
 import { loadSyncState } from "./vaultStore";
 

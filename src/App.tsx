@@ -97,7 +97,7 @@ import {
   writeState,
 } from "./lib/storage";
 import type { NoteVersion } from "./lib/sync/history";
-import { conflictCopies } from "./lib/sync/service";
+import { conflictCopies } from "./lib/sync/syncMessages";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
 import { toggleTaskAt } from "./lib/tasks";
 import { isTextField } from "./lib/textMenu";

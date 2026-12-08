@@ -22,7 +22,8 @@ import {
   type Device,
   SessionNotFresh,
 } from "../../lib/sync/neonAuth";
-import { deleteAccount, explain } from "../../lib/sync/service";
+import { deleteAccount } from "../../lib/sync/service";
+import { explain } from "../../lib/sync/syncMessages";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
 import SharedWithYou from "./SharedWithYou";

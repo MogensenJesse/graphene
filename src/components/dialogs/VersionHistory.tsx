@@ -9,7 +9,8 @@ import {
   loadVersion,
   type NoteVersion,
 } from "../../lib/sync/history";
-import { explain, syncVaultNow } from "../../lib/sync/service";
+import { syncVaultNow } from "../../lib/sync/service";
+import { explain } from "../../lib/sync/syncMessages";
 import type { RevInfo } from "../../lib/sync/types";
 import { vaultIoTauri } from "../../lib/sync/vaultIoTauri";
 import Button from "../ui/Button";

@@ -10,9 +10,8 @@ import { dirOf, fileName } from "../paths";
 import { changeIndex, changeTasks, readIndex } from "../taskFiles";
 import { addList, DEFAULT_LIST_ID } from "../taskStore";
 import { pathKey } from "../vaultList";
-import { VaultMissingError } from "../vaultRoot";
 import { api, getSession, leave, syncToken } from "./account";
-import { SyncIncomplete, syncVault } from "./engine";
+import { syncVault } from "./engine";
 import { mailInvitation } from "./inviteMail";
 import {
   type ActivityEntry,
@@ -21,12 +20,11 @@ import {
   type Invitation,
   type ScopeInfo,
 } from "./neonApi";
-import { AuthError, appHttp, SessionExpired } from "./neonAuth";
+import { appHttp, SessionExpired } from "./neonAuth";
 import {
   checkMount,
   isFolderMount,
   type Mount,
-  MountMissing,
   mountOf,
   moveMounts,
   personalIo,
@@ -45,146 +43,28 @@ import {
   updateShare,
 } from "./shares";
 import { logSync } from "./syncLog";
+import {
+  explain,
+  explainShare,
+  failureCode,
+  letGoNotice,
+  progressText,
+  ShareError,
+  tooBigImages,
+} from "./syncMessages";
+import {
+  clearStatus,
+  getShareStatus,
+  getStatus,
+  notifyApplied,
+  notifyStatus,
+  setShareStatus,
+  setStatus,
+  sharesChanged,
+} from "./syncStatus";
 import type { Remote, SyncProgress, SyncReport, SyncState } from "./types";
 import { clearSyncState, shareDiskTauri, vaultIoTauri } from "./vaultIoTauri";
-import {
-  createVaultStore,
-  loadSyncState,
-  safeFolder,
-  VaultLooksWiped,
-} from "./vaultStore";
-
-export interface SyncStatus {
-  state: "idle" | "syncing" | "error";
-  /** When the last sync finished well (ms since 1970), or null. */
-  at: number | null;
-  /** The sentence for the person when `state` is "error"; beside "idle" what was left out, beside "syncing" how far a long sync is. */
-  message: string | null;
-}
-
-const IDLE: SyncStatus = { state: "idle", at: null, message: null };
-const statuses = new Map<string, SyncStatus>();
-const statusListeners = new Set<() => void>();
-
-export const getStatus = (vault: string): SyncStatus =>
-  statuses.get(pathKey(vault)) ?? IDLE;
-
-export const subscribeStatus = (listener: () => void) => {
-  statusListeners.add(listener);
-  return () => void statusListeners.delete(listener);
-};
-
-function setStatus(vault: string, next: SyncStatus) {
-  statuses.set(pathKey(vault), next);
-  for (const listener of statusListeners) listener();
-}
-
-// How each share did at its last run, by the share's id: the share's own dialog says so (the vault's status has the first failure)
-const shareStatuses = new Map<string, SyncStatus>();
-
-export const getShareStatus = (scope: string): SyncStatus =>
-  shareStatuses.get(scope) ?? IDLE;
-
-function setShareStatus(scope: string, next: SyncStatus | null) {
-  if (next) shareStatuses.set(scope, next);
-  else shareStatuses.delete(scope);
-  for (const listener of statusListeners) listener();
-}
-
-type Applied = (vault: string, report: SyncReport) => void;
-const appliedListeners = new Set<Applied>();
-
-/** Called after a sync that wrote notes or tasks into the vault: the open screen has to read them. */
-export const onApplied = (listener: Applied) => {
-  appliedListeners.add(listener);
-  return () => void appliedListeners.delete(listener);
-};
-
-// Told when a vault's shares changed: one was made, set up, left, or let go of, or a folder of one was renamed
-const sharesListeners = new Set<() => void>();
-export const subscribeShares = (listener: () => void) => {
-  sharesListeners.add(listener);
-  return () => void sharesListeners.delete(listener);
-};
-const sharesChanged = () => {
-  for (const listener of sharesListeners) listener();
-};
-
-/** What a finished sync says when it left pictures out (see MAX_IMAGE in engine.ts). */
-export const tooBigImages = (n: number) =>
-  n === 1
-    ? "One picture is over 6 MB and is not synced; the notes that use it are."
-    : `${n} pictures are over 6 MB and are not synced; the notes that use them are.`;
-
-/** What a long sync says while it runs (see `SyncProgress`). */
-export const progressText = ({ phase, done, total }: SyncProgress) =>
-  phase === "sending"
-    ? `Sending ${done.toLocaleString()} of ${total.toLocaleString()}…`
-    : `Receiving ${Math.min(99, Math.round((done / Math.max(total, 1)) * 100))}%…`;
-
-/** What a sync says when a note changed on the same lines on two devices: both versions were kept (see `merge.ts`). */
-export const conflictCopies = (n: number) =>
-  n === 1
-    ? 'A note was changed on two devices at the same lines. Both versions are kept: look for the one ending in "(conflict copy)".'
-    : `${n} notes were changed on two devices at the same lines. Both versions are kept: look for the ones ending in "(conflict copy)".`;
-
-/** A share that cannot be made or set up as asked, with the reason in plain words. */
-export class ShareError extends Error {}
-
-/** The sentence for a failure; what the person can do is in it. */
-export function explain(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.needsPaidTier)
-      return "Sync is a paid feature, and this account is on the free plan.";
-    if (err.overQuota)
-      return "Your synced notes are over the storage limit, so nothing new was sent. Nothing is lost here: delete what you no longer need and it syncs again.";
-    if (err.tooBusy)
-      return "A lot of changes were sent in a short time, so syncing is paused for a minute. It goes on by itself.";
-    if (err.notInShare) return "You are not in this share any more.";
-    if (err.shareClosed)
-      return "The owner's plan ended, so this share is closed.";
-    if (err.status === 403)
-      return "This account no longer has access to this synced vault.";
-    return `The sync service refused: ${err.message}`;
-  }
-  if (
-    err instanceof AuthError ||
-    err instanceof VaultLooksWiped ||
-    err instanceof MountMissing ||
-    err instanceof ShareError
-  )
-    return err.message;
-  if (err instanceof SyncIncomplete) return `${err.message}.`;
-  if (err instanceof VaultMissingError)
-    return "The vault's folder is not there, so nothing was synced.";
-  console.error("[sync]", err);
-  return "Could not reach the sync service. Your notes stay as they are here and sync when it is back.";
-}
-
-/** The sentence for a failure of one share's run: it says which share, and some refusals mean something else for a member. */
-function explainShare(rec: ShareRecord, err: unknown): string {
-  const what = isFolderShare(rec) ? "folder" : "task list";
-  let text: string;
-  if (err instanceof ApiError && err.status === 403)
-    text = `You are not in this share any more, or it was ended. Open Share… and choose to keep the ${what} as your own copy.`;
-  else if (err instanceof ApiError && err.overQuota && rec.role !== "owner")
-    text = `${rec.from ?? "The owner"} is over the storage limit, so nothing new was sent to this share. Nothing is lost here.`;
-  else text = explain(err);
-  return `"${rec.name}": ${text}`;
-}
-
-/** What the diagnostics get for a failure: the kind and the server's code, never its message (that can hold a path). */
-export function failureCode(err: unknown): string {
-  if (err instanceof ApiError)
-    return `the server refused (HTTP ${err.status}${err.code ? `, ${err.code}` : ""})`;
-  if (err instanceof AuthError) return "sign-in problem";
-  if (err instanceof VaultLooksWiped) return "the vault looks wiped";
-  if (err instanceof MountMissing) return "a shared folder is missing";
-  if (err instanceof SyncIncomplete)
-    return "incomplete (a read or a write failed)";
-  if (err instanceof VaultMissingError) return "the vault folder is missing";
-  return `not reached or unexpected (${err instanceof Error ? err.name : typeof err})`;
-}
+import { createVaultStore, loadSyncState, safeFolder } from "./vaultStore";
 
 // Folders chosen to download a server vault into, before the vault is on the list: the first sync of the folder makes its state
 const expected = new Map<string, string>();
@@ -229,14 +109,6 @@ const describe = (r: SyncReport) =>
 const isQuiet = (r: SyncReport) =>
   r.pulled + r.pushed + r.merged + r.copies === 0;
 
-/** What the person is told when the device lets go of a share (PT410: removed, left or ended; PT411: the owner's plan ended). */
-function letGoNotice(rec: ShareRecord, closed: boolean): string {
-  const what = isFolderShare(rec) ? "folder" : "task list";
-  return closed
-    ? `${rec.from ?? "The owner"}'s plan ended. "${rec.name}" is now your own copy and is no longer shared.`
-    : `You are not in "${rec.name}" any more. The ${what} is now your own copy and is no longer shared.`;
-}
-
 async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
   const io = vaultIoTauri(vault);
   const disk = shareDiskTauri(vault);
@@ -260,7 +132,7 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
     return null;
   }
   if (!state && shares.length === 0) {
-    statuses.delete(pathKey(vault));
+    clearStatus(vault);
     return null;
   }
   const before = getStatus(vault);
@@ -410,7 +282,7 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
           : null),
   });
   if (report.pulled + report.merged + report.copies > 0)
-    for (const listener of appliedListeners) listener(vault, report);
+    notifyApplied(vault, report);
   return report;
 }
 
@@ -476,8 +348,8 @@ export async function startSyncing(vault: string, name: string) {
 /** Stops syncing this vault on this device. The notes stay here and on the server. */
 export async function stopSyncing(vault: string) {
   await clearSyncState(vault);
-  statuses.delete(pathKey(vault));
-  for (const listener of statusListeners) listener();
+  clearStatus(vault);
+  notifyStatus();
 }
 
 /** Deletes this vault's copy on the server, with its history and pictures, then stops syncing it here. The notes stay on every device. */

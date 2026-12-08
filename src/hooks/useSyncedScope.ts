@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { getStatus, pairedScope, subscribeStatus } from "../lib/sync/service";
+import { pairedScope } from "../lib/sync/service";
+import { getStatus, subscribeStatus } from "../lib/sync/syncStatus";
 
 /**
  * The server's id of the vault when it syncs on this device, else null (and null until the state file has been looked at). The state

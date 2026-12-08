@@ -56,6 +56,8 @@ vi.mock("./vaultIoTauri", () => {
 
 const { ApiError } = await import("./neonApi");
 const service = await import("./service");
+const messages = await import("./syncMessages");
+const status = await import("./syncStatus");
 
 const state = (scope = "s") => JSON.stringify({ scope, cursor: 0, docs: {} });
 
@@ -72,7 +74,7 @@ beforeEach(() => {
 test("a vault that does not sync is left alone", async () => {
   assert.equal(await service.syncVaultNow("/a"), null);
   assert.equal(h.pulls, 0);
-  assert.equal(service.getStatus("/a").state, "idle");
+  assert.equal(status.getStatus("/a").state, "idle");
 });
 
 test("a signed-out device says so and does not call the server", async () => {
@@ -81,8 +83,8 @@ test("a signed-out device says so and does not call the server", async () => {
   vault.state = state();
   h.ios.set("/a", vault);
   assert.equal(await service.syncVaultNow("/a"), null);
-  assert.equal(service.getStatus("/a").state, "error");
-  assert.match(service.getStatus("/a").message ?? "", /signed out/);
+  assert.equal(status.getStatus("/a").state, "error");
+  assert.match(status.getStatus("/a").message ?? "", /signed out/);
   assert.equal(h.pulls, 0);
 });
 
@@ -92,11 +94,11 @@ test("a sync uploads, records the time, and only a sync that wrote into the vaul
   vault.state = state();
   h.ios.set("/a", vault);
   const told: string[] = [];
-  const off = service.onApplied((v) => told.push(v));
+  const off = status.onApplied((v) => told.push(v));
   const report = await service.syncVaultNow("/a");
   assert.equal(report?.pushed, 1);
-  assert.equal(service.getStatus("/a").state, "idle");
-  assert.ok(service.getStatus("/a").at);
+  assert.equal(status.getStatus("/a").state, "idle");
+  assert.ok(status.getStatus("/a").at);
   assert.deepEqual(told, []); // nothing came from the server
 
   // another device's note arrives
@@ -118,23 +120,23 @@ test("a picture over the limit is named in the status, which stays idle", async 
   h.ios.set("/a", vault);
   const report = await service.syncVaultNow("/a");
   assert.equal(report?.skippedImages, 1);
-  assert.equal(service.getStatus("/a").state, "idle");
+  assert.equal(status.getStatus("/a").state, "idle");
   assert.match(
-    service.getStatus("/a").message ?? "",
+    status.getStatus("/a").message ?? "",
     /One picture is over 6 MB/,
   );
-  assert.match(service.tooBigImages(3), /3 pictures are over 6 MB/);
+  assert.match(messages.tooBigImages(3), /3 pictures are over 6 MB/);
   // a sync that finds nothing to do leaves the note where it is
   await service.syncVaultNow("/a");
   assert.match(
-    service.getStatus("/a").message ?? "",
+    status.getStatus("/a").message ?? "",
     /One picture is over 6 MB/,
   );
   // the next sync that does something else clears it
   vault.images.clear();
   vault.note("a1", { body: "no picture" });
   await service.syncVaultNow("/a");
-  assert.equal(service.getStatus("/a").message, null);
+  assert.equal(status.getStatus("/a").message, null);
 });
 
 test("a poll with nothing new is one head call and keeps the status", async () => {
@@ -146,12 +148,12 @@ test("a poll with nothing new is one head call and keeps the status", async () =
   const server = h.server as FakeServer;
   const pulls = h.pulls;
   server.heads = 0;
-  const at = service.getStatus("/a").at ?? 0;
+  const at = status.getStatus("/a").at ?? 0;
   const report = await service.syncVaultNow("/a", true);
   assert.deepEqual([report?.pulled, report?.pushed], [0, 0]);
   assert.deepEqual([server.heads, h.pulls], [1, pulls]);
-  assert.equal(service.getStatus("/a").state, "idle");
-  assert.ok((service.getStatus("/a").at ?? 0) >= at);
+  assert.equal(status.getStatus("/a").state, "idle");
+  assert.ok((status.getStatus("/a").at ?? 0) >= at);
 
   // a change here makes the poll a real sync
   vault.note("a2");
@@ -174,19 +176,19 @@ test("a long sync puts how far it is into the status, and the sentence for each 
   vault.state = state();
   h.ios.set("/a", vault);
   const seen: (string | null)[] = [];
-  const off = service.subscribeStatus(() =>
-    seen.push(service.getStatus("/a").message),
+  const off = status.subscribeStatus(() =>
+    seen.push(status.getStatus("/a").message),
   );
   await service.syncVaultNow("/a");
   off();
   assert.ok(seen.includes("Sending 100 of 250…"));
-  assert.equal(service.getStatus("/a").message, null);
+  assert.equal(status.getStatus("/a").message, null);
   assert.equal(
-    service.progressText({ phase: "receiving", done: 100, total: 250 }),
+    messages.progressText({ phase: "receiving", done: 100, total: 250 }),
     "Receiving 40%…",
   );
   assert.equal(
-    service.progressText({ phase: "receiving", done: 250, total: 250 }),
+    messages.progressText({ phase: "receiving", done: 250, total: 250 }),
     "Receiving 99%…",
   );
 });
@@ -211,33 +213,36 @@ test("the listeners get the report of a sync that wrote into the vault, and a ke
   b.state = state();
   h.ios.set("/b", b);
   const pulled: number[] = [];
-  const off = service.onApplied((_v, report) => pulled.push(report.pulled));
+  const off = status.onApplied((_v, report) => pulled.push(report.pulled));
   await service.syncVaultNow("/b");
   await service.syncVaultNow("/a");
   off();
   assert.deepEqual(pulled, [1]);
-  assert.match(service.conflictCopies(1), /^A note was changed on two devices/);
   assert.match(
-    service.conflictCopies(3),
+    messages.conflictCopies(1),
+    /^A note was changed on two devices/,
+  );
+  assert.match(
+    messages.conflictCopies(3),
     /^3 notes were changed on two devices/,
   );
 });
 
 test("each way a sync fails has a sentence", () => {
   assert.match(
-    service.explain(new ApiError("x", 402, "PT402")),
+    messages.explain(new ApiError("x", 402, "PT402")),
     /paid feature/,
   );
-  assert.match(service.explain(new ApiError("x", 403, "PT403")), /no longer/);
+  assert.match(messages.explain(new ApiError("x", 403, "PT403")), /no longer/);
   assert.match(
-    service.explain(new ApiError("x", 413, "PT413")),
+    messages.explain(new ApiError("x", 413, "PT413")),
     /storage limit/,
   );
   assert.match(
-    service.explain(new ApiError("x", 429, "PT429")),
+    messages.explain(new ApiError("x", 429, "PT429")),
     /paused for a minute/,
   );
-  assert.match(service.explain(new Error("boom")), /Could not reach/);
+  assert.match(messages.explain(new Error("boom")), /Could not reach/);
 });
 
 test("starting to sync makes a server vault once, and a free account is refused before anything is kept", async () => {
@@ -321,11 +326,11 @@ test("the diagnostics log has a sync that did something and each failure, but no
   await service.syncVaultNow("/a");
   assert.equal(recentSyncs()[0].outcome, "error signed out");
   assert.match(
-    service.failureCode(new ApiError("x", 403, "PT403")),
+    messages.failureCode(new ApiError("x", 403, "PT403")),
     /HTTP 403, PT403/,
   );
   assert.doesNotMatch(
-    service.failureCode(new Error("C:/Users/jesse/secret")),
+    messages.failureCode(new Error("C:/Users/jesse/secret")),
     /secret|jesse/,
   );
 });
@@ -368,7 +373,7 @@ test("a full sync asks the server to collect unused pictures at most every 12 ho
     vi.setSystemTime(new Date("2026-12-05T23:00:00Z"));
     await service.syncVaultNow("/a");
     assert.equal(server.collects, 3);
-    assert.equal(service.getStatus("/a").state, "idle");
+    assert.equal(status.getStatus("/a").state, "idle");
   } finally {
     vi.useRealTimers();
   }

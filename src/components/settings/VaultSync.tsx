@@ -8,16 +8,15 @@ import type { ScopeInfo } from "../../lib/sync/neonApi";
 import {
   deleteSyncedCopy,
   expectDownload,
-  explain,
-  getStatus,
   pairedScope,
   remoteVaults,
   startSyncing,
   stopSyncing,
-  subscribeStatus,
   syncVaultNow,
 } from "../../lib/sync/service";
 import { clock } from "../../lib/sync/syncMark";
+import { explain } from "../../lib/sync/syncMessages";
+import { getStatus, subscribeStatus } from "../../lib/sync/syncStatus";
 import { pickVaultPath } from "../../lib/vault";
 import { addVault, uniqueName, type VaultEntry } from "../../lib/vaultList";
 import Button from "../ui/Button";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { SyncStatus } from "./service";
 import { syncMark } from "./syncMark";
+import type { SyncStatus } from "./syncStatus";
 
 const at = (h: number) => `${h}:00`;
 const status = (s: Partial<SyncStatus>): SyncStatus => ({

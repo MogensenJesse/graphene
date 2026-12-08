@@ -1,7 +1,7 @@
 import { memo, useSyncExternalStore } from "react";
 import { getSession } from "../../lib/sync/account";
-import { getStatus, subscribeStatus } from "../../lib/sync/service";
 import { syncMark } from "../../lib/sync/syncMark";
+import { getStatus, subscribeStatus } from "../../lib/sync/syncStatus";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import Tooltip from "../ui/Tooltip";
 
