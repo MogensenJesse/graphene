@@ -445,7 +445,7 @@ takeable back), an open invitation lives 30 days, the limits are 20 a day per ow
      3 to the same address), only paid owners can invite, and the function sends nothing for an invite older than a few minutes.
   The Vercel project (`graphene-website`) and a download page exist since 2026-12-02 (`D:\graphene-website\`, its own folder); `api/invite` goes into that project.
 
-### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece; the spike (step 1) is done (2026-12-08)
+### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece; the spike (step 1) and steps 2 to 4 are done in code on the branch `claude/sharing` (2026-12-08): not merged, not run in the real app
 Today one engine run covers the whole vault [C]. A share needs its own run on its own scope, over only part of the vault.
 1. **Spike (S):** write the partition rules and test them before any UI:
    - A note belongs to the share whose mounted folder contains it, else to the personal scope. The personal run must skip notes and
@@ -492,7 +492,30 @@ Today one engine run covers the whole vault [C]. A share needs its own run on it
    scopes and members with the SQL's rules.
 Done when: the random multi-user run passes at 2,000 runs like the single-user one does, and a note can be moved in and out without loss.
 
-### D3. Sharing UI (M)
+   **Built (2026-12-08, branch `claude/sharing`, not pushed, not merged into `main`):**
+   - **Step 2.** `service.ts` runs the personal scope (through `personalIo` only when the vault has shares, so a vault without shares runs exactly as it did) and then
+     one `syncVault` per share, each with its own status (`getShareStatus`, `subscribeShares`) and its own state in `.graphene/shares/<scope>.json` (`shares.ts`:
+     `ShareRecord`, `loadShares`, `saveShare`, `updateShare`). A record holds the mount (`root` or `list`), the name, the role, who invited, the user id of the account it
+     belongs to, and the sync state. A share is run only for that account: another account that signs in on the device skips it and never lets go of it. Of the five
+     things found by the spike: (a) the wipe guard asks the view for the notes that are on the disk in another view (`VaultIo.elsewhere`), so sharing most of a vault
+     is not taken for a wiped vault (test: "sharing most of a vault is not taken for a wiped vault"); (b) a share the account has but this device has not is listed
+     (`remoteShares` minus `listShares`) and set up by the person (`setUpShare`, the "Set up here" row of the Account panel); (d) the person who accepts names the folder
+     or the list; (e) the dialog says that taking a note out of a shared folder deletes it for the others; (c) is left as it was (it is hidden while the live note exists).
+   - **Step 3.** A record is parsed like anything else that comes from a disk (`parseShare`, `SAFE_SCOPE`), and the views never write outside the root. PT410 and PT411
+     (D7) on a share's run remove only the record (`detachShare`): the folder or list is then the person's own and the next personal run uploads it. A folder can be shared
+     once and not inside or around another share (`checkMount`); an invitation's folder name is checked before the invitation is accepted, so a refused name leaves nothing
+     half done; a set-up that fails on this device stops the share again on the server.
+   - **Step 4.** `serviceShares.test.ts` (17 tests) runs the service over two accounts and one in-memory cloud with the server's rules (membership, PT410, PT411, PT402):
+     a folder and a list shared and joined, notes both ways, a removed member, the owner's plan ending, a member's own plan ending, stopping, leaving, a folder renamed by the
+     app or by another program, another account on the device, refused names, a share that cannot be written down, the shared trash, deleting the account. 13 removals of
+     a protection in `service.ts` were each caught by a test.
+   - **Not done:** the random multi-user run *through the service* (the plan asks for 2,000 runs of it; only the partition-level random run of the spike exists, and that is
+     what covers notes moving in and out so far), and any run in the real app, on Windows or on the phone.
+   - **Known limits:** the kind of a share (folder or list) is not stored on the server, so it is read from what the share holds (a list's doc); a list share that is accepted
+     before its owner has synced the list once reads as a folder share. A shared folder that another program renames stops its share's sync (`MountMissing`) and its notes
+     show up in the person's own scope as well until the folder is put back. A share that was set up on one device needs "Set up here" on each other device.
+
+### D3. Sharing UI (M) — built 2026-12-08 on the branch `claude/sharing`; not run in the real app
 - A **Share…** entry in a folder's context menu and in a task list's menu opens a dialog: members with roles, an email field to invite,
   **Remove** (owner), **Leave** (editor), **Stop sharing** (owner, with a confirm bar saying that everyone keeps a local copy).
 - An **Invitations** list in the Account panel: accept (asks what to call the folder and which folder it goes in, top level offered) or decline.
@@ -500,6 +523,16 @@ Done when: the random multi-user run passes at 2,000 runs like the single-user o
 - Phone: same dialogs in the full-screen Settings style; the invitations list is the way in, since a phone has no right-click.
 - Errors: each PT code has a sentence (not a member any more, owner's plan lapsed).
 Test: component tests for the dialog states, `neonClient.test.ts` for the new calls.
+
+**Built (2026-12-08, branch `claude/sharing`, not merged):** **Share…** (**Sharing…** when it is shared already) in a folder's menu and **Share…** in a list's menu (the sidebar row and the Tasks pane's
+"…") open `ShareDialog.tsx`: a *People* tab (the members with their roles, an address field that makes the invitation and asks the website to mail it, the open invitations to
+cancel, **Remove** for the owner), a *Deleted* tab (D5), an *Activity* tab (D6), and at the bottom **Stop sharing…** (owner), **Leave…** (member) and, when the share's sync is in error,
+**Keep as my own copy here…**, each with a confirm bar that says what stays. The Account panel has `SharedWithYou.tsx`: the open invitations (accept asks what to call the folder and
+which folder it goes in; decline) and the shares of the account that this device has not set up yet. A small "Shared" mark (users icon) is on a shared folder's row and a shared
+list's row. Every PT code has a sentence (`explain`, `explainShare`). The invitation mail is a call to `https://graphene.jessemogensen.be/api/invite`, allowed in
+`src-tauri/capabilities/default.json`; when the website does not answer, the invitation is made anyway and the dialog says to tell the person to sign in with that address.
+Tests: `serviceShares.test.ts`, `neonClient.test.ts` (the sharing calls), `ShareContext.test.ts`, `inviteMail.test.ts`, `activity.test.ts`, `relativeTime.test.ts`; the repository has no component tests, so
+the dialog's states are **not** tested. **Not done:** "Shared with Anna and 2 others" in the folder's own header; any look at the dialog in the real app (Windows or phone), including `_Share.scss`.
 
 ### D4. Rename `shared` to `assistantAccess` (S) — done 2026-12-07
 `shared` in `config.json` means "AI assistants may use this vault" and is read by the app and by the MCP server [C: `src/lib/vaultList.ts`,
@@ -517,16 +550,25 @@ shared with other people can hold text they wrote, which is data too. Tests: `va
 non-boolean), `mcp/vault.test.ts` (a config from before), the MCP server tests with the new key. Not run: an installed MCP bundle from before
 against a config the new build wrote (the old reader takes only `shared`, which is written).
 
-### D5. Shared trash (S)
+### D5. Shared trash (S) — built 2026-12-08 (migration 010, branch `claude/sharing`; **not applied to `main`**)
 Deleted shared items are tombstones whose last payload is still in `doc_revs` [C]. Add `list_deleted(scope)` and `restore(scope, id)`
 (a push of the last payload as a new revision); the owner can purge. UI: a **Trash** view per share, reusing the Trash list component.
 
-### D6. Activity feed (S)
+Built differently from the line above: there is no `restore` function. `list_deleted` gives the tombstone's revision and the revision whose text `get_rev` returns, and the app pushes
+that text with the tombstone's revision as the base (`restoreDeleted`), so the quota, the push limits and the seq numbers are the ones every push has; a second try on the old revision is refused.
+`purge_deleted(scope, id)` is for the owner only and idempotent. The view is the **Deleted** tab of the Share dialog (it does not reuse the Trash list component: the note's text is on the
+server, not in a file). Tried on the scratch branch with `server/tests/share_trash.test.sql`; the app side is in `serviceShares.test.ts`.
+
+### D6. Activity feed (S) — built 2026-12-08 (migration 010, branch `claude/sharing`; **not applied to `main`**)
 `docs.updated_by` and `doc_revs.updated_by` are user ids [C]. Add `activity(scope, limit)` joining the revisions with the profile email,
 and an "Activity" list in the share dialog ("anna@… edited *Plan*, 3 minutes ago"). The "via AI" label from plan 03 is dropped
 (question 8).
 
-### D7. When a plan ends (S, decision 7)
+Built: `activity(scope, limit)` lists each doc once for its current state and once for each earlier revision the server still keeps, newest first, with the part of the address before the @
+(not the whole address: a member sees the others by that part only, as in `list_members`). The **Activity** tab folds the runs of one person on one note together
+(`src/lib/sync/activity.ts`, `src/lib/relativeTime.ts`, both with tests). Two indexes keep the call from reading a whole share.
+
+### D7. When a plan ends (S, decision 7) — built 2026-12-08 (migration 010, branch `claude/sharing`; **not applied to `main`**)
 Sync and collaboration are paid by each person. Two cases:
 
 - **The owner's plan ends (Anna).** The share's calls are refused for everyone with a new code `PT411` ("the owner's plan ended"), kept apart
@@ -544,6 +586,11 @@ Sync and collaboration are paid by each person. Two cases:
 
 Tests (extend the random multi-user run in D2): the owner's plan flips to free in the middle of a run, every member detaches, every
 member's notes are intact, and the personal scope picks up each detached folder without duplicates or deletes.
+
+Built: migration 010 makes `require_member` answer PT411 to every caller of the share but the owner (whose own plan it is: PT402 as before), and `accept_invite` answers PT411 for a lapsed owner and leaves the
+invitation open. In the app a share's PT410 or PT411 removes the record (`detachShare`), the folder or list becomes the person's own, and the next pass uploads it to their personal scope; they get one
+notice that says whose plan ended (`letGoNotice`, carried to the pass after the let-go so the status does not lose it). A member whose own plan ended (PT402) keeps the mount, and so does the owner.
+Tested in `serviceShares.test.ts` ("when the owner's plan ends ...", "a member whose own plan ended ...") and in `server/tests/share_trash.test.sql`. **Not done:** the random run in which the owner's plan flips mid-run.
 
 ## Order and size
 

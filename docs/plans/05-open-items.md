@@ -79,8 +79,12 @@ In this order. The website's `api/` function folder is shared with step 2.
    with another member in a vault is refused (PT409) and tested. [04 D1]
 2. ~~**The D2 spike: the partition.**~~ Done 2026-12-08: a share is a second view of the same disk, so the engine needs no change (`src/lib/sync/partition.ts`, 2,000 random runs
    pass); what it found for step 3 is in plan 04, D2. [04 D2]
-3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
-4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
+3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2] **Built 2026-12-08 on the branch `claude/sharing`** (steps 2 to 4 of D2 in plan 04, with
+   a service-level test over two accounts and a cloud that has the server's rules; 13 removals of a protection in `service.ts` each caught). **Left:** the 2,000-run random multi-user test *through the service* and a run in the real app.
+4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7] **Built 2026-12-08 on the branch `claude/sharing`**: migration 010 (shared trash, activity, PT411; tried on the scratch
+   branch, **not applied to `main`**), the Share dialog, the invitations in the Account panel, the "Shared" marks, and the app's calls for 008's functions. **Left, and not mine to do:** your go-ahead to apply 010 to `main` and refresh the Data API's
+   schema cache (then check that a PT411 comes out as HTTP 411); push and merge the branch; deploy `api/invite` with the Resend key (step 2); the privacy-policy wording for the invitation mail. **Left, mine:** a look at the dialog in a real build
+   (Windows and the phone), "Shared with Anna and 2 others" in a folder's header, and the 2,000-run random test above. The app's call to `api/invite` is allowed in `src-tauri/capabilities/default.json` (`https://graphene.jessemogensen.be/api/invite`).
 
 ## 4. When payments start: what is left of O2
 
