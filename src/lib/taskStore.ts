@@ -547,16 +547,6 @@ export const orderedLists = (index: TaskIndex): TaskList[] => [
   ...sortedLists(index, null),
 ];
 
-/** A list's tasks as its view shows them: the open ones in order, then the finished, last ticked first. */
-export function splitDone(tasks: Task[]): { open: Task[]; done: Task[] } {
-  return {
-    open: tasks.filter((t) => !t.done).sort(compareTasks),
-    done: tasks
-      .filter((t) => t.done)
-      .sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")),
-  };
-}
-
 export const openCount = (tasks: Task[]): number =>
   tasks.reduce((n, t) => n + (t.done ? 0 : 1), 0);
 

@@ -7,6 +7,7 @@ import {
   addList,
   addStep,
   addTask,
+  compareTasks,
   DEFAULT_LIST_ID,
   dueStatus,
   makeTask,
@@ -27,7 +28,6 @@ import {
   setDone,
   smartList,
   sortedLists,
-  splitDone,
   type Task,
   type TaskIndex,
   updateList,
@@ -35,6 +35,14 @@ import {
   updateTask,
   withRanks,
 } from "./taskStore";
+
+/** A list's tasks as its view shows them: the open ones in order, then the finished, last ticked first. */
+const splitDone = (tasks: Task[]) => ({
+  open: tasks.filter((t) => !t.done).sort(compareTasks),
+  done: tasks
+    .filter((t) => t.done)
+    .sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")),
+});
 
 const T0 = "2026-06-01T10:00:00.000Z";
 const T1 = "2026-06-01T11:00:00.000Z";

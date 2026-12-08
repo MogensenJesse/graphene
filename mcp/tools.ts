@@ -8,6 +8,7 @@ import { isReservedFolderName } from "../src/lib/attachments";
 import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
 import { searchItems } from "../src/lib/search";
+import { cleanTitle } from "../src/lib/taskStore";
 import { compareNames, itemKind } from "../src/lib/utils";
 import type { Item } from "../src/types";
 import { type Note, scanVault, writeNote } from "./vault";
@@ -104,7 +105,7 @@ export async function createNote(
   const item: Item = {
     id: nanoid(),
     // The frontmatter is one line per field, so a title is one line too
-    title: title.replace(/\s*[\r\n]+\s*/g, " ").trim(),
+    title: cleanTitle(title),
     folderId: folderPath(folder),
     body,
     createdAt: now,
