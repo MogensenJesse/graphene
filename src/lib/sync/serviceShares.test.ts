@@ -362,8 +362,9 @@ test("a shared folder that is renamed by the app stays shared; one renamed by an
   assert.deepEqual(live(cloud.servers.get(share)), ["a1", "a2"]); // not deleted for anyone
 });
 
-test("another account that signs in on the device does not sync the share and does not let go of it", async () => {
-  await annAndBen();
+test("another account that signs in on the device does not sync the share and does not let go of it, even one the server says was removed from it", async () => {
+  const { share } = await annAndBen();
+  cloud.gone.set(share, new Set(["cat"])); // cat was in this share once: their call would say PT410
   assert.equal(await sync("cat", "/ann"), null);
   assert.equal((await service.listShares("/ann")).length, 1);
   assert.match(
@@ -418,6 +419,21 @@ test("a free account cannot share, and nothing is left on the device", async () 
     as("ann", () => service.shareFolder("/ann", "Plans", "Plans")),
     ApiError,
   );
+  assert.deepEqual(await service.listShares("/ann"), []);
+});
+
+test("a share that cannot be written down on this device is not left on the server", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  ann.folderList.add("Plans");
+  ann.shareDisk.write = async () => {
+    throw new Error("disk full");
+  };
+  await assert.rejects(
+    as("ann", () => service.shareFolder("/ann", "Plans", "Plans")),
+    /disk full/,
+  );
+  const [share] = [...cloud.kinds].filter(([, k]) => k === "share");
+  assert.equal(cloud.members.get(share[0])?.size, 0);
   assert.deepEqual(await service.listShares("/ann"), []);
 });
 
