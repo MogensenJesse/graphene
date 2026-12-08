@@ -38,11 +38,14 @@ Items the owner skipped are not listed.
 | 2 | A1 step 3: the text of the sign-in code mail | you and me | your wording; the Resend key set on Vercel |
 | 3 | Sharing: D1, the D2 spike, D2, D3, D5, D6, D7 | me and you | steps 1 and 2 |
 | 4 | When payments start: what is left of O2 | you | the decision to charge |
-| 5 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, A4 | you pick, then me | nothing blocks it |
+| 5 | The product backlog: K1, K2, A8, A2, A3, A9, A5, A7, K3, K4, K5, A4 | you pick, then me | nothing blocks it |
 | dated | V28: a real picture is collected | you and me | on or after 2027-01-03 |
 | last | Clean up the test leftovers | me, with your yes | everything above built and checked |
 
 ## 1. F12: update both devices to v1.11.0
+
+**Status (2026-12-07):** v1.11.0 is installed on your phone and your desktop. Neither had been opened since, so neither had synced: the
+first sync of your real vault with it is the first step.
 
 Every Graphene build on the PC shares one stored sign-in, so the debug build of the two-device checks never ran against your real
 account.
@@ -127,6 +130,10 @@ None of it blocks sync; take it in this order, or choose another. Bug-sized thin
 - **K4. On a 20k vault:** the search palette finds text in the last batch of bodies about 0.9 s after `bodies-read`, rename and move take
   1.3 to 3 s each during the load, the task store makes about 22 `exists` and 18 `read_text_file` calls per focus rescan, and the sweep of
   unused pictures after Empty trash lands a few seconds later.
+- **K5. Same-named vaults look the same in "Add synced vault"** [S]: the list shows only the server's name, so two vaults called "Notes" cannot
+  be told apart (found on 2026-12-07). The download itself now gets a free name, "Notes 2" (on `main` since 2026-12-08, not in a release yet).
+  `list_scopes` would have to give the date it was made and the number of notes (a migration; the next free number is 011); a vault renamed
+  on one device keeps its old name on the server and on every other device.
 - **A4. Quick capture and widgets** (deferred). [02]
 
 ## Dated: V28, a real picture is collected
@@ -141,6 +148,10 @@ picture's size. The rules themselves passed as SQL tests on a branch.
 text inside the database; both count against the 250 MB of an account and use the free plan's 1 GB. Watch the Storage line in Settings,
 Account. If it grows too fast: a device could keep the text it last synced itself (more local state), the server could keep fewer
 versions, or pictures could move to file storage. [04 A3]
+
+**Before the next release: the content security policy.** It is set in `tauri.conf.json` (2026-12-07) and was checked on the Android
+emulator only. It needs one look on a Windows debug build with the console open, with your Graphene closed (every build shares one stored
+sign-in), before a release carries it.
 
 ## Rules for every step
 
@@ -161,6 +172,10 @@ sideloaded apps (the testers can sideload it, 02 open 5).
 the leftovers stay, because later passes reuse them. Nothing here is deleted without your yes at that moment; the list is what was known
 on 2026-12-04, so look again at what exists then.
 
+- **Two extra vaults called "Notes" on your account** (seen on 2026-12-07): `1ad27bd0-…`, the old copy that is your desktop's `Notes2`
+  (made 2026-12-02, 15 notes), and `9fdff6c9-…`, made from the phone on 2026-12-07 with one note that you deleted on the phone but not on the
+  server. Your real one is `b8e153f8-…` (16 notes). Delete the other two with **Delete synced copy…**; the desktop's `Notes2` folder stays
+  on disk, so remove it from the vault list too if you do not want it.
 - **The `V15test` vault** (a folder "Box" and a few test notes) on the OnePlus and on your account: delete it in the app (Settings,
   Vaults, Delete), which also removes the server copy; then check `sync.scopes` for your account (`8050c7b1-…`) shows only your own
   `Notes` vaults and `sync.profiles.used_bytes` matches (`sync.recount`).
