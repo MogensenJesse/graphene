@@ -197,3 +197,32 @@ export function placeBelow(
     up: false,
   };
 }
+
+const LIST_EDGE = 8; // a list keeps this far from the edge of what the page can show
+const LIST_GAP = 4; // between its anchor and the list
+const LIST_MIN_ROOM = 200; // under the anchor, before the list opens above it instead
+
+/**
+ * Places a scrolling list (a Select, the code-language picker) by its anchor: cut to the room under the anchor, or hung from the anchor's
+ * top edge when that is too little and there is more room above, inside what the page can show. Call it before the first paint and when
+ * the window is resized (a phone's keyboard).
+ */
+export function placeList(el: HTMLElement, anchor: Rect): void {
+  el.style.maxHeight = ""; // measured at its natural height, not the one an earlier run gave it
+  const p = placeBelow(
+    anchor,
+    { width: el.offsetWidth, height: el.scrollHeight },
+    visibleBounds(LIST_EDGE),
+    LIST_GAP,
+    LIST_MIN_ROOM,
+  );
+  el.style.maxHeight = `${Math.max(120, p.maxHeight)}px`;
+  el.style.left = `${p.left}px`;
+  if (p.up) {
+    el.style.top = "auto";
+    el.style.bottom = `${window.innerHeight - p.bottom}px`;
+  } else {
+    el.style.top = `${p.top}px`;
+    el.style.bottom = "auto";
+  }
+}

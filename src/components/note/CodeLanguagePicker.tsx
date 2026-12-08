@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useEscape } from "../../hooks/useEscape";
-import { placeBelow, visibleBounds } from "../../lib/popoverBounds";
+import { placeList } from "../../lib/popoverBounds";
 import { ChevronDownIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";
 
@@ -29,9 +29,6 @@ const LANGUAGES = [
 
 // Where the list sits, as in a Select: under the chip, cut to the room there, or above it when that is too little (the chip is
 // at the bottom of the editor, over the keyboard, on a phone)
-const EDGE = 8; // keep this far from the window edge
-const GAP = 4; // between the chip and the list
-const MIN_ROOM = 200; // under the chip, before the list opens above it instead
 
 interface Option {
   label: string;
@@ -118,25 +115,15 @@ function CodeLanguagePicker({
     const el = dropRef.current;
     const chip = chipRef.current;
     if (!el || !chip) return;
-    el.style.maxHeight = ""; // measured at its natural height, not the one an earlier run gave it
+    el.style.maxHeight = ""; // so the width is read without a scrollbar an earlier placing added
     const a = chip.getBoundingClientRect();
     const width = el.offsetWidth;
-    const p = placeBelow(
-      { left: a.right - width, right: a.right, top: a.top, bottom: a.bottom },
-      { width, height: el.scrollHeight },
-      visibleBounds(EDGE),
-      GAP,
-      MIN_ROOM,
-    );
-    el.style.maxHeight = `${Math.max(120, p.maxHeight)}px`;
-    el.style.left = `${p.left}px`;
-    if (p.up) {
-      el.style.top = "auto";
-      el.style.bottom = `${window.innerHeight - p.bottom}px`;
-    } else {
-      el.style.top = `${p.top}px`;
-      el.style.bottom = "auto";
-    }
+    placeList(el, {
+      left: a.right - width,
+      right: a.right,
+      top: a.top,
+      bottom: a.bottom,
+    });
   }, []);
   useLayoutEffect(() => {
     if (open) place();
