@@ -19,7 +19,7 @@ import type { FolderEntry } from "./payload";
 export type FolderMap = Record<string, string>;
 
 const FID = /^f~[A-Za-z0-9_-]{8,}$/;
-const MAX_FOLDER_DEPTH = 16;
+export const MAX_FOLDER_DEPTH = 16;
 
 export const isFid = (id: string): boolean => FID.test(id);
 

@@ -18,6 +18,7 @@ import {
   DEFAULT_LIST_ID,
   parseIndex,
   parseTasks,
+  SAFE_ID,
   serializeIndex,
   serializeTasks,
 } from "../taskStore";
@@ -26,6 +27,7 @@ import {
   type FolderMap,
   freshFid,
   isFid,
+  MAX_FOLDER_DEPTH,
   ownersOf,
   pathsOf,
   reconcile,
@@ -96,9 +98,6 @@ export interface VaultIo {
 /** The ids of the docs that are not notes: there is one folder list and one task index. */
 const FOLDERS_ID = "folders";
 const INDEX_ID = "index";
-
-const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const MAX_FOLDER_DEPTH = 16;
 
 /** A folder path from the server that is safe to make: every part is a name the app itself would allow. Otherwise the root. */
 export function safeFolder(id: string | null): string | null {

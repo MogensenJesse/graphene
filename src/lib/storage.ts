@@ -25,7 +25,12 @@ import type { Folder, Item } from "../types";
 import { type AtomicFs, writeAtomic } from "./atomicWrite";
 import { ATTACH_DIR, unusedImages } from "./attachments";
 import { serializeItem } from "./fileFormat";
-import { folderAbsPath, itemFileName, itemFilePath } from "./itemPaths";
+import {
+  FOLDER_ORDER_FILE,
+  folderAbsPath,
+  itemFileName,
+  itemFilePath,
+} from "./itemPaths";
 import { changedNotes } from "./mergeScan";
 import { dirOf, fileName, joinPath } from "./paths";
 import { perfMark } from "./perf";
@@ -45,9 +50,6 @@ import {
 export { folderAbsPath, itemFilePath };
 
 const TRASH_DIR = ".trash";
-// The chosen order of folders: { "<folderId>": rank }. A folder is a directory with no file to hold it
-// (notes keep theirs in their frontmatter). Dot entries are not part of the scan, so this one stays out of sight.
-const FOLDER_ORDER_FILE = ".folder-order.json";
 
 // ---------------------------------------------------------------------------
 // Write tracking: a rescan of the vault (see loadVault) is only trusted when no write

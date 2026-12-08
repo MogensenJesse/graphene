@@ -5,6 +5,7 @@
 // vaultExport.ts.
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { joinPath } from "./paths";
+import { localDate } from "./taskStore";
 
 export interface ZipSource {
   /** What is in a folder: names only. A link is "other": the scan does not follow links, so neither does the zip. */
@@ -88,7 +89,5 @@ export async function zipVault(
 /** The suggested name of a vault's zip: `Notes-2026-12-03.zip`, with what a file name cannot hold turned into a dash. */
 export function zipFileName(vaultName: string, now: Date): string {
   const safe = vaultName.replace(/[\\/:*?"<>|]+/g, "-").trim();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  return `${safe || "vault"}-${day}.zip`;
+  return `${safe || "vault"}-${localDate(now)}.zip`;
 }

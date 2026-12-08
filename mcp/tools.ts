@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nanoid } from "nanoid";
 import { isReservedFolderName } from "../src/lib/attachments";
-import { itemFilePath } from "../src/lib/itemPaths";
+import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
 import { searchItems } from "../src/lib/search";
 import { compareNames, itemKind } from "../src/lib/utils";
@@ -127,9 +127,6 @@ export async function createFolder(vault: string, { path }: { path: string }) {
   await mkdir(joinPath(vault, folder), { recursive: true });
   return { path: folder };
 }
-
-// Where the app keeps the manual order of folders (storage.ts, FOLDER_ORDER_FILE): ranks keyed by folder path
-const FOLDER_ORDER_FILE = ".folder-order.json";
 
 /** A folder's rank follows it to its new path, and so do those of the folders inside it. */
 async function moveFolderRanks(vault: string, from: string, to: string) {

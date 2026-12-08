@@ -87,7 +87,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (v: unknown): v is string => isStr(v) && DAY.test(v);
 
 // Ids become file names (<id>.json), so nothing but what nanoid writes; "index" is the index file's own name
-const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const isId = (v: unknown): v is string => isStr(v) && SAFE_ID.test(v);
 const isListId = (v: unknown): v is string => isId(v) && v !== "index";
 

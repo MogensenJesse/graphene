@@ -3,6 +3,9 @@
 import type { Item } from "../types";
 import { joinPath } from "./paths";
 
+/** The chosen order of folders: { "<folderId>": rank }. A folder is a directory with no file to hold it; dot entries are not scanned. */
+export const FOLDER_ORDER_FILE = ".folder-order.json";
+
 /** Sanitize a title into a safe, readable filename segment (max 50 chars). */
 export function slugify(title: string): string {
   const base = title.trim() || "untitled";
