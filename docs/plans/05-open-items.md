@@ -77,7 +77,8 @@ In this order. The website's `api/` function folder is shared with step 2.
    The invite mail function is written (website repository, branch `claude/mail-functions`, not deployed; migration 009 limits it to two mails per
    invitation, tried on a branch and applied to `main` on 2026-12-07); left: deploying it (with step 2) and the app's calls (D3). An account delete
    with another member in a vault is refused (PT409) and tested. [04 D1]
-2. **The D2 spike: the partition.** [04 D2]
+2. ~~**The D2 spike: the partition.**~~ Done 2026-12-08: a share is a second view of the same disk, so the engine needs no change (`src/lib/sync/partition.ts`, 2,000 random runs
+   pass); what it found for step 3 is in plan 04, D2. [04 D2]
 3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2]
 4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7]
 

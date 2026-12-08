@@ -445,7 +445,7 @@ takeable back), an open invitation lives 30 days, the limits are 20 a day per ow
      3 to the same address), only paid owners can invite, and the function sends nothing for an invite older than a few minutes.
   The Vercel project (`graphene-website`) and a download page exist since 2026-12-02 (`D:\graphene-website\`, its own folder); `api/invite` goes into that project.
 
-### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece
+### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece; the spike (step 1) is done (2026-12-08)
 Today one engine run covers the whole vault [C]. A share needs its own run on its own scope, over only part of the vault.
 1. **Spike (S):** write the partition rules and test them before any UI:
    - A note belongs to the share whose mounted folder contains it, else to the personal scope. The personal run must skip notes and
@@ -454,7 +454,35 @@ Today one engine run covers the whole vault [C]. A share needs its own run on it
    - Moving a note out of a share leaves it (a tombstone in the share, a personal doc here); moving one in joins it (question 5).
    - A shared task list is one `tasklist` doc in the share's scope. The personal `taskindex` keeps its entry for ordering and grouping
      but the engine skips that list's doc in the personal scope; the list's name travels inside the shared doc.
-2. `createVaultStore` gets a mount: `createVaultStore(vault, io, { root, scope })` with a filter and the relative-id mapping, and
+
+   **Spike done (2026-12-08):** `src/lib/sync/partition.ts` and `partition.test.ts` (16 tests; the random run, two people, three devices, one share,
+   creates, edits, moves in and out, trash, deletes and syncs in any order, passes at 2,000 seeds in 24 seconds; 13 removals of a rule were each caught
+   by a test). Nothing is wired into the app. **Result: a share needs no change to `engine.ts` and almost none to `vaultStore.ts`**, because both reach
+   the disk only through `VaultIo`. Each scope's run gets its own *view of the same disk*: `personalIo` (without what is in the mounted folders and
+   without the shared task lists), `shareFolderIo` (only one folder, with paths relative to its root, so members can call it differently) and
+   `shareListIo` (one task list's file). For the engine, moving a note from one view to the other is a delete in one scope and a new doc in the other.
+   What the views have to do besides hiding, each found by a test:
+   - The mounted folder itself stays in the person's folder list (an empty folder to the personal run); what is under it does not.
+   - A rename of the mounted folder, or of one that holds it, must reach the mount's record by hand (`moveMounts`, the `onMoved` hook of `personalIo`,
+     and the app's own rename): the personal run cannot see it as a rename, because the notes that would show it are hidden. A rename by another
+     program ends in `MountMissing`, which stops the share's run; without it the share would read as every note deleted, for every member.
+   - The personal run never removes a mounted folder or one that holds it, never creates or renames something into a mounted folder (a private folder
+     dragged into it on another device must not carry its notes into the share), and never puts a personal note into one (it goes to the top of the vault).
+   - The folder order is one file that every save replaces whole: each view writes back the ranks of the folders it cannot see.
+   - Docs of another kind from a member never reach a file: a folder share has no task files, writes to them are dropped, and a folder path that leaves the
+     root becomes the root. A new task-list share's state needs `seedListState` (the store learns its lists from the index, which a share has not got).
+   - One disk cannot hold two notes with one id, live or in the trash (a trashed file's name is made of the id). It happens when a member takes a note out
+     of a share and someone puts it back, or when two devices move one note at once. Rule: the share's id wins and the person's own copy becomes a new note
+     with a new id (the store sees a delete and a new doc). Two people who both took a note out keep one copy each in their own scopes: no clash.
+
+   **Found and left for step 2:** (a) the store's wipe guard (`VaultLooksWiped`) counts notes that moved to a share as gone, so sharing most of a vault
+   blocks the personal run; the store needs the ids that are on the disk in another view (pinned by the test named FINDING). (b) Where a mount is
+   recorded: per device, in `.graphene/shares/<scope>.json` with its root; the person's other devices get an empty folder from the personal list and need
+   a "set this share up here" step (D3). (c) A note edited on a device that did not know it had changed scope comes back as a trashed copy in the old
+   scope ("edited here, deleted there"); it stays hidden while the live note exists. (d) A shared task list's name need not travel in the doc: the person
+   who accepts names it, as they name a folder. (e) Taking a note out of a share deletes it for the other members (their copy goes to their trash): the
+   dialog of D3 must say so.
+2. (Changed by the spike: no mount parameter on `createVaultStore`, the views of `partition.ts` do it, and the store changes only in its wipe guard.)
    `service.ts` runs one `syncVault` per scope (personal first, then each share) with a state file per share:
    `.graphene/shares/<scope>.json` (the personal one stays `.graphene/sync.json`).
 3. Hardening: everything from other members is untrusted. A share's payload goes through the same `cleanNotePayload`, `SAFE_ID` and
