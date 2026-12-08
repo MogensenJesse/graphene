@@ -75,7 +75,7 @@ let sink = 0; // keeps the results alive, so nothing is optimised away
 const RUN = { time: 300, iterations: 8, warmupTime: 100, warmupIterations: 2 };
 const SLOW = { timeout: 120000 };
 
-// ── searchItems (P9) ──────────────────────────────────────────────────────────
+// ── searchItems ──────────────────────────────────────────────────────────
 
 for (const count of [1000, 5000, 20000]) {
   const items = makeItems(count);
@@ -119,7 +119,7 @@ for (const count of [1000, 5000, 20000]) {
   });
 }
 
-// ── findFenceAt (P4) ──────────────────────────────────────────────────────────
+// ── findFenceAt ──────────────────────────────────────────────────────────
 
 for (const mb of [1, 5]) {
   const text = markdown(mb * 1024 * 1024);
@@ -153,7 +153,7 @@ for (const mb of [1, 5]) {
   });
 }
 
-// ── wordCount (P4) ────────────────────────────────────────────────────────────
+// ── wordCount ────────────────────────────────────────────────────────────
 // The editor runs it 300 ms after the last key, never on a keystroke: this is the pause it takes then.
 
 for (const mb of [1, 5]) {

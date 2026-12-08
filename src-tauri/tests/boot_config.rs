@@ -85,8 +85,8 @@ fn it_returns_the_raw_text_and_whether_each_listed_vault_is_there() {
     let boot = read_boot_config(&scratch.config()).unwrap();
     assert_eq!(boot.text.as_deref(), Some(text.as_str()));
     assert_eq!(boot.exists.len(), 2);
-    assert_eq!(boot.exists[&here], true);
-    assert_eq!(boot.exists[&gone], false);
+    assert!(boot.exists[&here]);
+    assert!(!boot.exists[&gone]);
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn something_that_is_not_a_folder_counts_like_the_fs_plugin_says_exists() {
     scratch.write_config(json!({ "vaults": [{ "path": file }] }).to_string());
 
     let boot = read_boot_config(&scratch.config()).unwrap();
-    assert_eq!(boot.exists[&file], true);
+    assert!(boot.exists[&file]);
 }
 
 #[test]

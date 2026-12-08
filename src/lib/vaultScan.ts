@@ -1,40 +1,28 @@
 // The Rust startup path (src-tauri/src/vault_scan.rs): one call lists a vault (metadata only), another reads note bodies in batches.
 //
-// scanVault(vaultPath) -> ScanResult, in ONE IPC call. It replaced the TypeScript walker of storage.ts (scanVaultRecursive + readItemFile; loadVault and rescanVault call it now); same rules as mcp/vault.ts,
-// which are all tested against fixtures/vault: dot entries and the root `attachments` folder (any case) are skipped, only `.md` files
-// count, a file with no id is no note, symlinks are not followed, an unreadable subfolder or file is skipped, and two files with one id
-// give one note (the last file, at the place of the first).
-//   - It REJECTS (with a string, not an Error: that is what invoke gives) when the vault root cannot be read or is not an allowed vault
-//     folder, so a missing folder never looks like an empty vault. Wrap it where an Error is wanted.
-//   - Order: depth first, the entries of each folder sorted by lower-case name (then by name), folders and notes together. `notes`
-//     and `folders` each keep that order. The TS scan has the order of readDir; nothing may depend on either (the lists are sorted for
-//     display), but a repeated id resolves by it.
-//   - `notes[i].path` is relative to the vault with "/" (the file's own name, not necessarily `slug-id.md`): the file is
-//     joinPath(vaultPath, path), and that absolute path is what readNotes takes. `folderId` is the folder the file sits in (its path), or
-//     the frontmatter's for a note at the root (so a root note can name a folder that does not exist, as in storage.ts).
-//   - `createdAt` / `updatedAt` are null when the file has no such line (parseNoteFile then uses the current time: itemFromScan does the
-//     same); a line with no value is "". `order` is there only when the file has a finite rank. `extra` is there only when the
-//     frontmatter has lines of keys Graphene does not own (what `isExtraLine` in fileFormat.ts accepts), as the file has them.
-//   - `kind` is itemKind of the body ("code" starts with a fenced block), so the sidebar icon is right before any body is read.
-//   - `mtimeMs` (whole milliseconds) and `size` (bytes) are those of the file when it was scanned, for the rescan that reads only what
-//     changed (a file that changed while it was scanned shows an older mtime than its text, which only causes one extra read).
-//   - `folders` carry their rank from .folder-order.json; foldersFromScan adds the createdAt a Folder has (the time of the scan, as
-//     foldersFromDirs does). `trashCount` counts the `.md` files directly in `.trash` without parsing them, so it can be above what the
-//     trash view lists (a note with no id, or one whose id is also live).
+// scanVault(vaultPath) -> ScanResult, in ONE IPC call; the same rules as mcp/vault.ts, both tested against fixtures/vault: dot entries and
+// the root `attachments` folder (any case) are skipped, only `.md` files count, a file with no id is no note, symlinks are not followed,
+// an unreadable file or folder is skipped, and two files with one id give one note (the last file, at the place of the first).
+//   - It REJECTS (with a string, not an Error) when the root cannot be read or is not an allowed vault folder, so a missing folder never
+//     looks like an empty vault.
+//   - Order: depth first, each folder's entries sorted by lower-case name, then by name; `notes` and `folders` each keep it. A repeated
+//     id resolves by it; nothing else may depend on it.
+//   - `notes[i].path` is relative to the vault with "/" (the file's own name, not necessarily `slug-id.md`). `folderId` is the folder
+//     the file sits in, or the frontmatter's for a root note (which may name a folder that does not exist).
+//   - `createdAt`/`updatedAt` are null when the file has no such line; `order` and `extra` are there only when the file has them.
+//     `kind` is itemKind of the body, so the sidebar icon is right before any body is read.
+//   - `mtimeMs` and `size` are the file's at scan time, for the rescan that reads only what changed.
+//   - `folders` carry their rank from .folder-order.json. `trashCount` counts the `.md` files directly in `.trash` without parsing
+//     them, so it can be above what the trash view lists.
 //
-// readNotes(paths) -> one entry per path, in the order asked: { text } is the body exactly as parseNoteFile(raw).body would give it
-// (frontmatter, byte order mark and CR of CRLF gone; what Item.body holds), or { error } for that path alone (not allowed, not a `.md`
-// file, unreadable). The call itself rejects only if the command cannot run. The caller chooses the batch size (a few hundred notes is
-// one IPC call of a few MB); run one batch at a time, each is already parallel in Rust.
+// readNotes(paths) -> one entry per path, in the order asked: { text } is the body as parseNoteFile(raw).body gives it, or { error } for
+// that path alone. The call rejects only if the command cannot run. Run one batch at a time (a few hundred notes); each is parallel in Rust.
 //
-// scanTrash(vaultPath) -> the notes directly in `<vault>/.trash`, in ONE call, as ScannedNote (no text: the Trash view reads it with
-// readNotes). Same rules as the scan for that one folder (`.md` only, no id no note, symlinks not followed, a repeated id gives the last file),
-// but a note's `folderId` is the one its frontmatter remembers (where it was before it was trashed), its `path` is `.trash/<name>`, and a
-// dot name counts, as in `trashCount`. A vault with no `.trash` gives []; a vault or trash folder that cannot be read, or is not allowed, rejects.
+// scanTrash(vaultPath) -> the notes directly in `<vault>/.trash`, in ONE call, with the same rules for that one folder, but a note's
+// `folderId` is the one its frontmatter remembers, its `path` is `.trash/<name>`, and a dot name counts. No `.trash` gives [].
 //
 // SECURITY: these commands bypass the fs plugin's capability scope, and the webview renders user Markdown, so Rust checks every path
-// against the fs scope (the vault folders from config.json at start, plus what the folder picker grants): a path must be absolute, free
-// of "..", and inside an allowed vault folder once links are resolved; readNotes reads nothing but `.md` files.
+// against the fs scope: absolute, free of "..", inside an allowed vault folder once links are resolved; readNotes reads only `.md` files.
 import { invoke } from "@tauri-apps/api/core";
 import type { Folder, Item, ItemKind } from "../types";
 import { joinPath } from "./paths";

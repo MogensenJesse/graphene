@@ -1,7 +1,7 @@
 // The shares of one vault on this device. A share is a folder (or a task list) of the vault whose notes sync to a scope of their own
 // (partition.ts keeps the two apart); this is what the device writes down about it: one file per share, `.graphene/shares/<scope>.json`,
 // with what is mounted, who set it up, and the share's own sync state. The device is "set up" for a share when the file is there.
-// The file is the device's own: another device of the same person has its own, with its own folder name (question 4 of plan 03).
+// The file is the device's own: another device of the same person has its own, with its own folder name.
 import type { Mount, StateFile } from "./partition";
 import type { SyncState } from "./types";
 import { parseSyncState } from "./vaultStore";

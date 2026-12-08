@@ -1,4 +1,4 @@
-// The last syncs of this run of the app, newest first, for "Copy diagnostics" (plan 05, C4): when, which server vault, how it ended.
+// The last syncs of this run of the app, newest first, for "Copy diagnostics": when, which server vault, how it ended.
 // A sync that finds nothing is not written (a window left open polls every few minutes and would push everything else out), and the
 // same failure again and again is one line with a count. No note text, titles or paths: a server vault id and a result.
 

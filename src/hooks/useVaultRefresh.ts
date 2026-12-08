@@ -69,13 +69,11 @@ interface VaultRefreshOptions {
  * Notes changed outside Graphene (another editor, Dropbox, git) show up when the window gets focus, and a change to the note open in
  * the editor also while the window stays focused: every POLL_MS one stat of its file (lib/noteStamp; none while no note is open, the
  * window is hidden or a rescan runs), which asks for a rescan only when the file is not what Graphene last saved or read. Our own
- * writes refresh that stamp (useItems), so they never trigger it. A rescan that fails because the vault folder is gone is reported
- * (`onVaultGone`, see lib/vaultGone). Returns the function that runs a rescan now, for the missing-folder bar's "Try again".
- * The editor copies its note when it opens, so one with unsaved typing keeps its own text, and when the file on disk is not what
- * Graphene last saved the person is asked which one to keep (`onConflict`); a clean one is reopened on what is on disk. A note whose
- * write failed keeps its text too, until a write lands. The scan lists every note (one call), and only the notes whose file is new or
- * changed since the last scan (path, time or size) are read; the others keep their object and their text. The promise ends when the
- * rescan has (a rescan that was already running ends it at once).
+ * writes refresh that stamp (useItems). A rescan that fails because the vault folder is gone is reported (`onVaultGone`, lib/vaultGone).
+ * Returns the function that runs a rescan now, for the missing-folder bar's "Try again".
+ * The editor copies its note when it opens: one with unsaved typing keeps its own text, and when the file on disk is not what Graphene
+ * last saved the person is asked which to keep (`onConflict`); a clean one is reopened on what is on disk. A note whose write failed
+ * keeps its text until a write lands. Only the notes whose file is new or changed since the last scan (path, time or size) are read.
  */
 export function useVaultRefresh(
   options: VaultRefreshOptions,

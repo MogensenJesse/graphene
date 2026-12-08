@@ -42,7 +42,7 @@ export interface RevInfo {
   current: boolean;
 }
 
-/** The server, scoped to one synced vault (or, later, one shared folder). */
+/** The server, scoped to one synced vault or one share. */
 export interface Remote {
   /** The docs changed after `since`, oldest first; `more` says to ask again from the last `seq`; `head` is the newest `seq` there is. */
   pull(

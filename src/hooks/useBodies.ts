@@ -1,13 +1,12 @@
-// The texts of the notes the scan listed without them (lib/storage loadVault, `Item.unloaded`). The sidebar paints from the
-// metadata; this hook brings the texts in afterwards, and at once for a note that is needed now.
-//   - Background: after each scan the notes still `unloaded` are read in batches (lib/vaultScan batchSize), one readNotes call at
-//     a time, and each batch is applied with ONE state update, in a transition so typing and clicks stay ahead of the re-render. A
-//     read that failed is tried once more; what still fails stays unloaded and is reported once, not per note.
-//   - Now: `loadBodies(ids)` reads those notes straight away (a call of its own, so it does not wait for the background batch). A
-//     note that is open, renamed, moved or trashed goes through it first (see useItems and App).
-//   - Never over something newer: applyBodies only fills a note that is still `unloaded`, so a note typed in, saved or changed
-//     since the scan keeps its text (an unloaded note cannot have been: nothing opens or writes one, see storage writeItem).
-//   - A vault switch remounts the owner (`key={vaultPath}`), which stops the pass: a batch that lands late is dropped.
+// The texts of the notes the scan listed without them (lib/storage loadVault, `Item.unloaded`). The sidebar paints from the metadata;
+// this hook brings the texts in afterwards, and at once for a note that is needed now.
+//   - Background: after each scan the notes still `unloaded` are read in batches (lib/vaultScan batchSize), one readNotes call at a time,
+//     each applied with ONE state update, in a transition so typing and clicks stay ahead. A read that failed is tried once more; what
+//     still fails stays unloaded and is reported once, not per note.
+//   - Now: `loadBodies(ids)` reads those notes straight away, in a call of its own. A note that is open, renamed, moved or trashed goes
+//     through it first (useItems, App).
+//   - Never over something newer: applyBodies only fills a note that is still `unloaded`, so a note typed in, saved or changed since the
+//     scan keeps its text. A vault switch remounts the owner (`key={vaultPath}`), which stops the pass: a late batch is dropped.
 import {
   type Dispatch,
   type RefObject,

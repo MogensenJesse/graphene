@@ -175,7 +175,6 @@ beforeEach(() => {
   h.ios.clear();
   cloud = new Cloud();
   h.cloud = cloud;
-  // a note's id in the file name, as the real files have it
 });
 
 const as = async <T>(user: string, job: () => Promise<T>): Promise<T> => {
@@ -748,7 +747,7 @@ async function randomRun(seed: number) {
 }
 
 test("random edits, moves, trash and deletes on four devices of three accounts, with plans that lapse and members who are removed or leave, end with each disk equal to its scopes and no note lost", async () => {
-  // SERVICE_SEED=7 runs one seed; SERVICE_SEEDS=2000 the 2,000 runs of plan 04
+  // SERVICE_SEED=7 runs one seed; SERVICE_SEEDS=2000 the 2,000 runs
   const only = Number(process.env.SERVICE_SEED);
   const count = Number(process.env.SERVICE_SEEDS) || 40;
   for (let seed = only || 1; seed <= (only || count); seed++)

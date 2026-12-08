@@ -1,14 +1,13 @@
-// The list of vaults in config.json, with no file or app code in it: the app (src/lib/vault.ts) and the MCP server
-// (mcp/vault.ts) both read the file through this, so they agree on what it means.
+// The list of vaults in config.json, with no file or app code in it: the app (src/lib/vault.ts) and the MCP server (mcp/vault.ts) both
+// read the file through this, so they agree on what it means.
 //
 // {
 //   "active": "<path of the vault open in the app>",
 //   "vaultPath": "<the same, for Graphene and MCP servers from before there were several vaults>",
 //   "vaults": [ { "path": "...", "name": "Notes", "assistantAccess": true, "shared": true } ]
 // }
-// `assistantAccess` says whether AI assistants may use the vault. It used to be called `shared`, which sharing with people now needs
-// for itself, but an MCP bundle installed from before reads only `shared`, so both keys are written, always the same; reading takes
-// `assistantAccess` first.
+// `assistantAccess` says whether AI assistants may use the vault. `shared` is the same flag under its old name (sharing with people
+// needs that word for itself), written too for an MCP bundle installed from before; reading takes `assistantAccess` first.
 import { joinPath } from "./paths";
 
 export interface VaultEntry {

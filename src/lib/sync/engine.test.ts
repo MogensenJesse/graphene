@@ -502,7 +502,7 @@ test("a push over the storage limit stores nothing, keeps what was synced, and g
   assert.equal(a.v.docs.size, 2); // no conflict copy, nothing doubled
 });
 
-// ── Failure injection (plan 04, B3): in each, no note is lost or doubled and the next sync finishes the job ────────────────────
+// ── Failure injection: in each, no note is lost or doubled and the next sync finishes the job ────────────────────
 
 const bulk = (a: ReturnType<typeof device>, n: number) => {
   for (let i = 0; i < n; i++) a.v.put(`n${i}`, { body: `body ${i}` });

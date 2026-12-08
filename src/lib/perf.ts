@@ -1,15 +1,12 @@
-// Startup and frame timing, so performance work is decided by numbers.
-// Off unless localStorage["graphene.perf"] is "1", in a release build too; off, every call is a no-op. Nothing here
-// throws, whatever the webview lacks. Read the result with perfReport() in the inspector (a debug build has one).
+// Startup and frame timing, so performance work is decided by numbers. Off unless localStorage["graphene.perf"] is "1" (a release
+// build too); off, every call is a no-op and nothing here throws. Read the result with perfReport() in the inspector.
 //
-// The startup marks, in the order they come since the Rust scan (before it, `bodies-read` came BEFORE `items-set`; AGENTS.md has
-// the numbers from then):
+// The startup marks, in order:
 //   main, config-ready   the script ran; the vault config is known
 //   scan-done            scan_vault returned (loadVault): the list of notes, no text
 //   items-set            the list was committed to state (App, right after the scan)
-//   first-populated-paint  the first frame with notes in it was painted: the time to first paint of the sidebar
+//   first-populated-paint  the first frame with notes in it: the time to first paint of the sidebar
 //   bodies-read          the LAST note text has landed (useBodies, after the paint): from here Ctrl+K searches text everywhere
-// The baseline's "bodies step" is now the span from first-populated-paint to bodies-read, and no longer holds up the paint.
 import { readPref } from "./prefs";
 
 const on = () => readPref("graphene.perf") === "1";
@@ -118,7 +115,7 @@ export function observeIpc(): void {
   }
 }
 
-// Renders per component (P3): the memoised components call perfRender(name) in their body, so the effect of an action (a key in the
+// Renders per component: the memoised components call perfRender(name) in their body, so the effect of an action (a key in the
 // editor, a selection, a body batch, a drag frame, a ticked task) is a count read over the DevTools Protocol, not a guess. The
 // preference is read once: it is switched on with a restart like the marks above, and a row renders thousands of times. A render
 // that React starts and throws away (a transition that is interrupted) counts too.

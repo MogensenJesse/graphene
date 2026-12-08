@@ -1,16 +1,11 @@
-// Failure contract: every function that writes for the user REJECTS when the write did not happen (saveItem,
-// replaceItemFile, moveItemFile, trashItemFile, restoreItemFile, emptyTrashFiles, createFolderDir, renameFolderDir,
-// moveFolderDir, deleteFolderDir, restoreFolderDir, writeFolderOrder), and never reports it itself: the hooks know the title and offer Retry (see
-// lib/reportError). A thing that is already as wanted is no failure (trashing or moving a file that is not there).
-// Best-effort steps only console.warn and never fail the write they follow: removing the old file after
-// replaceItemFile has saved the new one, removing the trash copy after a restore, sweepUnusedImages, and a trashed file
-// that cannot be read when the trash is listed.
-// A write never makes the vault's own folder (lib/vaultRoot): anything that is about to `mkdir` calls requireRoot first, and rejects
-// when the vault folder is not there, instead of recreating it as an empty vault.
-// Loading: loadVault lists the vault through the Rust scan (lib/vaultScan) and returns every note WITHOUT its text (`unloaded`);
-// the texts are read afterwards (hooks/useBodies). A note that is not loaded is never written: writeItem rejects it, so no path
-// (save, rename, restore) can replace a file with an empty note. rescanVault is the focus rescan: it reads only the files that
-// changed. The trash is not part of the load: loadTrash lists it when the Trash view opens (the Rust `scan_trash`, one call, no texts).
+// Failure contract: every function that writes for the user REJECTS when the write did not happen, and never reports it itself: the
+// hooks know the title and offer Retry (lib/reportError). A thing already as wanted is no failure (trashing a file that is not there).
+// Best-effort steps only console.warn: removing the old file after replaceItemFile, the trash copy after a restore, sweepUnusedImages,
+// a trashed file that cannot be read when the trash is listed.
+// A write never makes the vault's own folder (lib/vaultRoot): whatever is about to `mkdir` calls requireRoot first, and rejects.
+// Loading: loadVault lists the vault through the Rust scan (lib/vaultScan) WITHOUT note texts (`unloaded`; hooks/useBodies reads them).
+// An unloaded note is never written: writeItem rejects it, so no path can replace a file with an empty note. rescanVault reads only
+// the files that changed. The trash is loaded by loadTrash when the Trash view opens.
 import {
   exists,
   mkdir,

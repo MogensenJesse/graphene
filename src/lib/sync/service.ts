@@ -1,10 +1,10 @@
 // What the app does with the engine: run a sync of one vault (never two at once for the same vault) and say how it went in a sentence,
 // turn syncing on for a vault (a new vault on the server) or off, list the vaults on the server that a new device can download, and
-// manage the shares of a vault: a folder or a task list whose notes sync to a scope of their own (plan 04 D2, partition.ts).
+// manage the shares of a vault: a folder or a task list whose notes sync to a scope of their own (partition.ts).
 //
 // A run of a vault is one sync per scope, one after the other: the person's own scope first, over the vault without its shared parts, then
 // each share, over only its folder or list. A share that the server says the person is not in any more (PT410), or whose owner's plan
-// ended (PT411), is not an error: the device lets go of it, and its folder or list is the person's own, with the next run (D7).
+// ended (PT411), is not an error: the device lets go of it, and its folder or list is the person's own, with the next run.
 import { nanoid } from "nanoid";
 import { dirOf, fileName } from "../paths";
 import { changeIndex, changeTasks, readIndex } from "../taskFiles";
@@ -196,7 +196,7 @@ export function expectDownload(vault: string, scope: string) {
 
 const fresh = (scope: string): SyncState => ({ scope, cursor: 0, docs: {} });
 
-// The server removes pictures no note uses any more (migration 007, plan 05 P3) when asked, and refuses to look more than once in 12 hours
+// The server removes pictures no note uses any more (migration 007) when asked, and refuses to look more than once in 12 hours
 // per vault; this is the same limit here so a busy vault does not ask after every sync. Kept in memory: a restart asks once more.
 const COLLECT_EVERY_MS = 12 * 3_600_000;
 const collectedAt = new Map<string, number>();

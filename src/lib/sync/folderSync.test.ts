@@ -1,4 +1,4 @@
-// Folder ids on the wire (plan 05 P1): the engine, the store and an in-memory vault per device, over a fake server. A rename of a folder
+// Folder ids on the wire: the engine, the store and an in-memory vault per device, over a fake server. A rename of a folder
 // is one change to the folder list, two devices that rename the same folder end with one folder, and a vault from before folder ids
 // (notes and a folder list that hold paths) still syncs and moves on to ids.
 import assert from "node:assert/strict";

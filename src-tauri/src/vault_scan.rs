@@ -1,15 +1,13 @@
-// The startup path in Rust: `scan_vault` lists a vault's notes, metadata only, in one call, and `read_notes` reads
-// note bodies in batches. The TypeScript side is src/lib/vaultScan.ts, which documents the result shapes for the app.
+// The startup path in Rust: `scan_vault` lists a vault's notes, metadata only, in one call, and `read_notes` reads note bodies in
+// batches. The TypeScript side is src/lib/vaultScan.ts, which documents the result shapes and the rules.
 //
-// The rules are those of `scanVaultRecursive` + `readItemFile` (src/lib/storage.ts) and of mcp/vault.ts, and the frontmatter is the
-// subset `parseNoteFile` reads (src/lib/fileFormat.ts). All three are tested against the same files, fixtures/vault and
-// fixtures/vault.expected.json (see the tests at the end): change a rule in one place and change the other two, and the fixture, with it.
+// The rules are those of mcp/vault.ts, and the frontmatter is the subset `parseNoteFile` reads (src/lib/fileFormat.ts). All three are
+// tested against fixtures/vault and fixtures/vault.expected.json (see the tests at the end): change a rule in one, change the others.
 //
 // Security: custom commands bypass the fs plugin's scope, and the webview renders user Markdown. So every path is checked against the
-// fs scope (`allowed`: the vault folders `allow_vault_folders` and the folder picker add) before anything is read, `..` is refused,
-// and `read_notes` reads nothing but `.md` files.
+// fs scope (`allowed`) before anything is read, `..` is refused, and `read_notes` reads nothing but `.md` files.
 //
-// Panics: the release profile aborts on one, so nothing here may need one to recover: failures are returned as strings.
+// Panics: the release profile aborts on one, so failures are returned as strings.
 
 use serde::Serialize;
 use serde_json::{Number, Value};
@@ -94,12 +92,8 @@ pub enum NoteRead {
 // ---------------------------------------------------------------------------
 
 /// Walks the vault once and returns every note's metadata, the folders (with their ranks from `.folder-order.json`) and the number
-/// of notes in `.trash`, in one call. Rules (as `scanVaultRecursive` + `readItemFile`): dot entries and the root `attachments`
-/// folder (any case) are skipped, only `.md` files count, a file with no id is no note, symlinks are not followed (the app's
-/// `readDir` reports them as neither file nor folder), an unreadable subfolder or file is skipped, and two files with one id give one
-/// note (the last file, at the place of the first). A vault root that cannot be read is an error, never an empty vault. Order: depth
-/// first, the entries of each folder sorted by lower-case name (then by name), folders and notes together; `notes` and `folders` each
-/// keep that order. It runs on a pool of threads, off the main thread.
+/// of notes in `.trash`, in one call. The rules and the order are written down in src/lib/vaultScan.ts. A vault root that cannot be
+/// read is an error, never an empty vault. It runs on a pool of threads, off the main thread.
 #[tauri::command]
 pub async fn scan_vault(app: tauri::AppHandle, path: String) -> Result<ScanResult, String> {
     let scope = app.fs_scope();
@@ -708,9 +702,9 @@ fn read_body(path: &Path) -> io::Result<String> {
         .strip_prefix('\u{feff}')
         .unwrap_or(&text)
         .replace("\r\n", "\n");
-    if text.starts_with("---\n") {
-        if let Some(close) = text[4..].find("\n---") {
-            let body = &text[4 + close + 4..];
+    if let Some(rest) = text.strip_prefix("---\n") {
+        if let Some(close) = rest.find("\n---") {
+            let body = &rest[close + 4..];
             return Ok(body.strip_prefix('\n').unwrap_or(body).to_string());
         }
     }

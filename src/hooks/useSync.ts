@@ -22,12 +22,11 @@ interface SyncOptions {
 
 /**
  * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, when the network comes back, a few
- * seconds after a change, when this device signs in, and by a poll while the window is open: every ten minutes, every thirty after an hour in which nothing was
- * done here (`pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server it is one small `head`
- * call. Everything stops while the window is hidden (Android: the page is paused too).
- * A vault that does not sync, or a device that is signed out, makes each call a quick read of one small file.
- * Returns `syncSoon`, for a change that `changeKey` does not see (the trash: Delete forever, Empty trash): it asks for the same sync a
- * moment later. The trash is not in the key because it is also read again after a sync and when its bodies load, which would ask for more.
+ * seconds after a change, when this device signs in, and by a poll while the window is open (every ten minutes, every thirty after an
+ * hour in which nothing was done here: `pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server
+ * it is one small `head` call. Everything stops while the window is hidden (Android: the page is paused too).
+ * Returns `syncSoon`, for a change that `changeKey` does not see (the trash: Delete forever, Empty trash). The trash is not in the key
+ * because it is also read again after a sync and when its bodies load, which would ask for more.
  */
 export function useSync({
   vaultPath,

@@ -1,16 +1,16 @@
-// Plan 04 D2, the spike: what happens to a vault's notes, folders and task lists when part of it is shared. Nothing here is wired into
-// the app yet; partition.test.ts runs the real engine and store over it.
+// What happens to a vault's notes, folders and task lists when part of it is shared; partition.test.ts runs the real engine and store
+// over it.
 //
-// The idea: a share is not a new engine, it is a second *view of the same disk*. The engine and the vault store only ever talk to the
-// disk through `VaultIo`, so a view that hides some of it and shows the rest under other paths is enough, and `vaultStore.ts` and
-// `engine.ts` need no change to run one sync per scope (the one exception is the store's wipe guard: see the FINDING test):
-//   - `personalIo`: the vault without the mounted folders' contents and without the shared task lists. The mounted folder itself stays
-//     (an empty folder to this view), so it keeps its place and name among the person's other folders and is a folder on every device.
-//   - `shareFolderIo`: only what is in one mounted folder, with paths relative to it. A note's folder id in the share is a path
-//     relative to the root, the root itself is the share's top (null), so two members can have the folder under different names.
+// A share is not a new engine, it is a second *view of the same disk*. The engine and the vault store only talk to the disk through
+// `VaultIo`, so a view that hides some of it and shows the rest under other paths is enough to run one sync per scope (the one
+// exception is the store's wipe guard: see the FINDING test):
+//   - `personalIo`: the vault without the mounted folders' contents and the shared task lists. The mounted folder itself stays (empty to
+//     this view), so it keeps its place and name among the person's folders and is a folder on every device.
+//   - `shareFolderIo`: only what is in one mounted folder, with paths relative to it (the folder is the share's top, null), so two
+//     members can have it under different names.
 //   - `shareListIo`: only one task list's file.
 // Where a note belongs is decided by where it is: moving a file from one view to the other is, for the engine, a delete in one scope
-// and a new doc in the other (plan 04 question 5). Every rule below is about keeping that true on a real disk.
+// and a new doc in the other.
 import type { Item } from "../../types";
 import { parseNoteFile, serializeItem } from "../fileFormat";
 import { dirOf, joinPath } from "../paths";

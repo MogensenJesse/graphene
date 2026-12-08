@@ -1,15 +1,14 @@
-// Stable folder ids for the sync (plan 05 P1). On disk a folder is a directory and its id for the app is its path, so a rename is a
-// path that changed under many notes: two devices that rename the same folder differently split its notes. On the wire a folder has
-// an id of its own that a rename keeps: a `FolderEntry` is `{ id, name, parent, order? }` and a note's `folderId` is that id.
+// Stable folder ids for the sync. On disk a folder is a directory and its id for the app is its path, so a rename is a path that
+// changed under many notes: two devices that rename the same folder differently split its notes. On the wire a folder has an id of its
+// own that a rename keeps: a `FolderEntry` is `{ id, name, parent, order? }` and a note's `folderId` is that id.
 //
-// This device remembers which id stood for which path at the last sync (`SyncState.folders`, a `FolderMap`) and works out what the
-// disk says now (`reconcile`): a new directory gets an id; a remembered directory that is gone but whose notes turned up together in
-// a new one has been renamed or moved (the id follows); any other is deleted. An empty folder that is renamed cannot be told from one
-// that is deleted and made again, and gets a new id, which is what a rename was before. Pure.
+// This device remembers which id stood for which path at the last sync (`SyncState.folders`, a `FolderMap`) and works out what the disk
+// says now (`reconcile`): a new directory gets an id; a remembered directory that is gone but whose notes turned up together in a new
+// one has been renamed or moved (the id follows); any other is deleted. An empty folder that is renamed cannot be told from one that is
+// deleted and made again, and gets a new id. Pure.
 //
-// An id looks like `f~` and ten or more letters and digits: a folder name may hold all of those, so an old build that meets one
-// makes a directory of that name and pushes the same id back (ugly, not lost), and a path a person gave a folder is never mistaken
-// for one. Entries and note payloads with a path are the format of before this; they are still read (a path is a folder as it was).
+// An id looks like `f~` and ten or more letters and digits: a folder name may hold all of those, so an old build that meets one makes a
+// directory of that name and pushes the same id back (ugly, not lost), and a path a person gave a folder is never taken for one.
 import { validateFolderName } from "../folderName";
 import { dirOf, fileName } from "../paths";
 import type { FolderEntry } from "./payload";
