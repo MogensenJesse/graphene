@@ -23,6 +23,7 @@ import { type NotesByFolder, notesUnder } from "../../lib/rowItems";
 import { folderLevel, treeItemId } from "../../lib/treeNav";
 import { itemKind } from "../../lib/utils";
 import type { Folder, Item, ItemKind } from "../../types";
+import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ConfirmBar from "../ui/ConfirmBar";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
@@ -35,6 +36,7 @@ import {
   PlusIcon,
   TextCursorInputIcon,
   TrashIcon,
+  UsersIcon,
 } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
@@ -172,6 +174,8 @@ function FolderRow({
   const hasContents = children.length > 0 || myItems.length > 0;
   const isSelected = selectedFolderId === folder.id;
   const isDragOver = useDragValue(drag, (view) => view.overId === folder.id);
+  const { shares, open: openShare } = useShareMarks();
+  const shared = shareOf(shares, "folder", folder.id) !== undefined;
   const expanded = isExpanded;
 
   const setExpanded = (value: boolean) => {
@@ -230,6 +234,12 @@ function FolderRow({
         label: "Move to",
         icon: <FolderInputIcon size={14} />,
         submenu: moveToEntries(),
+      },
+      {
+        label: shared ? "Sharing…" : "Share…",
+        icon: <UsersIcon size={14} />,
+        onSelect: () =>
+          openShare({ kind: "folder", id: folder.id, name: folder.name }),
       },
       ...revealEntries(
         () => onReveal(folder.id),
@@ -321,6 +331,16 @@ function FolderRow({
             }}
           >
             <span className="folder-row__label">{folder.name}</span>
+            {shared && (
+              <span
+                className="shared-mark"
+                role="img"
+                aria-label="Shared"
+                title="Shared"
+              >
+                <UsersIcon size={12} />
+              </span>
+            )}
             {hasContents && (
               <span
                 className={`folder-row__chevron chevron-turn${expanded ? " chevron-turn--open" : ""}`}

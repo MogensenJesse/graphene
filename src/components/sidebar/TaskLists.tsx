@@ -20,6 +20,7 @@ import {
   type TaskGroup,
   type TaskList,
 } from "../../lib/taskStore";
+import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ConfirmBar from "../ui/ConfirmBar";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
@@ -35,6 +36,7 @@ import {
   SunIcon,
   TextCursorInputIcon,
   TrashIcon,
+  UsersIcon,
 } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
@@ -132,11 +134,15 @@ function TaskLists({
     setAdding(null);
   };
 
+  const shareMarks = useShareMarks();
+
   // The list's menu (right-click and "…"), the same one the heading of the Tasks pane offers
   const entriesOf = (list: TaskList): MenuEntry[] =>
     listEntries(api, list, {
       rename: () => setRenaming(list.id),
       remove: () => setConfirming(list.id),
+      share: () =>
+        shareMarks.open({ kind: "list", id: list.id, name: list.name }),
     });
 
   const groupEntries = (group: TaskGroup): MenuEntry[] => [
@@ -237,6 +243,16 @@ function TaskLists({
             >
               <ColorDot color={list.color} />
               <span className="task-list-row__label">{list.name}</span>
+              {shareOf(shareMarks.shares, "list", list.id) && (
+                <span
+                  className="shared-mark"
+                  role="img"
+                  aria-label="Shared"
+                  title="Shared"
+                >
+                  <UsersIcon size={12} />
+                </span>
+              )}
               {count > 0 && (
                 <span className="task-list-row__count">{count}</span>
               )}

@@ -26,6 +26,7 @@ import {
 import { deleteAccount, explain } from "../../lib/sync/service";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
+import SharedWithYou from "./SharedWithYou";
 
 const sentence = (err: unknown) =>
   err instanceof AuthError
@@ -40,7 +41,14 @@ const megabytes = (bytes: number) =>
 // The account that syncing needs: a code mailed to an email address signs in, or makes the account the first time (no password).
 // What is synced is chosen per vault, in the Vaults section. `vaultPaths` are the vaults of this device, which stop syncing when the
 // account is deleted.
-function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
+function AccountPanel({
+  vaultPaths,
+  activeVault,
+}: {
+  vaultPaths: string[];
+  /** The open vault: an invitation that is accepted here goes into it. */
+  activeVault: string | null;
+}) {
   const session = useSyncExternalStore(subscribeSession, getSession);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -173,6 +181,7 @@ function AccountPanel({ vaultPaths }: { vaultPaths: string[] }) {
             </div>
           </>
         )}
+        <SharedWithYou vault={activeVault} />
         <p className="settings__text">
           Turn syncing on for a vault in the Vaults section. Your notes stay in
           your vault's folder as plain files; sync only copies them.

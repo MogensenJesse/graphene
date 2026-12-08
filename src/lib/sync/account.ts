@@ -51,6 +51,9 @@ export const subscribeSession = (listener: () => void) => {
 const tokens = tokenSource(requestToken, () => setSession(null));
 let current: Api | null = null;
 
+/** The short token of this device's session, for the one call that goes to the website (the invitation mail). */
+export const syncToken = () => tokens.token();
+
 /** The server calls with this device's session. They throw `SessionExpired` when there is none. */
 export function api(): Api {
   current ??= createApi(appHttp, tokens.token, tokens.forget);

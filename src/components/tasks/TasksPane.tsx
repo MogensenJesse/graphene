@@ -25,6 +25,7 @@ import {
   type Task,
 } from "../../lib/taskStore";
 import { isTextField } from "../../lib/textMenu";
+import { useShareMarks } from "../sharing/ShareContext";
 import {
   deleteListQuestion,
   deleteListWithUndo,
@@ -159,6 +160,8 @@ function TasksPane({
 
   const title = smart ? SMART_TITLE[smart] : (list?.name ?? "Tasks");
 
+  const { open: openShare } = useShareMarks();
+
   // The "…" of the heading: the entries of the list's row in the sidebar (see listMenu)
   const listMenu = useMemo(
     () =>
@@ -166,8 +169,9 @@ function TasksPane({
       listEntries(api, list, {
         rename: () => setRenaming(true),
         remove: () => setDeleting(list.id),
+        share: () => openShare({ kind: "list", id: list.id, name: list.name }),
       }),
-    [api, list],
+    [api, list, openShare],
   );
   useEscape(() => setDeleting(null), { active: deleting !== null });
 

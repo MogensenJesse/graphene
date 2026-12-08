@@ -132,7 +132,10 @@ function SettingsDialog({
               />
             )}
             {tab === "account" && (
-              <AccountPanel vaultPaths={vaults.vaults.map((v) => v.path)} />
+              <AccountPanel
+                vaultPaths={vaults.vaults.map((v) => v.path)}
+                activeVault={vaults.active}
+              />
             )}
             {tab === "assistants" && (
               <AssistantsPanel version={updater.version} />

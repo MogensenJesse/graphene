@@ -25,6 +25,11 @@ import VaultUnavailable from "./components/dialogs/VaultUnavailable";
 import NoteDetail from "./components/note/NoteDetail";
 import NoteEditor from "./components/note/NoteEditor";
 import NotePending from "./components/note/NotePending";
+import {
+  holdsShare,
+  ShareProvider,
+  type ShareTarget,
+} from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
 import NewFab from "./components/sidebar/NewFab";
 import Sidebar, { type SidebarTab } from "./components/sidebar/Sidebar";
@@ -65,6 +70,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useStable } from "./hooks/useLatest";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
+import { useShares } from "./hooks/useShares";
 import { useSync } from "./hooks/useSync";
 import { useSyncedScope } from "./hooks/useSyncedScope";
 import { useTaskDrag } from "./hooks/useTaskDrag";
@@ -106,6 +112,7 @@ const SettingsDialog = lazy(
   () => import("./components/dialogs/SettingsDialog"),
 );
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
+const ShareDialog = lazy(() => import("./components/dialogs/ShareDialog"));
 const VersionHistory = lazy(
   () => import("./components/dialogs/VersionHistory"),
 );
@@ -758,6 +765,17 @@ function MainApp({
 
   // Version history of the open note (only a vault that syncs has one): the dialog is a script of its own, opened in a transition
   const syncedScope = useSyncedScope(vaultPath);
+
+  // Shared folders and lists: the marks in the sidebar and the Share dialog, which is a script of its own
+  const shares = useShares(vaultPath);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const shareMarks = useMemo(
+    () => ({
+      shares,
+      open: (t: ShareTarget) => startTransition(() => setShareTarget(t)),
+    }),
+    [shares],
+  );
   const [historyId, setHistoryId] = useState<string | null>(null);
   const openHistory = useCallback(
     (id: string) => startTransition(() => setHistoryId(id)),
@@ -1008,6 +1026,14 @@ function MainApp({
   // Once the delete has happened on the disk, the Undo bar offers to bring the folder, its subfolders and every note back
   const handleDeleteFolder = useCallback(
     (id: string) => {
+      // Deleting moves its notes up a level, which takes them out of the share, for everyone in it
+      const name = id.slice(id.lastIndexOf("/") + 1);
+      if (holdsShare(shares, id)) {
+        reportError(
+          `Could not delete the folder "${name}". It is shared, or holds a shared folder, and deleting it would take its notes out of the share for everyone in it. Open Share… and stop sharing or leave first.`,
+        );
+        return;
+      }
       loadBodies(idsInFolder(id)).then(
         async () => {
           const snapshot = await deleteFolder(id, itemsRef.current);
@@ -1023,7 +1049,15 @@ function MainApp({
           ),
       );
     },
-    [deleteFolder, restoreFolder, showUndo, itemsRef, loadBodies, idsInFolder],
+    [
+      deleteFolder,
+      restoreFolder,
+      showUndo,
+      itemsRef,
+      loadBodies,
+      idsInFolder,
+      shares,
+    ],
   );
 
   // A folder under another parent: the notes under it are rewritten (their picture links take the new depth), so their texts are read first
@@ -1230,172 +1264,184 @@ function MainApp({
   );
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: right-click is a mouse shortcut; every entry has a shortcut or button elsewhere
-    <div
-      className={`app${phone ? " app--phone" : ""}`}
-      data-tauri-drag-region
-      onContextMenu={(e) => open(e, appEntries)}
-    >
-      {isDraggingOver && (
-        <div className="drop-overlay" aria-hidden="true">
-          <span className="drop-overlay__text">
-            {inTasks ? DROP_HINT_TASKS : DROP_HINT}
-          </span>
-          {!inTasks && (mode === "edit" || mode === "new") && (
-            <span className="drop-overlay__sub">{DROP_HINT_PICTURES}</span>
-          )}
-        </div>
-      )}
-      <div className="app__body">
-        {/* A new note or a new task, straight away, in the thumb's reach. A task goes to the default list, not to the one opened last:
+    <ShareProvider value={shareMarks}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: right-click is a mouse shortcut; every entry has a shortcut or button elsewhere */}
+      <div
+        className={`app${phone ? " app--phone" : ""}`}
+        data-tauri-drag-region
+        onContextMenu={(e) => open(e, appEntries)}
+      >
+        {isDraggingOver && (
+          <div className="drop-overlay" aria-hidden="true">
+            <span className="drop-overlay__text">
+              {inTasks ? DROP_HINT_TASKS : DROP_HINT}
+            </span>
+            {!inTasks && (mode === "edit" || mode === "new") && (
+              <span className="drop-overlay__sub">{DROP_HINT_PICTURES}</span>
+            )}
+          </div>
+        )}
+        <div className="app__body">
+          {/* A new note or a new task, straight away, in the thumb's reach. A task goes to the default list, not to the one opened last:
             it is the one place a quick task is always found (a list is opened from its row) */}
-        {onList && !loadFailed && (
-          <NewFab
-            label={inTasks ? "New task" : "New note"}
-            onClick={() => {
-              closeFloating();
-              if (inTasks) handleSelectTaskView(DEFAULT_LIST_ID);
-              startNew("note");
-            }}
-          />
-        )}
-        <div
-          className={`app__sidebar${compact ? " app__sidebar--float" : ""}${phone ? " app__sidebar--screen" : ""}${sidebarHidden ? " app__sidebar--hidden" : ""}`}
-        >
-          <Sidebar
-            phone={phone}
-            items={rows}
-            getNote={getNote}
-            folders={folders}
-            selectedId={selectedId}
-            selectedFolderId={selectedFolderId}
-            unsavedItemId={
-              isDirtyEdit && mode === "edit" && selectedId ? selectedId : null
-            }
-            loading={!scanned && !loadFailed}
-            unavailable={loadFailed}
-            trashedCount={trashCount}
-            trashOpen={mode === "trash"}
-            tab={sidebarTab}
-            onTabChange={handleTab}
-            tasksPanel={tasksPanel}
-            updateAvailable={updateAvailable}
-            vaults={vaults}
-            onShowUpdate={onShowUpdate}
-            editingItemId={mode === "edit" ? selectedId : null}
-            onSelect={handlePick}
-            onSelectFolder={handleSelectFolder}
-            onNew={handleNew}
-            onEditItem={handleEditItem}
-            onDuplicateItem={handleDuplicate}
-            onDeleteItem={handleDelete}
-            onRenameItem={handleRename}
-            onRevealItem={handleRevealItem}
-            onRevealFolder={handleRevealFolder}
-            onCopyItemPath={handleCopyItemPath}
-            onCopyFolderPath={handleCopyFolderPath}
-            onMoveFolder={handleMoveFolder}
-            onOpenTrash={handleOpenTrash}
-            onOpenSettings={onOpenSettings}
-            onAddFolder={addFolder}
-            onRenameFolder={handleRenameFolder}
-            onDeleteFolder={handleDeleteFolder}
-            onMoveItem={moveItem}
-            onReorderItems={handleReorderItems}
-            onReorderFolders={reorderFolders}
-            onOpenSearch={openSearch}
-          />
+          {onList && !loadFailed && (
+            <NewFab
+              label={inTasks ? "New task" : "New note"}
+              onClick={() => {
+                closeFloating();
+                if (inTasks) handleSelectTaskView(DEFAULT_LIST_ID);
+                startNew("note");
+              }}
+            />
+          )}
+          <div
+            className={`app__sidebar${compact ? " app__sidebar--float" : ""}${phone ? " app__sidebar--screen" : ""}${sidebarHidden ? " app__sidebar--hidden" : ""}`}
+          >
+            <Sidebar
+              phone={phone}
+              items={rows}
+              getNote={getNote}
+              folders={folders}
+              selectedId={selectedId}
+              selectedFolderId={selectedFolderId}
+              unsavedItemId={
+                isDirtyEdit && mode === "edit" && selectedId ? selectedId : null
+              }
+              loading={!scanned && !loadFailed}
+              unavailable={loadFailed}
+              trashedCount={trashCount}
+              trashOpen={mode === "trash"}
+              tab={sidebarTab}
+              onTabChange={handleTab}
+              tasksPanel={tasksPanel}
+              updateAvailable={updateAvailable}
+              vaults={vaults}
+              onShowUpdate={onShowUpdate}
+              editingItemId={mode === "edit" ? selectedId : null}
+              onSelect={handlePick}
+              onSelectFolder={handleSelectFolder}
+              onNew={handleNew}
+              onEditItem={handleEditItem}
+              onDuplicateItem={handleDuplicate}
+              onDeleteItem={handleDelete}
+              onRenameItem={handleRename}
+              onRevealItem={handleRevealItem}
+              onRevealFolder={handleRevealFolder}
+              onCopyItemPath={handleCopyItemPath}
+              onCopyFolderPath={handleCopyFolderPath}
+              onMoveFolder={handleMoveFolder}
+              onOpenTrash={handleOpenTrash}
+              onOpenSettings={onOpenSettings}
+              onAddFolder={addFolder}
+              onRenameFolder={handleRenameFolder}
+              onDeleteFolder={handleDeleteFolder}
+              onMoveItem={moveItem}
+              onReorderItems={handleReorderItems}
+              onReorderFolders={reorderFolders}
+              onOpenSearch={openSearch}
+            />
+          </div>
+          <main
+            className={`app__main${sidebarHidden ? " app__main--quick" : ""}`}
+          >
+            <div className="app__drag-strip" data-tauri-drag-region />
+            <SidebarToggle
+              hidden={sidebarHidden}
+              back={phone}
+              onToggle={phone ? showList : toggleSidebar}
+            />
+            {!IS_TOUCH && (
+              <HeaderActions
+                shown={sidebarHidden}
+                inTasks={inTasks}
+                newDisabled={loadFailed}
+                onSearch={openSearch}
+                onNew={startNew}
+                onSettings={onOpenSettings}
+              />
+            )}
+            {compact && !phone && (
+              // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop is a mouse shortcut for Escape, which useEscape above already covers
+              <div
+                className={`app__scrim${floating ? " app__scrim--on" : ""}`}
+                role="presentation"
+                onClick={closeFloating}
+              />
+            )}
+            <BackCovered.Provider value={onList}>
+              {renderMain()}
+            </BackCovered.Provider>
+            {vaultMissing && !loadFailed && (
+              <VaultMissingBar
+                name={
+                  vaults.vaults.find((v) => v.path === vaultPath)?.name ?? ""
+                }
+                onRetry={refreshVault}
+                onManage={() => onOpenSettings("vaults")}
+              />
+            )}
+            {!phone && toasts}
+            <DragGhost drag={taskDrag.drag} />
+          </main>
+          {/* On a phone the list screen takes over after a delete, and it is above the note's panel: the bar must be above it too */}
+          {phone && toasts}
         </div>
-        <main
-          className={`app__main${sidebarHidden ? " app__main--quick" : ""}`}
-        >
-          <div className="app__drag-strip" data-tauri-drag-region />
-          <SidebarToggle
-            hidden={sidebarHidden}
-            back={phone}
-            onToggle={phone ? showList : toggleSidebar}
+        {phone && (
+          <BottomBar
+            tab={sidebarTab}
+            // Each tab is that tab's list: from a note it goes back to the list
+            onTab={(tab) => {
+              handleTab(tab);
+              showList();
+            }}
           />
-          {!IS_TOUCH && (
-            <HeaderActions
-              shown={sidebarHidden}
-              inTasks={inTasks}
-              newDisabled={loadFailed}
-              onSearch={openSearch}
-              onNew={startNew}
-              onSettings={onOpenSettings}
+        )}
+        {!IS_ANDROID && <WindowControls />}
+        {/* The boundary stays mounted (only its content comes and goes), so the transition in openSearch can wait for the script */}
+        <Suspense fallback={null}>
+          {searchOpen && (
+            <SearchPalette
+              items={items}
+              folders={folders}
+              tasks={taskEntries}
+              indexing={indexing}
+              onOpen={(id) => {
+                setSearchOpen(false);
+                handlePick(id); // a phone: the note is a screen above the list
+              }}
+              onOpenTask={(listId, taskId) => {
+                setSearchOpen(false);
+                closeFloating();
+                handleTab("tasks");
+                setTaskView(listId);
+                writePref(TASK_VIEW_KEY, listId);
+                setOpenTaskId(taskId);
+              }}
+              onClose={closeSearch}
             />
           )}
-          {compact && !phone && (
-            // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop is a mouse shortcut for Escape, which useEscape above already covers
-            <div
-              className={`app__scrim${floating ? " app__scrim--on" : ""}`}
-              role="presentation"
-              onClick={closeFloating}
+          {historyItem && syncedScope && (
+            <VersionHistory
+              vaultPath={vaultPath}
+              scope={syncedScope}
+              item={historyItem}
+              onRestore={(version) =>
+                handleRestoreVersion(historyItem.id, version)
+              }
+              onClose={closeHistory}
             />
           )}
-          <BackCovered.Provider value={onList}>
-            {renderMain()}
-          </BackCovered.Provider>
-          {vaultMissing && !loadFailed && (
-            <VaultMissingBar
-              name={vaults.vaults.find((v) => v.path === vaultPath)?.name ?? ""}
-              onRetry={refreshVault}
-              onManage={() => onOpenSettings("vaults")}
+          {shareTarget && (
+            <ShareDialog
+              vaultPath={vaultPath}
+              target={shareTarget}
+              shares={shares}
+              onClose={() => setShareTarget(null)}
             />
           )}
-          {!phone && toasts}
-          <DragGhost drag={taskDrag.drag} />
-        </main>
-        {/* On a phone the list screen takes over after a delete, and it is above the note's panel: the bar must be above it too */}
-        {phone && toasts}
+        </Suspense>
       </div>
-      {phone && (
-        <BottomBar
-          tab={sidebarTab}
-          // Each tab is that tab's list: from a note it goes back to the list
-          onTab={(tab) => {
-            handleTab(tab);
-            showList();
-          }}
-        />
-      )}
-      {!IS_ANDROID && <WindowControls />}
-      {/* The boundary stays mounted (only its content comes and goes), so the transition in openSearch can wait for the script */}
-      <Suspense fallback={null}>
-        {searchOpen && (
-          <SearchPalette
-            items={items}
-            folders={folders}
-            tasks={taskEntries}
-            indexing={indexing}
-            onOpen={(id) => {
-              setSearchOpen(false);
-              handlePick(id); // a phone: the note is a screen above the list
-            }}
-            onOpenTask={(listId, taskId) => {
-              setSearchOpen(false);
-              closeFloating();
-              handleTab("tasks");
-              setTaskView(listId);
-              writePref(TASK_VIEW_KEY, listId);
-              setOpenTaskId(taskId);
-            }}
-            onClose={closeSearch}
-          />
-        )}
-        {historyItem && syncedScope && (
-          <VersionHistory
-            vaultPath={vaultPath}
-            scope={syncedScope}
-            item={historyItem}
-            onRestore={(version) =>
-              handleRestoreVersion(historyItem.id, version)
-            }
-            onClose={closeHistory}
-          />
-        )}
-      </Suspense>
-    </div>
+    </ShareProvider>
   );
 }
 

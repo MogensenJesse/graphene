@@ -22,6 +22,7 @@ import {
   NoFolderIcon,
   TextCursorInputIcon,
   TrashIcon,
+  UsersIcon,
 } from "../ui/Icon";
 
 const COLOR_LABEL: Record<ColorKey, string> = {
@@ -64,11 +65,14 @@ export function shiftEntries(
   ];
 }
 
-/** Rename, Colour, Move up and down, Move to group and Delete list. `rename` and `remove` start the field and the question, which live with the caller. */
+/**
+ * Rename, Share…, Colour, Move up and down, Move to group and Delete list. `rename` and `remove` start the field and the question, which
+ * live with the caller; `share` opens the Share dialog for the list (and is not offered where there is no sharing).
+ */
 export function listEntries(
   api: TasksApi,
   list: TaskList,
-  actions: { rename: () => void; remove: () => void },
+  actions: { rename: () => void; remove: () => void; share?: () => void },
 ): MenuEntry[] {
   const groups = sortedGroups(api.index);
   const rename: MenuEntry = {
@@ -80,6 +84,15 @@ export function listEntries(
   if (list.id === DEFAULT_LIST_ID) return [rename];
   return [
     rename,
+    ...(actions.share
+      ? [
+          {
+            label: "Share…",
+            icon: <UsersIcon size={14} />,
+            onSelect: actions.share,
+          } satisfies MenuEntry,
+        ]
+      : []),
     {
       label: "Color",
       icon: <ColorDot color={list.color} />,

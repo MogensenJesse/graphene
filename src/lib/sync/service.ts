@@ -11,9 +11,10 @@ import { changeIndex, changeTasks, readIndex } from "../taskFiles";
 import { addList, DEFAULT_LIST_ID } from "../taskStore";
 import { pathKey } from "../vaultList";
 import { VaultMissingError } from "../vaultRoot";
-import { api, getSession, leave } from "./account";
+import { api, getSession, leave, syncToken } from "./account";
 import { SyncIncomplete, syncVault } from "./engine";
 import { dirOf } from "./folderIds";
+import { mailInvitation } from "./inviteMail";
 import {
   type ActivityEntry,
   ApiError,
@@ -21,7 +22,7 @@ import {
   type Invitation,
   type ScopeInfo,
 } from "./neonApi";
-import { AuthError, SessionExpired } from "./neonAuth";
+import { AuthError, appHttp, SessionExpired } from "./neonAuth";
 import {
   checkMount,
   isFolderMount,
@@ -561,6 +562,20 @@ async function layout(vault: string) {
   };
 }
 
+/** Where a share can go in this vault: the folders that are not in a share, and the lists that are not shared (and not the default one). */
+export async function placesFor(
+  vault: string,
+): Promise<{ folders: string[]; lists: { id: string; name: string }[] }> {
+  const { folders, mounts, shares } = await layout(vault);
+  const lists = (await readIndex(vaultIoTauri(vault).tasks, vault)).lists;
+  return {
+    folders: folders.filter((f) => !mountOf(f, mounts)).sort(),
+    lists: lists.filter(
+      (l) => l.id !== DEFAULT_LIST_ID && !shares.some((s) => s.list === l.id),
+    ),
+  };
+}
+
 /** Whether a folder can be made at `path` for a share that is accepted: the place is free and not in another share. */
 function checkNewFolder(
   path: string,
@@ -804,6 +819,18 @@ export async function stopSharing(vault: string, scope: string) {
     if (!(err instanceof ApiError && err.notInShare)) throw err;
   }
   await detachShare(vault, scope);
+}
+
+/**
+ * Invites an address to a share and asks the website to mail it. The invitation is made either way: `mailed` false means the person is not
+ * told yet, and the screen says to tell them to sign in with that address.
+ */
+export async function inviteByEmail(
+  scope: string,
+  email: string,
+): Promise<{ id: string; mailed: boolean }> {
+  const id = await api().invite(scope, email.trim());
+  return { id, mailed: await mailInvitation(appHttp, syncToken, id) };
 }
 
 /** What was deleted in a share and can be had back, newest first. */
