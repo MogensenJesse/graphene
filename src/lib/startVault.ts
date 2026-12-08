@@ -8,7 +8,7 @@ import {
   type VaultEntry,
 } from "./vaultList";
 
-export interface StartVault {
+interface StartVault {
   config: VaultConfig;
   /** The saved vault is on the list but its folder is missing, and `opened` was opened instead: the person is told once. */
   fellBack: { wanted: VaultEntry; opened: VaultEntry } | null;

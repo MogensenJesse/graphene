@@ -36,13 +36,13 @@ export interface ShareDisk {
 }
 
 /** What a scope id may look like where it is a file name: the server's ids are UUIDs, and nothing else gets near the disk. */
-export const SAFE_SCOPE = /^[A-Za-z0-9-]{1,64}$/;
+const SAFE_SCOPE = /^[A-Za-z0-9-]{1,64}$/;
 
 export const isFolderShare = (
   r: ShareRecord,
 ): r is ShareRecord & { root: string } => r.root !== undefined;
 
-export function parseShare(text: string): ShareRecord | null {
+function parseShare(text: string): ShareRecord | null {
   try {
     const v = JSON.parse(text) as Partial<ShareRecord>;
     const state = parseSyncState(JSON.stringify(v.state ?? null));
@@ -74,8 +74,7 @@ export function parseShare(text: string): ShareRecord | null {
   }
 }
 
-export const serializeShare = (r: ShareRecord): string =>
-  JSON.stringify(r, null, 1);
+const serializeShare = (r: ShareRecord): string => JSON.stringify(r, null, 1);
 
 /** The records of a vault. A file that is not a record is left out and left alone (an older or newer build wrote it). */
 export async function loadShares(disk: ShareDisk): Promise<ShareRecord[]> {

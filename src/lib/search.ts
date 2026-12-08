@@ -140,7 +140,7 @@ let lowerCache = new WeakMap<object, { title: string; body: string }>();
 let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** How long the lower-cased copies are kept after the palette closes: a second Ctrl+K soon after still finds them. */
-export const SEARCH_CACHE_KEEP_MS = 30_000;
+const SEARCH_CACHE_KEEP_MS = 30_000;
 
 /** A search is open: a release that was waiting is cancelled. */
 export function holdSearchCache(): void {

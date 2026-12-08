@@ -15,7 +15,7 @@ import type { FileStamp } from "./vaultScan";
 export const POLL_MS = 3000;
 
 /** What the fs plugin's `stat` gives, in the part used here. */
-export interface StatInfo {
+interface StatInfo {
   mtime: Date | null;
   size: number;
 }

@@ -47,19 +47,8 @@ test("what was collapsed is still collapsed after a restart", async () => {
   expect(second.isFolderCollapsed("D:/a", "Work")).toBe(true);
 });
 
-test("the list from before there were several vaults goes to the first vault only", async () => {
-  const data = stubStorage({ "graphene.collapsed": '["Docs"]' });
-  const prefs = await startApp();
-  expect(prefs.isFolderCollapsed("D:/first", "Docs")).toBe(true);
-  expect(prefs.isFolderCollapsed("D:/second", "Docs")).toBe(false);
-  expect(data.has("graphene.collapsed")).toBe(false);
-});
-
 test("a damaged saved value means nothing is collapsed", async () => {
-  stubStorage({
-    "graphene.collapsedByVault": "{oops",
-    "graphene.collapsed": "also not json",
-  });
+  stubStorage({ "graphene.collapsedByVault": "{oops" });
   const prefs = await startApp();
   expect(prefs.isFolderCollapsed("D:/a", "Docs")).toBe(false);
 });

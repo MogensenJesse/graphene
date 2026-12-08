@@ -19,17 +19,7 @@ export function writePref(key: string, value: string): void {
   }
 }
 
-function removePref(key: string): void {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // Left as it was
-  }
-}
-
 const COLLAPSED_KEY = "graphene.collapsedByVault";
-// Before there were several vaults: one list of folder paths for the only vault
-const LEGACY_COLLAPSED_KEY = "graphene.collapsed";
 
 const stringsOf = (value: unknown): string[] =>
   Array.isArray(value)
@@ -72,11 +62,8 @@ function collapsedFolders(vault: string): Set<string> {
   const key = pathKey(vault);
   let ids = all.get(key);
   if (!ids) {
-    // The first vault opened after the upgrade is the one the old single list belonged to
-    ids = new Set(stringsOf(parseJson(readPref(LEGACY_COLLAPSED_KEY))));
+    ids = new Set();
     all.set(key, ids);
-    saveCollapsed(all);
-    removePref(LEGACY_COLLAPSED_KEY);
   }
   return ids;
 }

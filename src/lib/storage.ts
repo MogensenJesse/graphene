@@ -222,7 +222,7 @@ export function trashItemFile(vaultPath: string, item: Item): Promise<void> {
 }
 
 /** The trash as the Rust scan lists it: the notes without their text (`unloaded`) and where each one's file is, to read the text when it is needed. */
-export interface TrashLoad {
+interface TrashLoad {
   items: Item[];
   files: Map<string, FileStamp>;
 }
@@ -454,7 +454,7 @@ export async function loadVault(vaultPath: string): Promise<VaultLoad> {
 }
 
 /** A rescan: the whole scan, and the text of just the notes that are new or whose file is not what `known` saw. */
-export interface Rescan {
+interface Rescan {
   notes: ScannedNote[];
   folders: Folder[];
   /** The ids whose text was asked for, and the text of those that could be read (a failed read is tried again next time). */

@@ -39,14 +39,3 @@ export const holdsShare = (
       s.kind === "folder" &&
       (s.at === folderId || s.at.startsWith(`${folderId}/`)),
   );
-
-/** The share a folder belongs to: its own, or the one of a folder above it. */
-export const shareAround = (
-  shares: readonly ShareInfo[],
-  folderId: string,
-): ShareInfo | undefined =>
-  shares.find(
-    (s) =>
-      s.kind === "folder" &&
-      (s.at === folderId || folderId.startsWith(`${s.at}/`)),
-  );

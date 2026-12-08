@@ -5,7 +5,7 @@ import { CODE_EXTS } from "./fileFormat";
 import { extOf, fileName, joinPath } from "./paths";
 
 /** What a dropped file becomes: a note (.md), a code note (a code file), a picture for the open note, or nothing. */
-export type DropKind = "note" | "code" | "image" | "other";
+type DropKind = "note" | "code" | "image" | "other";
 
 export function dropKind(path: string): DropKind {
   const ext = extOf(fileName(joinPath(path)));

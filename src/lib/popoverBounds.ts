@@ -13,7 +13,7 @@ export interface Bounds {
 }
 
 /** A DOMRect has these fields */
-export interface Rect {
+interface Rect {
   left: number;
   top: number;
   right: number;
@@ -26,13 +26,13 @@ export interface Size {
 }
 
 /** Where to put the box, and how tall it may be before it has to scroll */
-export interface Placement {
+interface Placement {
   left: number;
   top: number;
   maxHeight: number;
 }
 
-export interface BelowPlacement extends Placement {
+interface BelowPlacement extends Placement {
   /** Over the anchor instead of under it */
   up: boolean;
   /** Where the box ends: what a box hanging from its bottom edge (over its anchor) is placed by, so a shorter list stays next to the button */

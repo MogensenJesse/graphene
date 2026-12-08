@@ -73,18 +73,14 @@ test("who is signed in comes from Rust after a start, and the page has no cookie
   );
 });
 
-test("a command that cannot answer is nobody signed in, and a cookie an early build left in localStorage is emptied", async () => {
-  const key = "graphene.syncSession";
-  const data = stubStorage({
-    [key]: '{"cookie":"__Secure-neon-auth.session_token=abc"}',
-  });
+test("a command that cannot answer is nobody signed in", async () => {
+  stubStorage();
   host.answer = () => {
     throw new Error("no credential store");
   };
   const account = await startApp();
   await account.loadSession();
   expect(account.getSession()).toBeNull();
-  expect(data.get(key)).toBe("");
 });
 
 test("signing in gives Rust the email and the code, keeps only who it is, and then asks the server with a token from Rust", async () => {

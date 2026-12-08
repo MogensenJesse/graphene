@@ -84,7 +84,7 @@ const isNum = (v: unknown): v is number =>
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export const isDay = (v: unknown): v is string => isStr(v) && DAY.test(v);
+const isDay = (v: unknown): v is string => isStr(v) && DAY.test(v);
 
 // Ids become file names (<id>.json), so nothing but what nanoid writes; "index" is the index file's own name
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -525,8 +525,8 @@ export function compareTasks(a: Task, b: Task): number {
   return b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
 }
 
-export const compareListsManual = manualBy<TaskList>((l) => l.name);
-export const compareGroupsManual = manualBy<TaskGroup>((g) => g.name);
+const compareListsManual = manualBy<TaskList>((l) => l.name);
+const compareGroupsManual = manualBy<TaskGroup>((g) => g.name);
 
 export const sortedGroups = (index: TaskIndex): TaskGroup[] =>
   index.groups.slice().sort(compareGroupsManual);

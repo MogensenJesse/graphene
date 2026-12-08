@@ -2,7 +2,6 @@
 // The signed-in account of this device, as the page knows it: who it is (the session cookie is kept by Rust, in the operating system's
 // credential store, see src-tauri/src/auth.rs and session_store.rs, and never comes here), the server calls made with the short token
 // Rust hands out, and the sign-in steps the Account panel runs. One per app: every vault that syncs uses the same account.
-import { readPref, writePref } from "../prefs";
 import { type Api, createApi, type Tier } from "./neonApi";
 import {
   appHttp,
@@ -18,8 +17,6 @@ import {
   tokenSource,
 } from "./neonAuth";
 
-const LEGACY_KEY = "graphene.syncSession"; // where the first builds kept the whole session, cookie included
-
 let session: Session | null = null;
 const listeners = new Set<() => void>();
 const notify = () => {
@@ -31,12 +28,8 @@ function setSession(next: Session | null) {
   notify();
 }
 
-/**
- * Asks Rust who is signed in, once, before the first render. A copy a first build left in localStorage is emptied: the page holds no
- * cookie (that build asks for a new sign-in, which is all it costs).
- */
+/** Asks Rust who is signed in, once, before the first render. */
 export async function loadSession(): Promise<void> {
-  if (readPref(LEGACY_KEY)) writePref(LEGACY_KEY, "");
   setSession(await savedSession().catch(() => null));
 }
 

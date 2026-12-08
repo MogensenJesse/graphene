@@ -95,8 +95,8 @@ export interface VaultIo {
 }
 
 /** The ids of the docs that are not notes: there is one folder list and one task index. */
-export const FOLDERS_ID = "folders";
-export const INDEX_ID = "index";
+const FOLDERS_ID = "folders";
+const INDEX_ID = "index";
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_FOLDER_DEPTH = 16;

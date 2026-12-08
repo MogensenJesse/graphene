@@ -36,7 +36,7 @@ export function outsideChange(open: {
  *   none    nothing to do
  * It never writes over the file while a question is open.
  */
-export type LeaveAction = "save" | "copy" | "reload" | "none";
+type LeaveAction = "save" | "copy" | "reload" | "none";
 
 export function leaveAction(conflict: boolean, dirty: boolean): LeaveAction {
   if (conflict) return dirty ? "copy" : "reload";

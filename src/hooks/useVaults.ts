@@ -29,8 +29,8 @@ import {
 } from "../lib/vaultList";
 import { useLatest } from "./useLatest";
 
-export type CreateResult = "created" | "empty" | "taken" | "unsaved" | "failed";
-export type EraseResult = "erased" | "last" | "unsaved" | "failed";
+type CreateResult = "created" | "empty" | "taken" | "unsaved" | "failed";
+type EraseResult = "erased" | "last" | "unsaved" | "failed";
 
 export interface Vaults {
   /** False until config.json has been read */

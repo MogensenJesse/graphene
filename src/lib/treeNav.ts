@@ -18,7 +18,7 @@ export type TreeKey = Pick<TreeRow, "kind" | "id">;
 export type TreeMove = "down" | "up" | "home" | "end" | "right" | "left";
 
 /** What a key does: land on a row, or open or close a folder. `null` is a key with nothing to do here. */
-export type TreeStep =
+type TreeStep =
   | { do: "focus"; row: TreeKey }
   | { do: "expand"; id: string }
   | { do: "collapse"; id: string };

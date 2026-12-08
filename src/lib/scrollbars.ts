@@ -8,7 +8,7 @@ const TRACK = 6; // px: the width of the native bar and of the thumb's grab area
 const MIN_THUMB = 28; // px
 const END = 2; // px kept free at each end of the track
 
-export type Thumb = { size: number; offset: number };
+type Thumb = { size: number; offset: number };
 
 /** Size and offset of the thumb in a track `track` px long; null when nothing scrolls. */
 export function thumbMetrics(

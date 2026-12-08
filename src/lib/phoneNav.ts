@@ -4,7 +4,7 @@
 // small window (up to 799px) it is a drawer that floats over the note; in a wide one it is a panel the user shows or hides (`wideHidden`).
 // Pure, so it is tested.
 
-export interface NavState {
+interface NavState {
   /** Narrower than the wide layout: a phone, or a small window */
   compact: boolean;
   phone: boolean;
@@ -14,7 +14,7 @@ export interface NavState {
   wideHidden: boolean;
 }
 
-export interface NavView {
+interface NavView {
   /** The drawer is open over the note */
   floating: boolean;
   sidebarHidden: boolean;

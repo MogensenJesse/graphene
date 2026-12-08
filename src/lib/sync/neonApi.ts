@@ -52,7 +52,7 @@ export interface Invitation {
   created_at: string;
 }
 
-export interface Member {
+interface Member {
   user_id: string;
   name: string;
   /** The address: only the owner is given it. */

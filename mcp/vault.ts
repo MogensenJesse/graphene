@@ -102,7 +102,7 @@ export const vaultMissingError = (vault: string): Error =>
   );
 
 /** Rejects with `vaultMissingError` unless the vault folder itself exists. */
-export async function requireVault(vault: string): Promise<void> {
+async function requireVault(vault: string): Promise<void> {
   let there = false;
   try {
     there = (await stat(vault)).isDirectory();
@@ -144,7 +144,7 @@ export interface VaultRef {
 }
 
 /** The vaults open to assistants right now, and the name of the one open in Graphene (null when it is not shared). */
-export interface VaultView {
+interface VaultView {
   vaults: VaultRef[];
   active: string | null;
 }

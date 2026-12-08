@@ -27,7 +27,7 @@ export interface FolderMount {
 }
 
 /** A task list that is a share (the list's file; its entry in the task index stays personal, for ordering and grouping). */
-export interface ListMount {
+interface ListMount {
   scope: string;
   list: string;
 }

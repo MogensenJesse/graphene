@@ -27,7 +27,7 @@ export interface DragView {
   overId: string | null | undefined;
 }
 
-export interface Pointer {
+interface Pointer {
   x: number;
   y: number;
 }

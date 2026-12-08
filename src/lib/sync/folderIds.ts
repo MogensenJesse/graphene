@@ -78,7 +78,7 @@ export function ownersOf(map: FolderMap): Map<string, string> {
 }
 
 /** A live note, for telling a renamed folder from a deleted one: the folder its file sits in now, and the one it sat in at the last sync. */
-export interface NoteSite {
+interface NoteSite {
   folder: string | null;
   was: string | null | undefined;
 }

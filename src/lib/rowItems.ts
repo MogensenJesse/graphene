@@ -33,7 +33,7 @@ export function rowItems(prev: Item[], next: Item[]): Item[] {
   return same ? prev : rows;
 }
 
-export type Compare = (a: Item, b: Item) => number;
+type Compare = (a: Item, b: Item) => number;
 
 /** The notes in the order `compare` gives, with what the next call needs to skip the sort. */
 export interface SortedRows {

@@ -1,7 +1,7 @@
 // src/components/ui/Button.tsx
 import type { ButtonHTMLAttributes } from "react";
 
-export type ButtonVariant =
+type ButtonVariant =
   | "default"
   | "primary"
   | "solid"

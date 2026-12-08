@@ -68,7 +68,7 @@ export interface ScanResult {
 }
 
 export type NoteRead = { text: string } | { error: string };
-export type ReadNotesResult = NoteRead[];
+type ReadNotesResult = NoteRead[];
 
 export function scanVault(vaultPath: string): Promise<ScanResult> {
   return invoke<ScanResult>("scan_vault", { path: vaultPath });
