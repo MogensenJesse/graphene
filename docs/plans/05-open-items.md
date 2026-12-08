@@ -166,37 +166,20 @@ for images, the Play Store (a new personal account needs a closed test of 12 tes
 virtualising the tree, a chunked reading view, a Rust-side search index and a file watcher. Deferred: Google's developer verification for
 sideloaded apps (the testers can sideload it, 02 open 5).
 
-## Last step: clean up the test leftovers
+## Test leftovers: cleaned on 2026-12-08
 
-**Only when everything above is implemented and checked and the release is ready to go** (you asked for this on 2026-12-03). Until then
-the leftovers stay, because later passes reuse them. Nothing here is deleted without your yes at that moment; the list is what was known
-on 2026-12-04, so look again at what exists then.
+You asked for this on 2026-12-03; Neon, Resend, Vercel and git were cleaned on 2026-12-08. What exists now:
 
-- **Two extra vaults called "Notes" on your account** (seen on 2026-12-07): `1ad27bd0-…`, the old copy that is your desktop's `Notes2`
-  (made 2026-12-02, 15 notes), and `9fdff6c9-…`, made from the phone on 2026-12-07 with one note that you deleted on the phone but not on the
-  server. Your real one is `b8e153f8-…` (16 notes). Delete the other two with **Delete synced copy…**; the desktop's `Notes2` folder stays
-  on disk, so remove it from the vault list too if you do not want it.
-- **The `V15test` vault** (a folder "Box" and a few test notes) on the OnePlus and on your account: delete it in the app (Settings,
-  Vaults, Delete), which also removes the server copy; then check `sync.scopes` for your account (`8050c7b1-…`) shows only your own
-  `Notes` vaults and `sync.profiles.used_bytes` matches (`sync.recount`).
-- **The test account `delivered@resend.dev`:** delete the vaults it still owns, and decide whether the account itself stays as the test
-  identity (it is paid, by hand) or goes too (the account delete of C5 does it, and is a good last test of C5). The same goes for the
-  throwaway `delivered+<name>@resend.dev` accounts of the passes, among them `delivered+c2spike@resend.dev` (made 2026-12-04 for the
-  device-list spike: no profile, no vault, only its row in `neon_auth.user` and its sessions). `delivered+v26@resend.dev` (the two-device
-  checks) was deleted through the app's own account delete on 2026-12-04, which was V24 (its `neon_auth.user` row, profile and vault are gone;
-  only `delivered+c2spike@resend.dev` is left among the `delivered+` users).
-- **The emulator** (`Medium_Phone_API_37.0`): the app's data was cleared and the forward removed on 2026-12-04; uninstall the debug build,
-  `adb emu kill`, and reset `wm size`, `wm density` and `font_scale` if a pass left them changed.
-- **The OnePlus:** only your own things remain on it (the release app, the `Notes` vault, the hotmail sign-in if you want to keep it);
-  nothing of mine should be in `/data/local/tmp` or in `adb forward --list`.
-- **The PC:** your config and your sign-in were put back after the two-device checks (the config's hash matched; the Credential Manager
-  entry is the 424-byte one that was backed up, and the backup file is deleted). What stays is `C:\gv` (the test vaults, `wv2profile-v1`, `config.backup-v1.*`, a copy of your
-  config, no secrets): delete it, and old `target\debug` builds if you want the disk back.
-- **Neon:** no test branches or snapshots left (the branches `scratch-c3-list-revs`, where migration 006 was tried, and
-  `scratch-p3-collect`, 007, are still there and go with your yes), the free plan kept, and `history_retention_seconds` still what the
-  privacy policy says. The test profiles left in `sync.profiles` (`spike-1@graphene.test`, `spike-3@graphene.test` and
-  `android-check@graphene.test`, with their users in `neon_auth.user`) are from the first tests with made-up addresses: remove them too. The
-  rows of `sync.deleted_users` (one per deleted account) are forgotten by the next account delete after a day; nothing to do.
-- **Release page:** only real releases and their tags; no draft left over.
-- **Vercel and Resend:** no test key or test address remains in either dashboard; the website's GitHub repository and its Vercel
-  deployments are the real ones.
+- **Neon:** one account (`jesse_mogensen@hotmail.com`) in `sync.profiles` and `neon_auth.user`; three scopes (the real `Notes` vault `b8e153f8-…` and the
+  two shares mounted on it); no invites; only the `main` branch and no snapshots. The three orphan vault copies (`1ad27bd0-…`, `9fdff6c9-…`, and
+  `V15test`), the test accounts (`spike-1`, `spike-3`, `android-check`, `jessemogensen@gmail.com`, `delivered@resend.dev`,
+  `delivered+c2spike@resend.dev`) and the two scratch branches were deleted in one transaction per kind. `used_bytes` equals `sync.recount`, and
+  the docs and revisions of the three real scopes hashed the same before and after. One `sync.gone_members` row (a removed share) expires by itself.
+- **Resend:** nothing to delete (no contacts, templates, webhooks or suppressions; the sent-mail log cannot be emptied). The domain
+  `graphene-mail.jessemogensen.be` and the key `graphene-vercel`, which Vercel uses, stay.
+- **Vercel:** `RESEND_API_KEY` is set for Production only. Old deployments cannot be deleted with the tools used; they cost nothing and roll back
+  fine (delete them in the dashboard if you want).
+- **Git:** one branch, `main`, and no worktrees; the release tags stay.
+- **Still yours:** the emulator (uninstall the debug build, `adb emu kill`, and reset `wm size`, `wm density` and `font_scale` if a pass changed
+  them), the OnePlus (only your own things should be on it), and `C:\gv` on the PC (test vaults and config backups, no secrets) with old
+  `target\debug` builds.
