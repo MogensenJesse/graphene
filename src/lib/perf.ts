@@ -1,4 +1,3 @@
-// src/lib/perf.ts
 // Startup and frame timing, so performance work is decided by numbers.
 // Off unless localStorage["graphene.perf"] is "1", in a release build too; off, every call is a no-op. Nothing here
 // throws, whatever the webview lacks. Read the result with perfReport() in the inspector (a debug build has one).

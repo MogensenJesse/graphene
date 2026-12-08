@@ -1,4 +1,3 @@
-// src/lib/sync/activity.ts
 import type { ActivityEntry } from "./neonApi";
 
 /**

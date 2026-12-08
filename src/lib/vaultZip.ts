@@ -1,4 +1,3 @@
-// src/lib/vaultZip.ts
 // A vault as a .zip (plan 05, A6): the folder as it is on disk, so unzipping it gives back a vault the app can open: the notes,
 // `.tasks`, `.trash`, `attachments` and whatever else is in it. Left out: `.graphene` (this device's sync state and the vault's id,
 // which a copy must not share) and the temp files of an atomic write. Pure over a tiny `ZipSource`; the app's version is in

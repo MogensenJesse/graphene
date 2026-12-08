@@ -1,4 +1,3 @@
-// src/components/sidebar/FolderRow.tsx
 import {
   memo,
   useContext,

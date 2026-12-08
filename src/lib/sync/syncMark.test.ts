@@ -1,4 +1,3 @@
-// src/lib/sync/syncMark.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SyncStatus } from "./service";

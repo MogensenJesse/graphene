@@ -1,4 +1,3 @@
-// src/lib/releaseNotes.ts
 import { compareVersions } from "./version";
 
 export const RELEASES_PAGE =

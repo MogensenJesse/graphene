@@ -1,4 +1,3 @@
-// src/lib/sync/neonAuth.ts
 // Signing in with an email code against Neon Auth (managed Better Auth) is done in Rust (src-tauri/src/auth.rs): the session cookie, the
 // long-lived credential (7 days, renewed as it is used), goes from the server into the credential store and never reaches the page.
 // What is here: the commands that do it, the errors they answer with, and the short token (a JWT, 15 minutes) that the cookie buys and

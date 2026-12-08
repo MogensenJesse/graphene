@@ -1,4 +1,3 @@
-// src/components/ui/DragGhost.tsx
 import { useLayoutEffect, useRef } from "react";
 import { useDragValue } from "../../hooks/useDragToFolder";
 import type { DragStore } from "../../lib/dragStore";

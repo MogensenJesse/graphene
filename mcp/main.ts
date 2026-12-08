@@ -1,4 +1,3 @@
-// mcp/main.ts
 // Entry of the Graphene MCP server: `node graphene-mcp.mjs [--vault <folder>]`, spoken over stdio.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createServer } from "./server";

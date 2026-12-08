@@ -1,4 +1,3 @@
-// src/lib/phoneNav.ts
 // What the sidebar is, and what Back does, at each window size. One flag, `listShowing`, serves two models: on a phone (a touch screen under
 // 600px) the sidebar is the list screen, the home of the app, and the note, the editor, the Trash and the tasks are screens above it; in a
 // small window (up to 799px) it is a drawer that floats over the note; in a wide one it is a panel the user shows or hides (`wideHidden`).

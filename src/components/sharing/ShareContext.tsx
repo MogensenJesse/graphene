@@ -1,4 +1,3 @@
-// src/components/sharing/ShareContext.tsx
 // What the sidebar and the Tasks pane need of sharing, without passing it through every row: which folders and lists are shares (for the
 // mark), and how to open the Share dialog for one. Without a provider (the tests of a single row) nothing is shared and Share… does nothing.
 import { createContext, useContext } from "react";

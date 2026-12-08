@@ -1,4 +1,3 @@
-// src/lib/attachments.ts
 // Pasted and dropped images are copied into <vault>/attachments/ and linked from the note by a
 // path relative to the note ("../attachments/x.png"), which other markdown editors resolve too.
 // The pure parts live here; reading and writing files is in attachmentStore.ts.

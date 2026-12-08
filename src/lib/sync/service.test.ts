@@ -1,4 +1,3 @@
-// src/lib/sync/service.test.ts
 // What the app does around the engine: nothing for a vault that does not sync, a sentence for each way a sync fails, one run at a
 // time per vault, a notice when the sync wrote into the vault, and a folder that is waiting to download a server vault.
 import assert from "node:assert/strict";

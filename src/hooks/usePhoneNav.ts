@@ -1,4 +1,3 @@
-// src/hooks/usePhoneNav.ts
 import { useCallback, useEffect, useState } from "react";
 import { navView } from "../lib/phoneNav";
 import { COMPACT_QUERY } from "../lib/platform";

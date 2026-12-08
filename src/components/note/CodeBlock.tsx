@@ -1,4 +1,3 @@
-// src/components/note/CodeBlock.tsx
 import { type ReactNode, useRef } from "react";
 import { CheckIcon, CopyIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";

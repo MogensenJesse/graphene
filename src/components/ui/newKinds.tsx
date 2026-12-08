@@ -1,4 +1,3 @@
-// src/components/ui/newKinds.tsx
 import type { ItemKind } from "../../types";
 import type { MenuEntry } from "./ContextMenu";
 import { CodeIcon, NoteIcon } from "./Icon";

@@ -1,4 +1,3 @@
-// src/hooks/usePhone.ts
 import { PHONE_QUERY } from "../lib/platform";
 import { useMediaQuery } from "./useMediaQuery";
 

@@ -1,4 +1,3 @@
-// src/lib/calendar.ts
 // Day arithmetic and month grids for the date picker. Days are YYYY-MM-DD strings (see taskStore); the sums are done in UTC, so a
 // change of summer time never moves a day. Weekdays are numbered as Date does: 0 is Sunday, 6 is Saturday.
 

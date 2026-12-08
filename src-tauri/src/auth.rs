@@ -1,4 +1,3 @@
-// src-tauri/src/auth.rs
 // Signing in with an email code against Neon Auth (managed Better Auth), done here and not in the page. The session cookie is the
 // long-lived credential (7 days, renewed as it is used): it goes from the server into the credential store (session_store.rs) and never
 // reaches the page. The page asks for what it needs: who is signed in, the token the Data API wants (a JWT, 15 minutes, bought from

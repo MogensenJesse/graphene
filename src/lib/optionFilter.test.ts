@@ -1,4 +1,3 @@
-// src/lib/optionFilter.test.ts
 import { describe, expect, it } from "vitest";
 import { filterOptions } from "./optionFilter";
 

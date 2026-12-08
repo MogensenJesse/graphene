@@ -1,4 +1,3 @@
-// src/lib/taskStore.ts
 // The to-do side of Graphene: lists, groups, tasks and their steps. Pure data and reducers (no file or clock access:
 // ids and timestamps come in as arguments), shared by the app and the MCP server. The files are in taskFiles.ts.
 // Every reducer returns its input as it is when nothing matches, so callers can tell nothing happened.

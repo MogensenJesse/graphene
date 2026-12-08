@@ -1,4 +1,3 @@
-// src/components/dialogs/TrashView.tsx
 import { useState } from "react";
 import { useDeleteConfirm } from "../../hooks/useDeleteConfirm";
 import { useEscape } from "../../hooks/useEscape";

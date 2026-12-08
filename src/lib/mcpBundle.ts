@@ -1,4 +1,3 @@
-// src/lib/mcpBundle.ts
 // The MCP server files the installer puts next to the app (bundle.resources in src-tauri/tauri.conf.json).
 import { resolveResource } from "@tauri-apps/api/path";
 

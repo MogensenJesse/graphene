@@ -1,4 +1,3 @@
-// src/lib/restoreNotice.ts
 // What the toast says after a note is restored from the Trash view (pure, tested).
 
 // A folder's id is its path from the vault, so its names are in it: "Work/Specs" reads "Work / Specs", as the Trash rows show it

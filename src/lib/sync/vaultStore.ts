@@ -1,4 +1,3 @@
-// src/lib/sync/vaultStore.ts
 // The vault on this device as the sync engine sees it (a `LocalStore`): notes (live and in the trash), the folder list and the task
 // files are docs. The disk work is behind `VaultIo` (vaultIoTauri.ts for the app, a map in the tests), so what is decided here is
 // testable: which files to read again (by their stamp), what counts as changed or gone, and what a payload from the server may do

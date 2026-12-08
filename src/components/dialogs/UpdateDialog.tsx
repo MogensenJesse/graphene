@@ -1,4 +1,3 @@
-// src/components/dialogs/UpdateDialog.tsx
 import type { Update } from "@tauri-apps/plugin-updater";
 import ReactMarkdown from "react-markdown";
 import type { UpdateStatus } from "../../hooks/useUpdater";

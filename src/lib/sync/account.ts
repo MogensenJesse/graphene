@@ -1,4 +1,3 @@
-// src/lib/sync/account.ts
 // The signed-in account of this device, as the page knows it: who it is (the session cookie is kept by Rust, in the operating system's
 // credential store, see src-tauri/src/auth.rs and session_store.rs, and never comes here), the server calls made with the short token
 // Rust hands out, and the sign-in steps the Account panel runs. One per app: every vault that syncs uses the same account.

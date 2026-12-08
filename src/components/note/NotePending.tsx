@@ -1,4 +1,3 @@
-// src/components/note/NotePending.tsx
 import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 

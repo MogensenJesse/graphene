@@ -1,4 +1,3 @@
-// src/lib/vaultList.ts
 // The list of vaults in config.json, with no file or app code in it: the app (src/lib/vault.ts) and the MCP server
 // (mcp/vault.ts) both read the file through this, so they agree on what it means.
 //

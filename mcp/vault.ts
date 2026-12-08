@@ -1,4 +1,3 @@
-// mcp/vault.ts
 // The vault as the MCP server sees it: scan, read and write notes on disk with node:fs. The app does the same through
 // Tauri's fs plugin in src/lib/storage.ts; keep the scan rules (what is skipped, where a note's folder comes from) in step.
 import {

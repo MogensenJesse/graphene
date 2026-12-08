@@ -1,4 +1,3 @@
-// src/hooks/useAnchorRect.ts
 import { useEffect, useState } from "react";
 import { useLatest } from "./useLatest";
 

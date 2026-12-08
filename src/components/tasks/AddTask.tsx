@@ -1,4 +1,3 @@
-// src/components/tasks/AddTask.tsx
 import { useEffect, useRef, useState } from "react";
 import { dueLabel } from "../../lib/taskDates";
 import DatePick from "../ui/DatePick";

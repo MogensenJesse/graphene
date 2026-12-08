@@ -1,4 +1,3 @@
-// src/lib/markdownFormat.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { activeFormats, formatText } from "./markdownFormat";

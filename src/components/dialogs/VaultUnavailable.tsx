@@ -1,4 +1,3 @@
-// src/components/dialogs/VaultUnavailable.tsx
 import Button from "../ui/Button";
 
 interface VaultUnavailableProps {

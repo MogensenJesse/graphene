@@ -1,4 +1,3 @@
-// src/hooks/useImageInsert.ts
 import { type RefObject, useCallback, useContext, useEffect } from "react";
 import { saveImage, VaultPathContext } from "../lib/attachmentStore";
 import { attachmentLink, extForMime } from "../lib/attachments";

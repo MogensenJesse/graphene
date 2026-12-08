@@ -1,4 +1,3 @@
-// src/lib/codeWrap.test.ts
 import { afterEach, expect, test, vi } from "vitest";
 
 function stubBrowser(initial: Record<string, string> = {}) {

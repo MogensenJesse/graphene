@@ -1,4 +1,3 @@
-// scripts/pack-mcpb.mjs
 // Packs the MCP server into dist-mcp/graphene.mcpb, a Claude Desktop extension: one file the Claude app installs by opening it.
 // Needs `npm run build:mcp` first. Run as `npm run pack:mcpb`.
 import { execFileSync } from "node:child_process";

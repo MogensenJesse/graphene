@@ -1,4 +1,3 @@
-// src/lib/fileDrop.ts
 // What a drop of files from Explorer can do, decided from the file names alone (hooks/useFileDrop does the reading and writing).
 import { isImagePath } from "./attachments";
 import { CODE_EXTS } from "./fileFormat";

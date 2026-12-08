@@ -1,4 +1,3 @@
-// src/lib/keyboard.ts
 // Whether the soft keyboard is up, as `data-keyboard` on <html>. The Android shell shrinks the window by the keyboard's height
 // (MainActivity pads the content by the IME inset), and Back hides the keyboard but leaves the field focused: `:focus` cannot say
 // whether the keyboard is up, the height of the window can.

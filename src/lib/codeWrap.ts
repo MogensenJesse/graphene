@@ -1,4 +1,3 @@
-// src/lib/codeWrap.ts
 // Whether long lines of code wrap onto the next row or scroll sideways: one global choice, "on" until the user changes
 // it. It is kept in localStorage and shown as `data-code-wrap` on <html>, so the stylesheet reads it; the editor reads it
 // through `useCodeWrap` (hooks/useCodeWrap.ts), which renders again when the choice changes (Alt+Z, Settings).

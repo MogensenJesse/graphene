@@ -1,4 +1,3 @@
-// src/lib/perf.test.ts
 import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import { ipcCommand, markRows, perfMark, perfReport } from "./perf";

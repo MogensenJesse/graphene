@@ -1,4 +1,3 @@
-// src/lib/sync/vaultIoTauri.ts
 // The app's disk side of the vault store: the note and folder writes are the ones the editor uses (lib/storage, so they queue with
 // the app's own writes and a scan is not trusted while one runs), the tasks go through the task file layer, and the sync state and
 // the images are plain files.

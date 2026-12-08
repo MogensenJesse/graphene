@@ -1,5 +1,3 @@
-// src/lib/relativeTime.ts
-
 /** "just now", "3 minutes ago", "2 hours ago", "yesterday", "5 days ago", then the date. For the activity and trash lists of a share. */
 export function ago(iso: string, now = Date.now()): string {
   const then = Date.parse(iso);

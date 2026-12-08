@@ -1,4 +1,3 @@
-// src/lib/prefs.ts
 // Small per-user preferences kept in localStorage. It can be missing or throw (blocked storage), and a
 // preference is only a convenience, so every access falls back quietly.
 import { pathKey } from "./vaultList";

@@ -1,4 +1,3 @@
-// src/components/ui/menuEntries.tsx
 // Entries that more than one menu has, so each is written once.
 import type { ReactNode } from "react";
 import { IS_ANDROID } from "../../lib/platform";

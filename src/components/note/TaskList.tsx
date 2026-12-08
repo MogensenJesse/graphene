@@ -1,4 +1,3 @@
-// src/components/note/TaskList.tsx
 import { type ComponentProps, createContext, useContext } from "react";
 import type { Components, ExtraProps } from "react-markdown";
 import { MARKDOWN_COMPONENTS } from "../../lib/markdown";

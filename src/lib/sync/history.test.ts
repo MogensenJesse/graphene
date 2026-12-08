@@ -1,4 +1,3 @@
-// src/lib/sync/history.test.ts
 // Reading an old version of a note from the server and fetching its pictures, over the fake server.
 import assert from "node:assert/strict";
 import { test } from "vitest";

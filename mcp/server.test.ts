@@ -1,4 +1,3 @@
-// mcp/server.test.ts
 // The server with several vaults, spoken to through the protocol like an assistant would.
 import assert from "node:assert/strict";
 import {

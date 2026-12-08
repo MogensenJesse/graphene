@@ -1,4 +1,3 @@
-// src/hooks/useListRef.ts
 import {
   type Dispatch,
   type RefObject,

@@ -1,4 +1,3 @@
-// src/lib/vaultScan.ts
 // The Rust startup path (src-tauri/src/vault_scan.rs): one call lists a vault (metadata only), another reads note bodies in batches.
 //
 // scanVault(vaultPath) -> ScanResult, in ONE IPC call. It replaced the TypeScript walker of storage.ts (scanVaultRecursive + readItemFile; loadVault and rescanVault call it now); same rules as mcp/vault.ts,

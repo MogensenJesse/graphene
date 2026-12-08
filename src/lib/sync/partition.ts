@@ -1,4 +1,3 @@
-// src/lib/sync/partition.ts
 // Plan 04 D2, the spike: what happens to a vault's notes, folders and task lists when part of it is shared. Nothing here is wired into
 // the app yet; partition.test.ts runs the real engine and store over it.
 //

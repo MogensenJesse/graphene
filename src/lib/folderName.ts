@@ -1,4 +1,3 @@
-// src/lib/folderName.ts
 // What a folder may be called. A folder is a real directory, so the name must work on Windows, and the
 // scan skips dot folders (the folder and its notes would vanish on the next rescan).
 import type { Folder } from "../types";

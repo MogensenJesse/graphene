@@ -1,4 +1,3 @@
-// scripts/gen-synthetic-vault.mjs
 // Writes a synthetic Graphene vault (notes in a folder tree, a trash, a few huge notes, tasks) so startup and the hot
 // paths can be measured on a known size. Plain Node, no dependencies, the same output
 // on every run (a seeded generator), except that task due dates and My Day are relative to the day it is run.

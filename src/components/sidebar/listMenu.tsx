@@ -1,4 +1,3 @@
-// src/components/sidebar/listMenu.tsx
 // The menu of a to-do list, shared by its row in the sidebar (right-click and "…") and the "…" in the heading of the Tasks pane, so
 // both offer the same entries and a delete asks and undoes the same way.
 import type { TasksApi } from "../../hooks/useTasks";

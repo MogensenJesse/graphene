@@ -1,4 +1,3 @@
-// src/hooks/useDragToFolder.ts
 import {
   useCallback,
   useEffect,

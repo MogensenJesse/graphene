@@ -1,4 +1,3 @@
-// src/lib/backStack.ts
 // What the Android Back key closes. Whatever is open (a menu, a dialog, the drawer, the details pane, the find box, the editor)
 // registers a step here while it is open, newest last; Back runs the newest one, and with none left it leaves the app.
 

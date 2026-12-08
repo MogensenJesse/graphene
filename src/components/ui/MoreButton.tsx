@@ -1,4 +1,3 @@
-// src/components/ui/MoreButton.tsx
 import { pointBelow } from "../../lib/popoverBounds";
 import Button from "./Button";
 import type { MenuEntry } from "./ContextMenu";

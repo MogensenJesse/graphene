@@ -1,4 +1,3 @@
-// src/lib/phoneNav.test.ts
 import { describe, expect, test } from "vitest";
 import { navView } from "./phoneNav";
 

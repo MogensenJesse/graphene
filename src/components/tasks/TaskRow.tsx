@@ -1,4 +1,3 @@
-// src/components/tasks/TaskRow.tsx
 import { memo } from "react";
 import type { TasksApi } from "../../hooks/useTasks";
 import { perfRender } from "../../lib/perf";

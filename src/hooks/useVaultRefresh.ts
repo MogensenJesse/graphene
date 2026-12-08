@@ -1,4 +1,3 @@
-// src/hooks/useVaultRefresh.ts
 import {
   type Dispatch,
   type RefObject,

@@ -1,4 +1,3 @@
-// src/lib/vaultRoot.ts
 // A write never makes a vault's own folder. `mkdir` with `recursive` would: a vault that was renamed, deleted or unplugged
 // would silently become an empty new folder and the save would land in it. So every path that is about to make a folder in a
 // vault (a note, a folder, a picture, the task store) first asks `requireRoot`, which rejects when the vault folder is not

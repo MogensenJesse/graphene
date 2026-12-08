@@ -1,4 +1,3 @@
-// src/components/ui/ErrorBoundary.tsx
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { showWindow } from "../../lib/windowShow";
 import AppBand from "./AppBand";

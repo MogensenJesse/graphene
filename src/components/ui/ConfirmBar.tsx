@@ -1,4 +1,3 @@
-// src/components/ui/ConfirmBar.tsx
 import type { ReactNode } from "react";
 import Button from "./Button";
 

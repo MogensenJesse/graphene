@@ -1,4 +1,3 @@
-// src/components/sidebar/Sidebar.tsx
 import {
   type ComponentProps,
   memo,

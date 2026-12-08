@@ -1,4 +1,3 @@
-// scripts/android-probe/cdp.mjs
 // Runs a JavaScript file in the page of Graphene on an Android device or emulator and prints what its last expression returns, as JSON.
 //   adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof com.graphene.app)
 //   node scripts/android-probe/cdp.mjs scripts/android-probe/popups.js

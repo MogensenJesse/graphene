@@ -1,4 +1,3 @@
-// mcp/tools.ts
 // What the MCP server can do with a vault. Plain async functions, so the tests (and anything else) can call them without
 // the protocol. Note format, kinds and search all come from the app's own pure modules in src/lib.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";

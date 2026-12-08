@@ -1,4 +1,3 @@
-// src/lib/sync/folderIds.ts
 // Stable folder ids for the sync (plan 05 P1). On disk a folder is a directory and its id for the app is its path, so a rename is a
 // path that changed under many notes: two devices that rename the same folder differently split its notes. On the wire a folder has
 // an id of its own that a rename keeps: a `FolderEntry` is `{ id, name, parent, order? }` and a note's `folderId` is that id.

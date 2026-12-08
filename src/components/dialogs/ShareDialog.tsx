@@ -1,4 +1,3 @@
-// src/components/dialogs/ShareDialog.tsx
 // "Share…" of a folder or a task list (plan 04 D3): what sharing means and how to start it; for a share, who is in it (the owner invites and
 // removes), what was deleted in it and can be had back (D5), what happened in it lately (D6), and the way out (leave, stop, or keep it as a
 // copy of one's own here). Everything the server says goes through `explain`, which has a sentence for each refusal.

@@ -1,4 +1,3 @@
-// src/hooks/useVaults.ts
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { perfMark } from "../lib/perf";

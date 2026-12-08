@@ -1,4 +1,3 @@
-// src/components/ui/ErrorToast.tsx
 import { useEffect, useState } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { type AppError, onError } from "../../lib/reportError";

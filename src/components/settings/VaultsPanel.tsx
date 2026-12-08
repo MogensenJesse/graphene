@@ -1,4 +1,3 @@
-// src/components/settings/VaultsPanel.tsx
 import { useEffect, useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";

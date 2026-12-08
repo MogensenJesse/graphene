@@ -1,4 +1,3 @@
-// src/lib/sync/diagnostics.test.ts
 // The text behind "Copy diagnostics": what is in it, and what must never be (a note, a name, a path, the email address).
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";

@@ -1,4 +1,3 @@
-// src/lib/sync/syncMark.ts
 // What the sync mark in the sidebar header says for a vault's status (SyncStatus, service.ts), and the time as the Vaults row writes it.
 import type { SyncStatus } from "./service";
 

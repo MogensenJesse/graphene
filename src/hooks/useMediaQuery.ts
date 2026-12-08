@@ -1,4 +1,3 @@
-// src/hooks/useMediaQuery.ts
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 /** Whether the window matches a media query, kept up to date as it is resized. */

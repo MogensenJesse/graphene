@@ -1,4 +1,3 @@
-// src/hooks/useLatest.ts
 import {
   type RefObject,
   useCallback,

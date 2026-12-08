@@ -1,4 +1,3 @@
-// src/components/tasks/TasksPane.tsx
 import {
   memo,
   useEffect,

@@ -1,4 +1,3 @@
-// src/lib/sync/merge.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mergeById, mergeDoc, mergeNote, mergeText } from "./merge";

@@ -1,4 +1,3 @@
-// src/components/ui/menuEntries.test.ts
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { compareNames } from "../../lib/utils";
 import type { Folder } from "../../types";

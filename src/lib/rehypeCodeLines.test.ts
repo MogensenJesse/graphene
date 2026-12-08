@@ -1,4 +1,3 @@
-// src/lib/rehypeCodeLines.test.ts
 import type { Element, ElementContent, Root } from "hast";
 import { expect, test } from "vitest";
 import { GUTTER_MAX_LINES } from "./codeBlocks";

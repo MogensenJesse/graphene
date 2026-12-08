@@ -1,5 +1,3 @@
-// src/components/ui/SidebarToggle.tsx
-
 import { ChevronLeftIcon, PanelLeftIcon } from "./Icon";
 import IconButton from "./IconButton";
 import Tooltip from "./Tooltip";

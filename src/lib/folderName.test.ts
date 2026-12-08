@@ -1,4 +1,3 @@
-// src/lib/folderName.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Folder } from "../types";

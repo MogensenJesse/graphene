@@ -1,4 +1,3 @@
-// src/hooks/useBodies.ts
 // The texts of the notes the scan listed without them (lib/storage loadVault, `Item.unloaded`). The sidebar paints from the
 // metadata; this hook brings the texts in afterwards, and at once for a note that is needed now.
 //   - Background: after each scan the notes still `unloaded` are read in batches (lib/vaultScan batchSize), one readNotes call at

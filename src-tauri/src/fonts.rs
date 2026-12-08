@@ -1,4 +1,3 @@
-// src-tauri/src/fonts.rs
 // The families of the fonts installed on this computer, for the font lists in Settings. The webview can list them too
 // (`queryLocalFonts`), but only after a permission prompt of its own, so the list is read here instead. It is names only, no
 // paths and no files, so unlike the vault scan it needs no check against the fs scope.

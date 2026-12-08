@@ -1,4 +1,3 @@
-// src/lib/sync/inviteMail.ts
 // The mail for an invitation is sent by the website's own small function (the Resend key must not be in the app): the app calls it right after
 // `invite`, with the person's sync token and the invitation's id, never the address or the text. The function asks the database for them with that
 // token, which only answers for the one who made the invitation (migrations 008 and 009), and mails at most twice.

@@ -1,4 +1,3 @@
-// src/lib/order.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compareFoldersManual, compareItemsManual, placeNear } from "./order";

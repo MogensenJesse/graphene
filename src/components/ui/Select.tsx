@@ -1,4 +1,3 @@
-// src/components/ui/Select.tsx
 import {
   type CSSProperties,
   type KeyboardEvent,

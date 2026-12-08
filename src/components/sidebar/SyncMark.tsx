@@ -1,4 +1,3 @@
-// src/components/sidebar/SyncMark.tsx
 import { memo, useSyncExternalStore } from "react";
 import { getSession } from "../../lib/sync/account";
 import { getStatus, subscribeStatus } from "../../lib/sync/service";

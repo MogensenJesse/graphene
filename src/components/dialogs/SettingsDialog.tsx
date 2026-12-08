@@ -1,4 +1,3 @@
-// src/components/dialogs/SettingsDialog.tsx
 import { type ReactNode, useState } from "react";
 import type { Updater } from "../../hooks/useUpdater";
 import type { Vaults } from "../../hooks/useVaults";

@@ -1,4 +1,3 @@
-// src/hooks/useShares.ts
 import { useEffect, useState } from "react";
 import {
   listShares,

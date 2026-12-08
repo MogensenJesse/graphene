@@ -1,4 +1,3 @@
-// src/lib/search.ts
 import type { Item } from "../types";
 import type { Task } from "./taskStore";
 import { itemKind } from "./utils";

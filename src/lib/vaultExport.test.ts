@@ -1,4 +1,3 @@
-// src/lib/vaultExport.test.ts
 // The computer's side of the zip export (the phone's is MainActivity's): nothing is written when the dialog is cancelled, the file is
 // started over and then appended to, and a failure removes the half zip.
 import assert from "node:assert/strict";

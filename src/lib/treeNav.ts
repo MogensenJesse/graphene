@@ -1,4 +1,3 @@
-// src/lib/treeNav.ts
 // The keyboard side of the sidebar's tree (the WAI-ARIA tree pattern): which rows are on screen, in the order they are drawn, and
 // where each key goes from the row the tree is on. Pure, so the sidebar only has to do what a step says.
 import type { Folder } from "../types";

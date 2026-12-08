@@ -1,4 +1,3 @@
-// src/lib/prefs.test.ts
 import { afterEach, expect, test, vi } from "vitest";
 
 function stubStorage(initial: Record<string, string> = {}) {

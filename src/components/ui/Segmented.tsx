@@ -1,4 +1,3 @@
-// src/components/ui/Segmented.tsx
 import type { ReactNode } from "react";
 
 interface SegmentedProps<T extends string> {

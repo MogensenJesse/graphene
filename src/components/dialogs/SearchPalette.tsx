@@ -1,4 +1,3 @@
-// src/components/dialogs/SearchPalette.tsx
 import {
   type ReactNode,
   useDeferredValue,

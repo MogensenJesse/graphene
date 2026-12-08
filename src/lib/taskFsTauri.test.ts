@@ -1,4 +1,3 @@
-// src/lib/taskFsTauri.test.ts
 // The task files through Tauri's fs plugin, over an in-memory stand-in that logs every plugin call: each one is an IPC round trip,
 // so the number of them is part of the contract (a change of a list is 3, a read of a file that is there is 1).
 import assert from "node:assert/strict";

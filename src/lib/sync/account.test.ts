@@ -1,4 +1,3 @@
-// src/lib/sync/account.test.ts
 // The wiring between the page and Rust (src-tauri/src/auth.rs, tested there against a local server): which command each step calls, what
 // the page keeps (who is signed in, never a cookie) and what a failure of a command turns into.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";

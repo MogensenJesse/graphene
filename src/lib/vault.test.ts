@@ -1,4 +1,3 @@
-// src/lib/vault.test.ts
 // loadVaultConfig over a stand-in for the Rust command `boot_config` (src-tauri/src/boot.rs, tested in src-tauri/tests/boot_config.rs).
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";

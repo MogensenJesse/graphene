@@ -1,4 +1,3 @@
-// src/components/settings/AboutPanel.tsx
 import type { Updater } from "../../hooks/useUpdater";
 import { openLink } from "../../lib/openLink";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";

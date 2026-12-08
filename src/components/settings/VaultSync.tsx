@@ -1,4 +1,3 @@
-// src/components/settings/VaultSync.tsx
 // The sync side of the Vaults section: the switch on each vault, and "Add synced vault" for a device that has none of it yet.
 import { readDir } from "@tauri-apps/plugin-fs";
 import { useEffect, useState, useSyncExternalStore } from "react";

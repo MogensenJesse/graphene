@@ -1,4 +1,3 @@
-// src-tauri/src/vault_scan.rs
 // The startup path in Rust: `scan_vault` lists a vault's notes, metadata only, in one call, and `read_notes` reads
 // note bodies in batches. The TypeScript side is src/lib/vaultScan.ts, which documents the result shapes for the app.
 //

@@ -1,4 +1,3 @@
-// src/lib/mcpExtension.ts
 // The Claude app keeps its own copy of graphene.mcpb and never updates it, so Graphene remembers which of its versions
 // the extension was last handed over at and tells the person when an update has made the Claude app's copy old.
 import { readPref, writePref } from "./prefs";

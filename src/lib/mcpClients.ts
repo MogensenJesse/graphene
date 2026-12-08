@@ -1,4 +1,3 @@
-// src/lib/mcpClients.ts
 // What to show someone who connects their own AI client to the Graphene MCP server (mcp/server.ts, shipped as mcp/graphene-mcp.mjs).
 // Every client runs the same thing: `node <script>`. They differ in how it is registered. The Claude app takes the .mcpb instead.
 

@@ -1,4 +1,3 @@
-// src/lib/fileFormat.test.ts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

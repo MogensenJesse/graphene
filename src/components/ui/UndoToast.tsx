@@ -1,4 +1,3 @@
-// src/components/ui/UndoToast.tsx
 import { type ReactNode, useEffect, useState } from "react";
 import { useLatest } from "../../hooks/useLatest";
 import { useMediaQuery } from "../../hooks/useMediaQuery";

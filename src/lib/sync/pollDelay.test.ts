@@ -1,4 +1,3 @@
-// src/lib/sync/pollDelay.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS, pollDelay } from "./pollDelay";

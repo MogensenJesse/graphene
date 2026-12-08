@@ -1,4 +1,3 @@
-// src/lib/sync/neonApi.ts
 // The server's functions (server/migrations/) called over the Neon Data API (POST /rpc/<name> with the JWT), and the
 // `Remote` the sync engine uses, made from them for one scope.
 import { API_URL, type Http } from "./neonAuth";

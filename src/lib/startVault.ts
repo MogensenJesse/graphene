@@ -1,4 +1,3 @@
-// src/lib/startVault.ts
 // Which vault the app opens at start (pure, tested), and whether that is not the one it had.
 import {
   findVault,

@@ -1,4 +1,3 @@
-// src/lib/sync/engine.test.ts
 // The engine over an in-memory server and in-memory vaults, including a randomised run of several devices.
 import assert from "node:assert/strict";
 import { test } from "vitest";

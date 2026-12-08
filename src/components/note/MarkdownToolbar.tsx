@@ -1,4 +1,3 @@
-// src/components/note/MarkdownToolbar.tsx
 import { type ComponentType, Fragment, type ReactNode } from "react";
 import type { FormatType } from "../../lib/markdownFormat";
 import type { MenuEntry } from "../ui/ContextMenu";

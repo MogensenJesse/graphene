@@ -1,4 +1,3 @@
-// src/lib/sync/base64.ts
 // Images travel as base64 text. Plain btoa/atob over slices, since a spread of a few MB of bytes overflows the call stack.
 
 const SLICE = 0x8000;

@@ -1,4 +1,3 @@
-// src/lib/utils.ts
 import type { Folder, Item, ItemKind } from "../types";
 
 /** A code body starts with a fenced block; its note gets the code icon, the "code" filter and a line count. */

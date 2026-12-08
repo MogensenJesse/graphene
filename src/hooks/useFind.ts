@@ -1,4 +1,3 @@
-// src/hooks/useFind.ts
 import {
   type RefObject,
   useCallback,

@@ -1,4 +1,3 @@
-// src/components/sidebar/NewFab.tsx
 import { PlusIcon } from "../ui/Icon";
 
 interface NewFabProps {

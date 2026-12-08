@@ -1,5 +1,3 @@
-// src/lib/markdownFormat.ts
-
 export type FormatType =
   | "h1"
   | "h2"

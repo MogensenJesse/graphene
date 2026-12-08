@@ -1,4 +1,3 @@
-// src/lib/sync/vaultIoTauri.test.ts
 // The app's disk side of the vault store, with lib/storage and the fs plugin replaced: which write is called for a note, which old
 // file is removed after it, how a live and a trashed note are listed together, and what an image name may be.
 import assert from "node:assert/strict";

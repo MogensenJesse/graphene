@@ -1,4 +1,3 @@
-// src/lib/popoverBounds.ts
 // Where a popup (a menu, a calendar, a dropdown) may be drawn, and where in that area a box goes. The area is the window less what the
 // system draws over it: the status bar and the navigation bar (a phone with three buttons covers the bottom 44px of the page, and a tap
 // there presses its Home button) and, while it is up, the keyboard, which makes the window itself shorter. The placing is pure, so it is

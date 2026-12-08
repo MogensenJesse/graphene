@@ -1,4 +1,3 @@
-// src/hooks/useBack.ts
 import { createContext, useContext, useEffect } from "react";
 import { pushBack } from "../lib/backStack";
 import { useLatest } from "./useLatest";

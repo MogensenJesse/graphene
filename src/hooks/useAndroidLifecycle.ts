@@ -1,4 +1,3 @@
-// src/hooks/useAndroidLifecycle.ts
 import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import { useEffect } from "react";
 import { runBack } from "../lib/backStack";

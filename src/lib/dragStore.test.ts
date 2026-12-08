@@ -1,4 +1,3 @@
-// src/lib/dragStore.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AT_REST, createDragStore, type DragSource } from "./dragStore";

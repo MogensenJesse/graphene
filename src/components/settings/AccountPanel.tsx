@@ -1,4 +1,3 @@
-// src/components/settings/AccountPanel.tsx
 import {
   type FormEvent,
   useEffect,

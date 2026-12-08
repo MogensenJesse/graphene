@@ -1,4 +1,3 @@
-// src-tauri/tests/vault_scan.rs
 // Tests of src/vault_scan.rs. The fixtures in fixtures/ are the contract shared with src/lib/fileFormat.test.ts and mcp/vault.test.ts: the three
 // scans (this one, storage.ts and mcp/vault.ts) must give what fixtures/vault.expected.json says. These are integration tests, not unit tests,
 // because build.rs gives only test targets of their own the manifest the library's imports need on Windows.

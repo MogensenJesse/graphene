@@ -1,4 +1,3 @@
-// src/components/settings/AssistantsPanel.tsx
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useClipboard } from "../../hooks/useClipboard";

@@ -1,4 +1,3 @@
-// src/lib/dragScroll.ts
 // Scrolling a list while a row is dragged with a finger: there is no wheel under it, so the list moves when the finger is near its
 // top or bottom edge.
 

@@ -1,4 +1,3 @@
-// src/components/sidebar/BottomBar.tsx
 import Segmented from "../ui/Segmented";
 import { type SidebarTab, TABS } from "./Sidebar";
 

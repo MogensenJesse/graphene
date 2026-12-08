@@ -1,4 +1,3 @@
-// src/lib/fontPrefs.ts
 // The reading and editing fonts and the text size. They are kept in localStorage and applied as CSS variables on <html>
 // (--font-note, --font-editor, --font-code, --text-scale; see base/_variables.scss), so they take effect before the first render.
 import { readPref, writePref } from "./prefs";

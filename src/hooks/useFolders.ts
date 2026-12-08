@@ -1,4 +1,3 @@
-// src/hooks/useFolders.ts
 import { useCallback } from "react";
 import { namesUnder, validateFolderName } from "../lib/folderName";
 import {

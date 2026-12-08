@@ -1,4 +1,3 @@
-// src/lib/restoreNotice.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { restoreNotice } from "./restoreNotice";

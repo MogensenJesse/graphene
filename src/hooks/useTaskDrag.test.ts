@@ -1,4 +1,3 @@
-// src/hooks/useTaskDrag.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AT_REST, type DragSource, type DragView } from "../lib/dragStore";

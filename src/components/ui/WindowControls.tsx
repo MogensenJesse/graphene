@@ -1,4 +1,3 @@
-// src/components/ui/WindowControls.tsx
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 import IconButton from "./IconButton";

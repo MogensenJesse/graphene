@@ -1,4 +1,3 @@
-// mcp/server.ts
 // The MCP tools over the handlers in tools.ts. Built apart from the process entry (main.ts) so tests can talk to it.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";

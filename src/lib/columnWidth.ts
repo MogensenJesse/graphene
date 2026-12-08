@@ -1,4 +1,3 @@
-// src/lib/columnWidth.ts
 // How wide the text column of a note is: the user drags its edge (ui/ColumnResizer). One width for every note, kept in
 // localStorage and put on <html> as --note-column, which the note surfaces read (the Tasks list, the Trash and the like keep the
 // 720px of --column-width). `data-note-wide` says whether it is wider than the default, for the folder chip's gutter rule.

@@ -1,4 +1,3 @@
-// src/lib/vaultList.test.ts
 import { describe, expect, test } from "vitest";
 import {
   addVault,

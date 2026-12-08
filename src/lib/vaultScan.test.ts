@@ -1,4 +1,3 @@
-// src/lib/vaultScan.test.ts
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 

@@ -2,7 +2,6 @@
 ## Learned User Preferences
 
 - Never start the dev server; the user always does this manually
-- Add a file path comment at the top of every source file (e.g. `// src/components/sidebar/Sidebar.tsx`)
 - Use Biome for linting/formatting — not ESLint or Prettier. The working tree is CRLF, so format touched files with `npx biome format --write --line-ending=crlf <files>`
 - Prefer CSS variables + SCSS over Tailwind; no Tailwind dependency in this project
 - Use Cascadia Code (not JetBrains Mono) as the monospace font

@@ -1,4 +1,3 @@
-// src/lib/sync/syncLog.test.ts
 // The list of recent syncs behind "Copy diagnostics": newest first, at most 20, and the same failure again is one line with a count.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "vitest";

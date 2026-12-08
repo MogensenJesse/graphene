@@ -1,4 +1,3 @@
-// src/lib/noteStamp.test.ts
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 import type { Item } from "../types";

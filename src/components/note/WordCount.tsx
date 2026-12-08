@@ -1,4 +1,3 @@
-// src/components/note/WordCount.tsx
 import { useMemo } from "react";
 import { formatDate, isCodeBody } from "../../lib/utils";
 import { lineCount, wordCount } from "../../lib/wordCount";

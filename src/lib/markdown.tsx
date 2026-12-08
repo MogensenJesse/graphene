@@ -1,4 +1,3 @@
-// src/lib/markdown.tsx
 import { isValidElement, type ReactNode } from "react";
 import type { Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";

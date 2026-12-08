@@ -1,4 +1,3 @@
-// src/lib/vaultExport.ts
 // A vault as a .zip the person keeps (plan 05, A6). On a computer: a Save As dialog, then the zip is written to the chosen file. On
 // Android there is no Save As in the dialog plugin and the vault lives in the app's own storage, so the zip is built in that storage and
 // MainActivity's ExportBridge hands it to the system's "Save as" screen (Downloads, Drive, any app that offers a place), which copies

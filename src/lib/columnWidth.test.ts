@@ -1,4 +1,3 @@
-// src/lib/columnWidth.test.ts
 import { afterEach, expect, test, vi } from "vitest";
 import {
   clampWidth,

@@ -1,4 +1,3 @@
-// src/lib/atomicWrite.ts
 // Replaces a file whole: the text goes to a temp file next to it, which is then renamed over it, so a crash or a
 // failed write never leaves half a note and the old file stays until the new one is complete. Over a tiny fs
 // interface so the app (Tauri's fs plugin) and the MCP server (node:fs) share it, like TaskFs in taskFiles.ts.

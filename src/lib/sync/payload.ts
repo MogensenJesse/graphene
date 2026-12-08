@@ -1,4 +1,3 @@
-// src/lib/sync/payload.ts
 // What a synced doc's `payload` text is, and its normal form. A note is JSON with the fields of an Item (plus whether it is in the
 // trash); the task docs are the very text of `.tasks/<list>.json` and `.tasks/index.json`; the folder list is JSON. The normal form
 // is what a device gets by reading a payload and writing it out again, which is what makes "did this change?" a text comparison.

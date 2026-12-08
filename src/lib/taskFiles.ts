@@ -1,4 +1,3 @@
-// src/lib/taskFiles.ts
 // Where a vault keeps its tasks, over a tiny file interface so the app (Tauri) and the MCP server (node) share all of it:
 //   <vault>/.tasks/index.json     the lists and groups
 //   <vault>/.tasks/<listId>.json  the tasks of one list

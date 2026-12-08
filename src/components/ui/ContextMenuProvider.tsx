@@ -1,4 +1,3 @@
-// src/components/ui/ContextMenuProvider.tsx
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
   createContext,

@@ -1,4 +1,3 @@
-// src/components/note/CodeLanguagePicker.tsx
 import {
   useCallback,
   useEffect,

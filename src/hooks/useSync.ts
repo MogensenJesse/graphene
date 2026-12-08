@@ -1,4 +1,3 @@
-// src/hooks/useSync.ts
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { rescanDue } from "../lib/rescanGate";

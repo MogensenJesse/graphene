@@ -1,4 +1,3 @@
-// src/lib/focusTrap.ts
 // What a dialog needs to keep the keyboard to itself: where Tab goes at the ends of the dialog (pure, see
 // focusTrap.test.ts), the controls Tab can reach, and the page behind made inert while a dialog is open.
 

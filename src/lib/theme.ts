@@ -1,4 +1,3 @@
-// src/lib/theme.ts
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readPref, writePref } from "./prefs";
 

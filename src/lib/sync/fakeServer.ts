@@ -1,4 +1,3 @@
-// src/lib/sync/fakeServer.ts
 // An in-memory server for the tests: the same rules as server/migrations (revision check, seq, kept old revisions, tombstones, doc ids,
 // the storage limit). It counts characters and not rows, and has no rate limit. Not part of the app.
 import { ApiError } from "./neonApi";

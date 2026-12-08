@@ -1,4 +1,3 @@
-// src/lib/sync/vaultStore.test.ts
 // The vault as the engine sees it, over a map of files: which files are read again, what is changed or gone, and what a payload
 // from the server may and may not do to the vault.
 import assert from "node:assert/strict";

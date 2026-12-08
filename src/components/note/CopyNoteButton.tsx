@@ -1,4 +1,3 @@
-// src/components/note/CopyNoteButton.tsx
 import { useClipboard } from "../../hooks/useClipboard";
 import Button from "../ui/Button";
 import { CheckIcon, CopyIcon } from "../ui/Icon";

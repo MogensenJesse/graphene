@@ -1,4 +1,3 @@
-// src-tauri/tests/fonts.rs
 // Tests of src/fonts.rs: how the list of installed font families is made from the faces the system reports. An integration test,
 // like the others, because build.rs gives only test targets of their own the manifest the library's imports need on Windows.
 

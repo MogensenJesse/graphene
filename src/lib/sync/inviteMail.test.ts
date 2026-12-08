@@ -1,4 +1,3 @@
-// src/lib/sync/inviteMail.test.ts
 // The call to the website's mail function: what it sends, and that no failure of it is a failure of the invitation.
 import assert from "node:assert/strict";
 import { test } from "vitest";

@@ -1,4 +1,3 @@
-// src/components/sharing/ShareContext.test.ts
 // Which folder rows get the mark and which folders may not be deleted: the pure part of the sharing marks.
 import assert from "node:assert/strict";
 import { test } from "vitest";

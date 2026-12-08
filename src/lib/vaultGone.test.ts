@@ -1,4 +1,3 @@
-// src/lib/vaultGone.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { hasUnsavedWork, shownWhenGone, type UnsavedWork } from "./vaultGone";

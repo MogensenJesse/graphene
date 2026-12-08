@@ -1,4 +1,3 @@
-// src/components/note/VaultImage.tsx
 import { readFile } from "@tauri-apps/plugin-fs";
 import {
   type ComponentProps,

@@ -1,4 +1,3 @@
-// src/components/settings/SharedWithYou.tsx
 // The way into a share for someone who was invited, in the Account panel (a phone has no right-click, so this is the way in there too):
 // the open invitations (accept asks what to call the folder and where it goes; decline), and the shares of this account that this device
 // has not set up yet (another device accepted it, or it is the person's own share on a new device).

@@ -1,4 +1,3 @@
-// src/lib/order.ts
 // A chosen order for the notes of a folder and for sibling folders: each one may carry a rank (`order`).
 // Ranked ones come first, ascending; the rest follow by name. Pure, see order.test.ts.
 import type { Folder, Item } from "../types";

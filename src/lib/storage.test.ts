@@ -1,4 +1,3 @@
-// src/lib/storage.test.ts
 // The write contract of storage.ts (see its header), over an in-memory stand-in for Tauri's fs plugin; the scan (Rust) is a stub.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";

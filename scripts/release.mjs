@@ -1,4 +1,3 @@
-// scripts/release.mjs
 // Behind `npm version <patch|minor|major|x.y.z>` (see "preversion" and "version" in package.json):
 //   check  before the bump: CHANGELOG.md needs release notes under "## Unreleased", in the house format
 //   apply  after the bump:  "## Unreleased" becomes "## v<version>", src-tauri follows, files get staged

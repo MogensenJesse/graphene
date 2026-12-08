@@ -1,4 +1,3 @@
-// src/lib/sync/fakeIo.ts
 // A vault in memory behind VaultIo, for the tests. Not part of the app.
 import assert from "node:assert/strict";
 import { parseNoteFile, serializeItem } from "../fileFormat";

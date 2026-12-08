@@ -1,4 +1,3 @@
-// src/components/sidebar/PhoneActions.tsx
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { GearIcon, TrashIcon } from "../ui/Icon";
 import IconButton from "../ui/IconButton";

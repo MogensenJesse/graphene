@@ -1,4 +1,3 @@
-// src/hooks/useItems.ts
 import { nanoid } from "nanoid";
 import { useCallback, useRef, useState } from "react";
 import { ownImagesIn, relinkAttachments } from "../lib/attachments";

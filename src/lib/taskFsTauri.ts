@@ -1,4 +1,3 @@
-// src/lib/taskFsTauri.ts
 // The app's side of taskFiles: Tauri's file plugin.
 import {
   exists,

@@ -1,4 +1,3 @@
-// src/components/note/ItemActions.tsx
 import { useEffect } from "react";
 import { useLatest } from "../../hooks/useLatest";
 import Button from "../ui/Button";

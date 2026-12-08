@@ -1,4 +1,3 @@
-// src/hooks/useRowItems.ts
 import { useRef } from "react";
 import { rowItems } from "../lib/rowItems";
 import type { Item } from "../types";

@@ -1,4 +1,3 @@
-// mcp/vault.test.ts
 import assert from "node:assert/strict";
 import {
   existsSync,

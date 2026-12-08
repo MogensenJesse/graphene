@@ -1,4 +1,3 @@
-// src/lib/noteStamp.ts
 // The stamp of a note's file (path, modified time, size: lib/vaultScan `FileStamp`) outside a scan.
 //   - After the app writes a note, its stamp is read again (`noteStamp`, one stat), so the next focus rescan sees our own file as
 //     unchanged and reads only what really changed outside. An outside change made after that has another time or size and is read.

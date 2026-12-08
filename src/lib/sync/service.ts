@@ -1,4 +1,3 @@
-// src/lib/sync/service.ts
 // What the app does with the engine: run a sync of one vault (never two at once for the same vault) and say how it went in a sentence,
 // turn syncing on for a vault (a new vault on the server) or off, list the vaults on the server that a new device can download, and
 // manage the shares of a vault: a folder or a task list whose notes sync to a scope of their own (plan 04 D2, partition.ts).

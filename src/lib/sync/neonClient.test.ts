@@ -1,4 +1,3 @@
-// src/lib/sync/neonClient.test.ts
 // The short-token cache and the server wrapper over a scripted `fetch`: no network. The sign-in itself is in Rust (src-tauri/src/auth.rs,
 // tested there against a local server); the commands that reach it are in account.test.ts.
 import assert from "node:assert/strict";

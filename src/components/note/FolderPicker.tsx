@@ -1,4 +1,3 @@
-// src/components/note/FolderPicker.tsx
 import { useMemo, useRef, useState } from "react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";

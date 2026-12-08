@@ -1,4 +1,3 @@
-// src/lib/sync/serviceShares.test.ts
 // The service over two accounts and one in-memory cloud that has the server's rules for shares (membership, PT410 for someone who
 // is not in a share any more, PT411 when the owner's plan ended, PT402 for one's own): a folder is shared and joined, the notes go both
 // ways, and what the service does when a share is taken away, closed, renamed on disk, or used from another account.

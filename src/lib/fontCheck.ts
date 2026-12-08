@@ -1,4 +1,3 @@
-// src/lib/fontCheck.ts
 import { cleanFontName } from "./fontPrefs";
 
 const SAMPLE = "mmmmmmmmmmlli1WwQ@#";

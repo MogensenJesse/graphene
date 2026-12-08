@@ -1,4 +1,3 @@
-// scripts/android-probe/popups.js
 // Measures every popup that is open (menu, dropdown, calendar, toast, dialog, find bar, ...) against the window, the status bar and the
 // navigation bar. `off` is how many px of it are outside the window on each side, `underStatus` and `underNav` how many are under a
 // system bar (a tap there presses the system's own button). A clean screen has every value 0. Open the popup first, then run this.

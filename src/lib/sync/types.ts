@@ -1,4 +1,3 @@
-// src/lib/sync/types.ts
 // The shapes the sync engine works with. The engine (engine.ts) is pure: it talks to the server through `Remote` and to the vault
 // through `LocalStore`, so the tests run it over in-memory fakes and the app plugs in the real ones.
 

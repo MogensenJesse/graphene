@@ -1,5 +1,3 @@
-// src/lib/optionFilter.ts
-
 /**
  * The options whose label has the query in it, upper or lower case alike. Those that start with it come first, then the rest,
  * each group in its own order. An empty query keeps them all.

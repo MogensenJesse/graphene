@@ -1,4 +1,3 @@
-// src/lib/mergeScan.ts
 import type { Folder, Item } from "../types";
 import {
   type FileStamp,

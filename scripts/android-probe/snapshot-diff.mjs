@@ -1,4 +1,3 @@
-// scripts/android-probe/snapshot-diff.mjs
 // Compares two folders of snapshots (the output of snapshot.js through cdp.mjs, one <screen>.json per screen) and prints what differs.
 //   node scripts/android-probe/snapshot-diff.mjs before after [pattern]
 // `pattern` is a regular expression: only elements whose key matches it are compared (keys shift when the page behind differs, so

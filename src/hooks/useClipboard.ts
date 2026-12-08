@@ -1,4 +1,3 @@
-// src/hooks/useClipboard.ts
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useCallback, useEffect, useRef, useState } from "react";
 

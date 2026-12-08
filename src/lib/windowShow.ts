@@ -1,4 +1,3 @@
-// src/lib/windowShow.ts
 // The window is created hidden (tauri.conf.json: "visible": false), so nobody sees an empty acrylic rectangle while the page loads.
 // The page shows it once it has something to look at: the loaded lists, the vault picker, the "vault unavailable" screen or the error
 // panel. If it never gets there, Rust shows the window anyway a few seconds after start (src-tauri/src/lib.rs,

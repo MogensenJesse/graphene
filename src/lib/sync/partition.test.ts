@@ -1,4 +1,3 @@
-// src/lib/sync/partition.test.ts
 // Plan 04 D2, the spike: the real engine and the real vault store, one run per scope, over one in-memory disk per device and one fake
 // server per scope (the person's own, and the share). What is tested is partition.ts: which scope a note, a folder, a task list and a
 // folder's order belong to, what a share can and cannot touch on the disk, and that moving a note in or out loses nothing.

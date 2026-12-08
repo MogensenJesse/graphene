@@ -1,4 +1,3 @@
-// mcp/taskFsNode.ts
 // The MCP server's side of src/lib/taskFiles: node's file system.
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";

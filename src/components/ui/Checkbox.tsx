@@ -1,4 +1,3 @@
-// src/components/ui/Checkbox.tsx
 import type { InputHTMLAttributes } from "react";
 
 interface CheckboxProps

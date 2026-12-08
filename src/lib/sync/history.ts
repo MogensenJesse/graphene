@@ -1,4 +1,3 @@
-// src/lib/sync/history.ts
 // Version history (plan 05, C3): reading one old version of a note from the server, and bringing back what a restore needs. A restore is
 // an ordinary local edit (the app writes the old title and text into the note and the next sync sends it as a new version), so nothing
 // is ever rewritten on the server.

@@ -1,4 +1,3 @@
-// src/lib/folderOps.ts
 // The pure parts of the folder operations that reach into notes: deleting a folder and bringing it back (Undo), and moving a
 // folder under another one. The disk work is in storage.ts, the state in hooks/useFolders.ts.
 import type { Folder, Item } from "../types";

@@ -1,4 +1,3 @@
-// src/lib/reportError.test.ts
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import {

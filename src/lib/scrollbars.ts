@@ -1,4 +1,3 @@
-// src/lib/scrollbars.ts
 // The visible thumb of the panes that scroll up and down. A native thumb cannot animate (Chromium ignores transitions
 // on ::-webkit-scrollbar-*), so a pane marked `data-scrollbar` keeps its native bar, made invisible, which still holds
 // the gutter and pages when the track is clicked, and gets a thumb of ours drawn over it: it grows and brightens under

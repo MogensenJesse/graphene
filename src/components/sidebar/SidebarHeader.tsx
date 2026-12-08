@@ -1,4 +1,3 @@
-// src/components/sidebar/SidebarHeader.tsx
 import { memo } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { perfRender } from "../../lib/perf";

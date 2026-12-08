@@ -1,4 +1,3 @@
-// src/components/ui/ColumnResizer.tsx
 import { useRef, useState } from "react";
 import { useEscape } from "../../hooks/useEscape";
 import {

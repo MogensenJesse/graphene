@@ -1,5 +1,3 @@
-// src/lib/codeBlocks.ts
-
 /** A fenced code block, with where the language tag sits on its opening fence line. */
 interface FencedBlock {
   lang: string; // current tag, "" when there is none

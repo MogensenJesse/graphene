@@ -1,4 +1,3 @@
-// src/lib/textMenu.ts
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { MenuEntry } from "../components/ui/ContextMenu";
 

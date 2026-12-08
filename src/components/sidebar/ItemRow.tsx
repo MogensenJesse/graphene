@@ -1,4 +1,3 @@
-// src/components/sidebar/ItemRow.tsx
 import { memo } from "react";
 import { perfRender } from "../../lib/perf";
 import { IS_TOUCH } from "../../lib/platform";

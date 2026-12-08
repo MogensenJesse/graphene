@@ -1,4 +1,3 @@
-// src/lib/leaveGate.ts
 // The rule at a point of no return, where unsaved text would be lost: the window closes, another vault opens (pure, tested).
 
 /**

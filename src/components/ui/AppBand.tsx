@@ -1,4 +1,3 @@
-// src/components/ui/AppBand.tsx
 import { IS_ANDROID } from "../../lib/platform";
 import WindowControls from "./WindowControls";
 

@@ -1,4 +1,3 @@
-// src/components/note/NoteDetail.tsx
 import { lazy, memo, Suspense, useEffect, useRef } from "react";
 import { useClipboard } from "../../hooks/useClipboard";
 import { useDomFind, useFindState } from "../../hooks/useFind";

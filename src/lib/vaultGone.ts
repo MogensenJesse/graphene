@@ -1,4 +1,3 @@
-// src/lib/vaultGone.ts
 // A vault folder that disappears while it is open (renamed, deleted, a drive unplugged). The rescan notices it (useVaultRefresh: the
 // scan fails and the folder is not there), and the app answers one of two ways. Pure and tested; the pieces are in useVaultRefresh and App.
 //   unavailable  nothing would be lost: the app shows VaultUnavailable, as for a vault that cannot be opened at start, and reloads the

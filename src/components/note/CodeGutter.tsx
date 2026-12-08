@@ -1,4 +1,3 @@
-// src/components/note/CodeGutter.tsx
 import { memo, type RefObject, useLayoutEffect, useRef } from "react";
 
 interface CodeGutterProps {

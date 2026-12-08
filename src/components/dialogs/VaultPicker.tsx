@@ -1,4 +1,3 @@
-// src/components/dialogs/VaultPicker.tsx
 import { useState } from "react";
 import { pickVaultPath } from "../../lib/vault";
 import AppBand from "../ui/AppBand";

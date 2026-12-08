@@ -1,4 +1,3 @@
-// src/components/note/NoteEditor.tsx
 import {
   type CSSProperties,
   memo,

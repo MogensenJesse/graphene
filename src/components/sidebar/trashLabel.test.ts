@@ -1,4 +1,3 @@
-// src/components/sidebar/trashLabel.test.ts
 import { expect, test } from "vitest";
 import { trashLabel } from "./trashLabel";
 

@@ -1,4 +1,3 @@
-// src/lib/attachmentStore.ts
 import { mkdir, writeFile } from "@tauri-apps/plugin-fs";
 import { nanoid } from "nanoid";
 import { createContext } from "react";

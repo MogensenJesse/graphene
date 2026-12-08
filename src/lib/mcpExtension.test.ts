@@ -1,4 +1,3 @@
-// src/lib/mcpExtension.test.ts
 import { expect, test } from "vitest";
 import { extensionIsOld } from "./mcpExtension";
 

@@ -1,4 +1,3 @@
-// src/lib/autosave.ts
 // When the editor saves on its own: after a quiet moment, and at the latest a while after the first unsaved edit,
 // so a long burst of typing (which never goes quiet) still reaches the disk.
 

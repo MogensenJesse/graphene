@@ -1,4 +1,3 @@
-// src/components/ui/Modal.tsx
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useEscape } from "../../hooks/useEscape";

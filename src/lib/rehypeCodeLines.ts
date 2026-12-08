@@ -1,4 +1,3 @@
-// src/lib/rehypeCodeLines.ts
 // Puts each line of a fenced code block in its own <span class="code-line">, so the stylesheet can number the lines with a
 // CSS counter (the number is not text: it is not in a selection, the copy button or Find) and hang a wrapped row under the
 // first one. It runs after rehype-highlight: a token that runs over several lines (a block comment, a template string) is

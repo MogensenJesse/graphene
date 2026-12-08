@@ -1,4 +1,3 @@
-// src/components/tasks/TaskDetail.tsx
 import { useRef, useState } from "react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";

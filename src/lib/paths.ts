@@ -1,4 +1,3 @@
-// src/lib/paths.ts
 // Path helpers. Paths here use "/" (Windows accepts it too), so one that came from the OS with "\" is
 // run through joinPath first.
 

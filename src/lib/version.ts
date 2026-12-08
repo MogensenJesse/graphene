@@ -1,5 +1,3 @@
-// src/lib/version.ts
-
 /** Numeric parts of "v1.2.3" or "1.2.3-beta.1" (pre-release suffixes are ignored). */
 const parts = (version: string): number[] =>
   version

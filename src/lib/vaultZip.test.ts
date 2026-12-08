@@ -1,4 +1,3 @@
-// src/lib/vaultZip.test.ts
 // The zip of a vault: what goes in (everything but the device's own state and temp files), what comes out when unzipped, and that a
 // file that cannot be read stops it.
 import assert from "node:assert/strict";

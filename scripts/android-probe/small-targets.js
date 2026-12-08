@@ -1,4 +1,3 @@
-// scripts/android-probe/small-targets.js
 // Lists what a finger can hit on the screen that is under 44 x 44 css px (the app's own rule). Off-screen and hidden things are left out;
 // a checkbox counts through its button or label, not as an input of its own.
 (() => {

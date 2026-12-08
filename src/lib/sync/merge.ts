@@ -1,4 +1,3 @@
-// src/lib/sync/merge.ts
 // Three-way merges: what both devices changed since the revision they last had in common (`base`), without any clock. Pure.
 //   - A field changed on one side is taken; changed on both, the local one wins (the device being used), except `updatedAt`, the later.
 //   - Records with ids (tasks, steps, lists, groups, folders) merge one by one; one removed on either side stays removed (delete wins).

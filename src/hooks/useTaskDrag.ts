@@ -1,4 +1,3 @@
-// src/hooks/useTaskDrag.ts
 // What dropping a dragged task, to-do list or group comes to. The drag itself is the notes' (useDragToFolder);
 // the rows carry data-sort-kind "task" | "taskList" | "taskGroup" and the sidebar's lists and groups are drop targets.
 import { useCallback } from "react";

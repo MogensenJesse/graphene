@@ -1,4 +1,3 @@
-// scripts/android-probe/snapshot.js
 // The computed style of every element on the page, for comparing two builds of the same screen (see snapshot-diff.mjs). Elements are keyed
 // by tag, classes and their order among the same ones, so both runs must show the same screen in the same state.
 (() => {

@@ -1,4 +1,3 @@
-// src/components/ui/HeaderActions.tsx
 import { memo } from "react";
 import type { ItemKind } from "../../types";
 import type { OpenSettings } from "../dialogs/SettingsDialog";

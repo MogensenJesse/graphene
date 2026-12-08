@@ -1,4 +1,3 @@
-// src/lib/writeQueue.ts
 // File writes in the order they were asked for, one after the other under the same key (a note's id), so a slow
 // write never lands over a newer one. A failure is the job's outcome, never a rejection, and does not stop the next job.
 

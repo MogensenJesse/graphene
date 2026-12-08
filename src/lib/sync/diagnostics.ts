@@ -1,4 +1,3 @@
-// src/lib/sync/diagnostics.ts
 // "Copy diagnostics" (Settings, Account, plan 05 C4): a few lines of plain text the person can paste into a message when something is
 // missing or wrong. What is in it: the app's version and platform, the account's id, plan and storage, each vault that syncs here (the
 // server's vault id and how many things it tracks, never a name, a path or a note) and the last syncs with their result. The email

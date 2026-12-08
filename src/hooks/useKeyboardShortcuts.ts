@@ -1,4 +1,3 @@
-// src/hooks/useKeyboardShortcuts.ts
 import { useEffect } from "react";
 import { toggleCodeWrap } from "../lib/codeWrap";
 import { modalOpen } from "../lib/focusTrap";

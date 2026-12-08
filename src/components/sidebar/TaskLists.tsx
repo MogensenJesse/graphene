@@ -1,4 +1,3 @@
-// src/components/sidebar/TaskLists.tsx
 import { memo, type ReactNode, useContext, useState } from "react";
 import { useDragValue } from "../../hooks/useDragToFolder";
 import { useEscape } from "../../hooks/useEscape";

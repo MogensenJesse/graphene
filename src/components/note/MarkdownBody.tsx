@@ -1,4 +1,3 @@
-// src/components/note/MarkdownBody.tsx
 // The rendered text of a note. This is the one place the Markdown pipeline (react-markdown, remark-gfm, rehype-highlight and its
 // grammars) is used by the note view, and NoteDetail loads it on demand (`lazy`), so those libraries are not in the first script.
 import { useMemo } from "react";

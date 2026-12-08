@@ -1,4 +1,3 @@
-// src/components/settings/AppearancePanel.tsx
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useCodeWrap } from "../../hooks/useCodeWrap";
 import { type CodeWrap, setCodeWrap } from "../../lib/codeWrap";

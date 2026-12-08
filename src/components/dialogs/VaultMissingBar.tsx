@@ -1,4 +1,3 @@
-// src/components/dialogs/VaultMissingBar.tsx
 import Button from "../ui/Button";
 
 interface VaultMissingBarProps {

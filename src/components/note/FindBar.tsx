@@ -1,4 +1,3 @@
-// src/components/note/FindBar.tsx
 import { useEffect, useRef } from "react";
 import { useBack } from "../../hooks/useBack";
 import type { Finder } from "../../hooks/useFind";

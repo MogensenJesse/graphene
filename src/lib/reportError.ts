@@ -1,4 +1,3 @@
-// src/lib/reportError.ts
 // The one channel for failures the user has to see (a write that did not reach the disk).
 // Any code may call reportError; App mounts the single listener that shows the toast.
 

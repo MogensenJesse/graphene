@@ -1,4 +1,3 @@
-// src/hooks/useSyncedScope.ts
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getStatus, pairedScope, subscribeStatus } from "../lib/sync/service";
 

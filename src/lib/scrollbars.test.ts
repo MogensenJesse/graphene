@@ -1,4 +1,3 @@
-// src/lib/scrollbars.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { scrollTopAfterDrag, thumbMetrics } from "./scrollbars";

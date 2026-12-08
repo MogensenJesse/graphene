@@ -1,4 +1,3 @@
-// src/lib/imageCache.ts
 // An LRU cache of the pictures shown in notes: a blob URL per key, capped by count and by the total
 // bytes of the files. A picture an <img> still shows is held (`acquire` and `put` take a hold,
 // `release` gives it back) and is never evicted, so a URL is revoked only when nothing shows it.

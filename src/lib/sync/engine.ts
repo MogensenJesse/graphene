@@ -1,4 +1,3 @@
-// src/lib/sync/engine.ts
 // One round of syncing a vault with the server: pull what changed there and apply it (merging where this device changed the same doc),
 // then push what changed here. Pure over `Remote` and `LocalStore`; no clock is read, the order is the server's `seq`.
 //   - A doc is "changed here" when its payload's hash is not the one `state` holds, "gone" when it was synced and is not there now.

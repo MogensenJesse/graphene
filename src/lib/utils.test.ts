@@ -1,4 +1,3 @@
-// src/lib/utils.test.ts
 import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import { formatDate, itemKind } from "./utils";

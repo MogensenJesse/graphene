@@ -1,4 +1,3 @@
-// src/hooks/useDeleteConfirm.ts
 import { type RefObject, useEffect, useState } from "react";
 import { useEscape } from "./useEscape";
 import { useLatest } from "./useLatest";

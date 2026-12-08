@@ -1,4 +1,3 @@
-// src/lib/backStack.test.ts
 import { describe, expect, it, vi } from "vitest";
 import { pushBack, runBack } from "./backStack";
 

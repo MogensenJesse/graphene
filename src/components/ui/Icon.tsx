@@ -1,4 +1,3 @@
-// src/components/ui/Icon.tsx
 import type { ReactNode } from "react";
 import type { ItemKind } from "../../types";
 

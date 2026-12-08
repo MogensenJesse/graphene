@@ -1,5 +1,3 @@
-// src/lib/tasks.ts
-
 // A list item that is a task: "- [ ]", "* [x]", "1. [ ]"
 const TASK_MARKER = /^(?:[*+-]|\d{1,9}[.)])[ \t]+\[([ xX])\]/;
 

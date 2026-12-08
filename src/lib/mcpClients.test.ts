@@ -1,4 +1,3 @@
-// src/lib/mcpClients.test.ts
 import { expect, test } from "vitest";
 import { CLIENTS, connectSnippet } from "./mcpClients";
 

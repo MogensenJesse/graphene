@@ -1,4 +1,3 @@
-// src/lib/appFocus.ts
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { IS_ANDROID } from "./platform";
 

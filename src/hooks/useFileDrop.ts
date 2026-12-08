@@ -1,4 +1,3 @@
-// src/hooks/useFileDrop.ts
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { useEffect, useState } from "react";

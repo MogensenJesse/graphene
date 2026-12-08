@@ -1,4 +1,3 @@
-// src/lib/hotPaths.bench.ts
 // `npm run bench`: the code that runs on every keystroke, on generated input (nothing is read from disk), so the
 // performance work on it is decided by numbers.
 import { afterAll, test } from "vitest";

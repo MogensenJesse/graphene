@@ -1,4 +1,3 @@
-// src/hooks/useTasks.ts
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAppFocus } from "../lib/appFocus";

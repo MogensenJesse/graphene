@@ -1,4 +1,3 @@
-// src/lib/storage.ts
 // Failure contract: every function that writes for the user REJECTS when the write did not happen (saveItem,
 // replaceItemFile, moveItemFile, trashItemFile, restoreItemFile, emptyTrashFiles, createFolderDir, renameFolderDir,
 // moveFolderDir, deleteFolderDir, restoreFolderDir, writeFolderOrder), and never reports it itself: the hooks know the title and offer Retry (see

@@ -1,4 +1,3 @@
-// src/hooks/useUpdater.ts
 import { getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useRef, useState } from "react";

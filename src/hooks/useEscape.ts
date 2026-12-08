@@ -1,4 +1,3 @@
-// src/hooks/useEscape.ts
 import { useEffect } from "react";
 import { useBack } from "./useBack";
 import { useLatest } from "./useLatest";

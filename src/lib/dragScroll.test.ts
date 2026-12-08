@@ -1,4 +1,3 @@
-// src/lib/dragScroll.test.ts
 import { describe, expect, it } from "vitest";
 import { EDGE_PX, edgeStep } from "./dragScroll";
 

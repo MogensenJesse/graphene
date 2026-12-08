@@ -1,4 +1,3 @@
-// src/lib/popoverBounds.test.ts
 import { describe, expect, it } from "vitest";
 import {
   type Bounds,

@@ -1,4 +1,3 @@
-// src/lib/wordCount.ts
 // What the status line under a note counts. Pure, so it can be tested and timed (hotPaths.bench.ts): on a note of a few
 // megabytes it takes a good fraction of a second, which is why the editor runs it after a pause in typing, not on every key.
 

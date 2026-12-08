@@ -1,4 +1,3 @@
-// src/components/ui/InlineInput.tsx
 import { useEffect, useId, useRef, useState } from "react";
 import { useBack } from "../../hooks/useBack";
 

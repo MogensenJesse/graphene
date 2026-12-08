@@ -1,4 +1,3 @@
-// src-tauri/src/session_store.rs
 // The sync session (a cookie that is valid for 7 days) in the operating system's credential store instead of the page's localStorage:
 // Windows Credential Manager, and on Android an encrypted SharedPreferences file whose key lives in the Android Keystore. One entry holds
 // the whole session as text (JSON, see auth.rs). Only Rust reads it: the page never gets the text, so there is no command here. Other

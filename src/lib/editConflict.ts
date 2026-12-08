@@ -1,4 +1,3 @@
-// src/lib/editConflict.ts
 // An outside edit against a dirty editor (pure, tested; the pieces are in useVaultRefresh, NoteEditor and App).
 // The editor autosaves, so without this the next autosave silently wins over a change another program (the MCP server, a sync
 // tool, another editor) made to the open note. While the editor holds typing that is not saved and the file on disk is not what

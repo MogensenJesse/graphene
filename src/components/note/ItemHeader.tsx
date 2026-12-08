@@ -1,4 +1,3 @@
-// src/components/note/ItemHeader.tsx
 import { type ReactNode, useEffect, useState } from "react";
 import { modalOpen } from "../../lib/focusTrap";
 import type { Folder } from "../../types";

@@ -1,4 +1,3 @@
-// src/lib/folderStorage.test.ts
 // Deleting a folder, undoing it, and moving a folder under another one, over an in-memory stand-in for Tauri's fs plugin in which
 // renaming a directory moves everything in it. (storage.test.ts has the stand-in for the note writes.)
 import assert from "node:assert/strict";

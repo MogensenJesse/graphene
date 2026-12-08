@@ -1,4 +1,3 @@
-// src/hooks/useCodeWrap.ts
 import { useSyncExternalStore } from "react";
 import { type CodeWrap, getCodeWrap, subscribeCodeWrap } from "../lib/codeWrap";
 

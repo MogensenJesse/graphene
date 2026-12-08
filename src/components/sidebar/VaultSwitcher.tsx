@@ -1,4 +1,3 @@
-// src/components/sidebar/VaultSwitcher.tsx
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_ANDROID } from "../../lib/platform";
 import { pointBelow } from "../../lib/popoverBounds";

@@ -1,4 +1,3 @@
-// src/components/dialogs/VersionHistory.tsx
 // "Version history…" of a note in a vault that syncs (plan 05, C3): the versions the server keeps, newest first; choosing one shows its
 // text next to the note as it is now, and Restore writes that title and text into the note as a normal edit, which syncs as a new
 // version. Nothing on the server is rewritten.
