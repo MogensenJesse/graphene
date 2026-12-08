@@ -235,6 +235,7 @@ export function personalIo(
     writeImage: (n, d) => io.writeImage(n, d),
     readState: () => io.readState(),
     writeState: (t) => io.writeState(t),
+    elsewhere: () => inShares,
   };
 }
 
@@ -337,6 +338,7 @@ export function shareFolderIo(
     writeImage: (n, d) => io.writeImage(n, d),
     readState: () => state.readState(),
     writeState: (t) => state.writeState(t),
+    elsewhere: () => new Set(personal.keys()),
   };
 }
 

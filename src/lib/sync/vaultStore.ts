@@ -87,6 +87,11 @@ export interface VaultIo {
   writeImage(name: string, base64: string): Promise<void>;
   readState(): Promise<string | null>;
   writeState(text: string): Promise<void>;
+  /**
+   * The ids of the notes that are on the disk but that this view does not show, because they are in another view (a shared folder, see
+   * partition.ts). They are not in this scope any more, but they are not a wiped vault either: the guard below does not count them.
+   */
+  elsewhere?(): ReadonlySet<string>;
 }
 
 /** The ids of the docs that are not notes: there is one folder list and one task index. */
@@ -269,11 +274,13 @@ export function createVaultStore(
         ([, d]) => d.kind === "note" && d.hash !== "",
       );
       const goneNotes = knownNotes.filter(([id]) => !present.has(id));
-      if (
-        goneNotes.length >= WIPE_MIN &&
-        goneNotes.length >= knownNotes.length * WIPE_SHARE
-      )
-        throw new VaultLooksWiped(goneNotes.length);
+      // A note that moved to another view is gone from this scope (and sent as a delete) but still on the disk: not a sign of a wipe
+      const elsewhere = io.elsewhere?.();
+      const lost = elsewhere
+        ? goneNotes.filter(([id]) => !elsewhere.has(id)).length
+        : goneNotes.length;
+      if (lost >= WIPE_MIN && lost >= knownNotes.length * WIPE_SHARE)
+        throw new VaultLooksWiped(lost);
       for (const [id] of goneNotes) gone.push({ id, kind: "note" });
 
       // The folder list: one doc, there once the vault has a folder, and first, so that a note that goes into a new folder never reaches

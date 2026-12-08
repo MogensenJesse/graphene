@@ -874,7 +874,7 @@ test("a shared task list leaves the personal scope but keeps its place in the in
 
 // ── Known limits the mounts step must fix ───────────────────────────────────────────────────────────────────────────────────
 
-test("FINDING: sharing most of a vault trips the store's wipe guard, because notes that moved to a share count as gone", async () => {
+test("sharing most of a vault is not a wiped vault: notes that moved to a share are on the disk, and a real wipe still stops the run", async () => {
   const pa = new FakeServer();
   const sh = new FakeServer();
   const a = device(pa, sh);
@@ -884,10 +884,18 @@ test("FINDING: sharing most of a vault trips the store's wipe guard, because not
   assert.equal(liveNotes(pa).length, 13);
 
   a.mount = { scope: "s", root: "Plans" };
-  // 12 of 13 known notes are no longer in the personal view: the guard is for a wiped or unplugged vault and stops the run. The
-  // mounts step passes the store the ids that are on the disk in another view, so only notes that are on no view count.
-  await assert.rejects(a.personal(), VaultLooksWiped);
-  assert.equal(liveNotes(pa).length, 13, "and nothing was deleted");
+  // 12 of the 13 known notes are no longer in the personal view, as many as the guard looks for: they are in the share's view, so
+  // the run goes on and sends them as deleted from the personal scope
+  await a.personal();
+  assert.equal(liveNotes(pa).length, 1);
+  await a.share();
+  assert.equal(liveNotes(sh).length, 12);
+
+  // The same count gone from the disk altogether is what the guard is for: nothing is sent
+  for (const [path] of [...a.io.files])
+    if (path.startsWith("Plans/")) a.io.files.delete(path);
+  await assert.rejects(a.share(), VaultLooksWiped);
+  assert.equal(liveNotes(sh).length, 12, "and nothing was deleted");
 });
 
 // ── Random: two people, three devices, one share ────────────────────────────────────────────────────────────────────────────
