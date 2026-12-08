@@ -253,7 +253,9 @@ function SharedWithYou({ vault }: { vault: string | null }) {
         missing.map((s) => (
           <div className="shared-with-you__item" key={s.id}>
             <span className="shared-with-you__what">
-              “{s.name}” is shared with you and is not on this device yet.
+              {s.role === "owner"
+                ? `You share “${s.name}”, and it is not on this device yet.`
+                : `“${s.name}” is shared with you and is not on this device yet.`}
             </span>
             {opened === s.id ? (
               <SetUp

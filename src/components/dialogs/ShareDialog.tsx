@@ -418,7 +418,8 @@ function Deleted({
       <p className="settings__muted">
         What someone deleted for good, or took out of the shared{" "}
         {NOUN[share.kind]}, for as long as the server keeps it. A note put in
-        the Trash is in everyone's Trash, not here.
+        the Trash is in everyone's Trash, not here. Restore puts a note back as
+        it was: one that was in the Trash is in the Trash again.
       </p>
       {docs === null && !error && <p className="settings__muted">Loading…</p>}
       {docs?.length === 0 && (
