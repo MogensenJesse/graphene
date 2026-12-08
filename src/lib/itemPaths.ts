@@ -1,4 +1,4 @@
-// Where a note lives on disk. Pure (no fs), so the app (lib/storage) and the MCP server (mcp/) name files the same way.
+// Where a note lives on disk. Pure (no fs), so the app (lib/itemFiles) and the MCP server (mcp/) name files the same way.
 import type { Item } from "../types";
 import { joinPath } from "./paths";
 

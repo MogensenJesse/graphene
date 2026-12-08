@@ -81,6 +81,8 @@ import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { conflictCopyTitle } from "./lib/editConflict";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import type { RestorePlan } from "./lib/folderOps";
+import { loadVault } from "./lib/itemFiles";
+import { folderAbsPath, itemFilePath } from "./lib/itemPaths";
 import { leaveGate } from "./lib/leaveGate";
 import { sameItem } from "./lib/mergeScan";
 import { compareFoldersManual } from "./lib/order";
@@ -90,12 +92,6 @@ import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
 import { readPref, writePref } from "./lib/prefs";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
-import {
-  folderAbsPath,
-  itemFilePath,
-  loadVault,
-  writeState,
-} from "./lib/storage";
 import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/syncMessages";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
@@ -103,6 +99,7 @@ import { toggleTaskAt } from "./lib/tasks";
 import { isTextField } from "./lib/textMenu";
 import { shownWhenGone, type VaultShown } from "./lib/vaultGone";
 import { showWindow } from "./lib/windowShow";
+import { writeState } from "./lib/writeTracking";
 import type { Item, ItemKind } from "./types";
 
 // Dialogs that open on demand are scripts of their own, so they are not in the first one; the first open waits for one small file

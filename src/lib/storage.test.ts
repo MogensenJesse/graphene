@@ -1,4 +1,4 @@
-// The write contract of storage.ts (see its header), over an in-memory stand-in for Tauri's fs plugin; the scan (Rust) is a stub.
+// The write contract of itemFiles.ts, trash.ts and folderDirs.ts (see itemFiles.ts), over an in-memory stand-in for Tauri's fs plugin; the scan (Rust) is a stub.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import type { Item } from "../types";
@@ -86,7 +86,11 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 }));
 
 // Imported after the mock is registered
-const storage = await import("./storage");
+const storage = {
+  ...(await import("./itemFiles")),
+  ...(await import("./trash")),
+  ...(await import("./folderDirs")),
+};
 const { serializeItem } = await import("./fileFormat");
 const { rootLost } = await import("./vaultRoot");
 

@@ -1,4 +1,12 @@
 import { useCallback } from "react";
+import {
+  createFolderDir,
+  deleteFolderDir,
+  moveFolderDir,
+  renameFolderDir,
+  restoreFolderDir,
+  writeFolderOrder,
+} from "../lib/folderDirs";
 import { namesUnder, validateFolderName } from "../lib/folderName";
 import {
   type FolderSnapshot,
@@ -9,17 +17,9 @@ import {
   type RestorePlan,
   snapshotFolder,
 } from "../lib/folderOps";
+import { moveItemFile } from "../lib/itemFiles";
 import { dirOf } from "../lib/paths";
 import { reportError } from "../lib/reportError";
-import {
-  createFolderDir,
-  deleteFolderDir,
-  moveFolderDir,
-  moveItemFile,
-  renameFolderDir,
-  restoreFolderDir,
-  writeFolderOrder,
-} from "../lib/storage";
 import { folderMoved } from "../lib/sync/service";
 import type { Folder, Item } from "../types";
 import { useListRef } from "./useListRef";

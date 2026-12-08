@@ -8,6 +8,7 @@ import {
 } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { outsideChange } from "../lib/editConflict";
+import { rescanVault } from "../lib/itemFiles";
 import {
   itemsFromRescan,
   mergeFolders,
@@ -22,9 +23,9 @@ import {
   statStamp,
 } from "../lib/noteStamp";
 import { rescanDue } from "../lib/rescanGate";
-import { rescanVault, writeState } from "../lib/storage";
 import { requireRoot, VaultMissingError } from "../lib/vaultRoot";
 import type { FileStamp } from "../lib/vaultScan";
+import { writeState } from "../lib/writeTracking";
 import type { Folder, Item } from "../types";
 import { useLatest } from "./useLatest";
 

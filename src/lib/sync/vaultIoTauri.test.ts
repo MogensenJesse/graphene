@@ -1,4 +1,4 @@
-// The app's disk side of the vault store, with lib/storage and the fs plugin replaced: which write is called for a note, which old
+// The app's disk side of the vault store, with lib/itemFiles, trash, folderDirs and the fs plugin replaced: which write is called for a note, which old
 // file is removed after it, how a live and a trashed note are listed together, and what an image name may be.
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
@@ -32,7 +32,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
   writeFile: async (p: string) => void calls.log.push(`writeFile ${p}`),
   writeTextFile: async () => {},
 }));
-vi.mock("../storage", () => ({
+vi.mock("../folderDirs", () => ({
   createFolderDir: async (_v: string, f: { id: string }) =>
     void calls.log.push(`mkdir ${f.id}`),
   moveFolderDir: async (_v: string, from: string, to: string) =>
@@ -41,18 +41,24 @@ vi.mock("../storage", () => ({
     calls.log.push(`rmdir ${id}`);
     return `/v/.trash/${id}`;
   },
-  loadTrash: async () => store.trash,
+  writeFolderOrder: async (_v: string, f: { id: string; order?: number }[]) =>
+    void calls.log.push(
+      `order ${f.map((x) => `${x.id}=${x.order}`).join(",")}`,
+    ),
+}));
+vi.mock("../itemFiles", () => ({
   loadVault: async () => store.live,
   removeNoteFile: async (_v: string, p: string) =>
     void calls.log.push(`remove ${p}`),
   saveItem: async (_v: string, i: { id: string }) =>
     void calls.log.push(`save ${i.id}`),
+}));
+vi.mock("../trash", () => ({
+  loadTrash: async () => store.trash,
   saveTrashedItem: async (_v: string, i: { id: string }) =>
     void calls.log.push(`trash ${i.id}`),
-  writeFolderOrder: async (_v: string, f: { id: string; order?: number }[]) =>
-    void calls.log.push(
-      `order ${f.map((x) => `${x.id}=${x.order}`).join(",")}`,
-    ),
+}));
+vi.mock("../writeTracking", () => ({
   writeState: () => ({ seq: 0, pending: 0 }),
 }));
 vi.mock("../vaultRoot", () => ({ requireRoot: async () => {} }));

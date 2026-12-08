@@ -1,23 +1,25 @@
 import { nanoid } from "nanoid";
 import { useCallback, useRef, useState } from "react";
 import { ownImagesIn, relinkAttachments } from "../lib/attachments";
+import {
+  moveItemFile,
+  replaceItemFile,
+  saveItem,
+  type VaultLoad,
+} from "../lib/itemFiles";
 import { applyBodies, mergeTrash } from "../lib/mergeScan";
 import { noteStamp } from "../lib/noteStamp";
 import { reportError } from "../lib/reportError";
 import {
   emptyTrashFiles,
   loadTrash,
-  moveItemFile,
-  replaceItemFile,
   restoreItemFile,
-  saveItem,
   sweepUnusedImages,
   trashItemFile,
-  type VaultLoad,
-  writeState,
-} from "../lib/storage";
+} from "../lib/trash";
 import { type FileStamp, readBodies } from "../lib/vaultScan";
 import { createWriteQueue } from "../lib/writeQueue";
+import { writeState } from "../lib/writeTracking";
 import type { Item } from "../types";
 import { useBodies } from "./useBodies";
 import { useListRef } from "./useListRef";

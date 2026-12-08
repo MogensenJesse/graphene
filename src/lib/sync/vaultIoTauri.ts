@@ -1,4 +1,4 @@
-// The app's disk side of the vault store: the note and folder writes are the ones the editor uses (lib/storage, so they queue with
+// The app's disk side of the vault store: the note and folder writes are the ones the editor uses (lib/itemFiles, so they queue with
 // the app's own writes and a scan is not trusted while one runs), the tasks go through the task file layer, and the sync state and
 // the images are plain files.
 import {
@@ -16,23 +16,20 @@ import type { Folder, Item } from "../../types";
 import { type AtomicFs, writeAtomic } from "../atomicWrite";
 import { ATTACH_DIR } from "../attachments";
 import { serializeItem } from "../fileFormat";
-import { itemFileName, itemFilePath } from "../itemPaths";
-import { fileName, joinPath, relativePath } from "../paths";
 import {
   createFolderDir,
   deleteFolderDir,
-  loadTrash,
-  loadVault,
   moveFolderDir,
-  removeNoteFile,
-  saveItem,
-  saveTrashedItem,
   writeFolderOrder,
-  writeState,
-} from "../storage";
+} from "../folderDirs";
+import { loadVault, removeNoteFile, saveItem } from "../itemFiles";
+import { itemFileName, itemFilePath } from "../itemPaths";
+import { fileName, joinPath, relativePath } from "../paths";
 import { tauriTaskFs } from "../taskFsTauri";
+import { loadTrash, saveTrashedItem } from "../trash";
 import { requireRoot } from "../vaultRoot";
 import { readBodies } from "../vaultScan";
+import { writeState } from "../writeTracking";
 import { fromBase64, toBase64 } from "./base64";
 import type { ShareDisk } from "./shares";
 import type { NoteFile, VaultIo } from "./vaultStore";
@@ -53,7 +50,7 @@ async function dropIfEmpty(trashed: string | null): Promise<void> {
 const STATE_DIR = ".graphene";
 const STATE_FILE = "sync.json";
 const SHARES_DIR = "shares"; // under STATE_DIR: one file per share (shares.ts)
-const TRASH = ".trash"; // where lib/storage keeps trashed notes
+const TRASH = ".trash"; // where lib/trash keeps trashed notes
 const IMAGE_NAME = /^[\w-]{1,64}\.\w{1,8}$/;
 
 const tauriFs: AtomicFs = { writeText: writeTextFile, rename, remove };

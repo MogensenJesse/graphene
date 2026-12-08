@@ -171,7 +171,7 @@ test("every fixture note parses to the expected values", () => {
   for (const want of expected.notes) {
     const parsed = readFixture(want.path);
     const at = want.path.lastIndexOf("/");
-    // The folder a note sits in wins over the one in its frontmatter (readItemFile in storage.ts)
+    // The folder a note sits in wins over the one in its frontmatter (the Rust scan, src-tauri/src/vault_scan.rs)
     const folderId = at < 0 ? parsed.folderId : want.path.slice(0, at);
     assert.equal(parsed.id, want.id, want.path);
     assert.equal(parsed.title, want.title, want.path);

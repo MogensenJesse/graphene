@@ -71,7 +71,11 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
   writeTextFile: fs.writeTextFile,
 }));
 
-const storage = await import("./storage");
+const storage = {
+  ...(await import("./itemFiles")),
+  ...(await import("./trash")),
+  ...(await import("./folderDirs")),
+};
 const V = "/v";
 
 beforeEach(() => {
