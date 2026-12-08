@@ -25,7 +25,6 @@ import {
 import {
   byDepth,
   type FolderMap,
-  freshFid,
   isFid,
   MAX_FOLDER_DEPTH,
   ownersOf,
@@ -111,13 +110,6 @@ export function safeFolder(id: string | null): string | null {
   );
   return ok ? id : null;
 }
-
-/**
- * Whether an entry with no name is a folder of before ids, whose id is its path. One whose id is an id is no path: it is what a build
- * from before ids pushed back after it met one (a directory of that name), and it is not a folder of that name.
- */
-const legacyFolder = (id: string): boolean =>
-  safeFolder(id) === id && !isFid(id);
 
 /** Notes gone since the last sync that are this many and this share of the known ones look like a wiped or unplugged vault, not deletes. */
 const WIPE_MIN = 10;
@@ -347,8 +339,9 @@ export function createVaultStore(
           const p = parseNotePayload(doc.payload);
           if (!p || !SAFE_ID.test(doc.id)) return skip("not a note");
           const all = await notes();
-          // Where it goes: a folder id is the directory that stands for it here; a path (a payload of before ids) is that folder; a
-          // folder id this device does not know yet (the list that has it comes later) puts it at the root, to wait there
+          // Where it goes: a folder id is the directory that stands for it here; a path is that folder (a trashed note remembers the
+          // folder it was in, even one that is gone from the disk); a folder id this device does not know yet (the list that has it
+          // comes later) puts it at the root, to wait there
           let at: string | null;
           let waits: string | undefined;
           if (p.folderId === null) at = null;
@@ -366,8 +359,7 @@ export function createVaultStore(
             st.limbo ??= {};
             st.limbo[doc.id] = waits;
           } else if (st.limbo) delete st.limbo[doc.id];
-          // What it reads back as, which the engine takes for what the server has: a payload with a path comes back with the path, so that
-          // the id goes up as a change of this device's and the old form does not stay on the server
+          // What it reads back as, which the engine takes for what the server has: a path comes back as it came, an id as the id
           const back = isFid(p.folderId ?? "")
             ? (waits ?? wire(item.folderId))
             : item.folderId;
@@ -409,20 +401,13 @@ export function createVaultStore(
           }
           const all = await notes();
           const ids = idMap();
-          // The folders asked for, by id and path. An entry with a name is a folder with an id; one without is a path, of before ids
+          // The folders asked for, by id and path; an entry with no name is no folder
           const named = pathsOf(wanted);
           const want: { fid: string; path: string; order?: number }[] = [];
           for (const e of wanted) {
             const order = e.order !== undefined ? { order: e.order } : {};
-            if (e.name !== undefined) {
-              const path = named.get(e.id);
-              if (path !== undefined) want.push({ fid: e.id, path, ...order });
-            } else if (legacyFolder(e.id))
-              want.push({
-                fid: owner.get(e.id) ?? freshFid(e.id, ids),
-                path: e.id,
-                ...order,
-              });
+            const path = named.get(e.id);
+            if (path !== undefined) want.push({ fid: e.id, path, ...order });
           }
           want.sort((a, b) => byDepth(a.path, b.path));
 
@@ -500,12 +485,8 @@ export function createVaultStore(
           await scan();
           await settleLimbo();
           // It comes back as it was received, less what this device cannot make: a folder it keeps that the list dropped (it holds
-          // notes) is then a change of this device's, and goes back up, and so does the list with ids when the one it got was of paths
-          return foldersJson(
-            wanted.filter((e) =>
-              e.name !== undefined ? named.has(e.id) : legacyFolder(e.id),
-            ),
-          );
+          // notes) is then a change of this device's, and goes back up
+          return foldersJson(wanted.filter((e) => named.has(e.id)));
         }
       }
     },

@@ -227,49 +227,6 @@ test("the folder list is applied before the notes of the same page, so none wait
   assert.deepEqual(a.state.limbo ?? {}, {});
 });
 
-test("a vault from before folder ids (paths in the notes and the list) still syncs, and goes on to ids", async () => {
-  const server = new FakeServer();
-  await push(
-    server,
-    "folders",
-    "folders",
-    JSON.stringify({
-      v: 1,
-      folders: [{ id: "Work" }, { id: "Work/sub", order: 2 }],
-    }),
-  );
-  await push(
-    server,
-    "n1",
-    "note",
-    noteJson({
-      title: "Old",
-      folderId: "Work/sub",
-      body: "x",
-      createdAt: "",
-      updatedAt: "",
-    }),
-  );
-  const a = device(server);
-  await a.sync();
-  assert.deepEqual(a.dirs(), ["Work", "Work/sub"]);
-  assert.deepEqual(a.paths(), [file("n1", "Work/sub", "Old")]);
-  // what it sends back is in the new form, and two devices that did this agree on the ids
-  const entries = folderDoc(server);
-  assert.deepEqual(entries.map((e) => e.name).sort(), ["Work", "sub"]);
-  assert.ok(entries.every((e) => isFid(e.id)));
-  assert.equal(entries.find((e) => e.name === "sub")?.order, 2);
-  const note = parseNotePayload(server.docs.get("n1")?.payload ?? "");
-  assert.equal(note?.folderId, entries.find((e) => e.name === "sub")?.id);
-  const b = device(server);
-  await b.sync();
-  assert.deepEqual(b.paths(), a.paths());
-  const seq = server.seq;
-  await a.sync();
-  await b.sync();
-  assert.equal(server.seq, seq);
-});
-
 test("a folder renamed onto the name of another becomes that folder: its notes go in, and the old directory goes", async () => {
   const [R, A, B] = ["f~rootfolder1", "f~renamedfld1", "f~samepathfld"];
   const io = new FakeIo();
@@ -321,7 +278,7 @@ test("a folder deleted on one device goes from the other when nothing is left in
   assert.equal(folderDoc(server).length, 1);
 });
 
-test("an entry with no name whose id is a folder id is not a folder of that name", async () => {
+test("an entry with no name is no folder, whatever its id", async () => {
   const server = new FakeServer();
   await push(
     server,
@@ -334,7 +291,7 @@ test("an entry with no name whose id is a folder id is not a folder of that name
   );
   const a = device(server);
   await a.sync();
-  assert.deepEqual(a.dirs(), ["Fine"]);
+  assert.deepEqual(a.dirs(), []);
 });
 
 test("the folder ids and the waiting notes are part of the saved state", async () => {

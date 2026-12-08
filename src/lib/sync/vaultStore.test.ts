@@ -313,8 +313,11 @@ test("folders: the list creates what is missing and removes only an empty folder
     id: "folders",
     kind: "folders",
     payload: JSON.stringify({
-      v: 1,
-      folders: [{ id: "New", order: 2 }, { id: "../bad" }],
+      v: 2,
+      folders: [
+        { id: "f~newfolder01", name: "New", parent: null, order: 2 },
+        { id: "f~badfolder01", name: "../bad", parent: null },
+      ],
     }),
   });
   assert.ok(io.folderList.has("New"));

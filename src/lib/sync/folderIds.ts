@@ -52,7 +52,7 @@ const randomFid = (): string =>
   `f~${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
 
 /** An id for the folder at `path`: the one made from the path, or a fresh one when another folder has it (it was renamed away). */
-export function freshFid(path: string, map: FolderMap): string {
+function freshFid(path: string, map: FolderMap): string {
   let fid = fidFor(path);
   while (fid in map) fid = randomFid();
   return fid;
@@ -164,8 +164,7 @@ export function recordsOf(
 }
 
 /**
- * The paths a folder list from the server asks for, by id (an entry with a name; one without is a path of before ids, see
- * `legacyPath`). Every name is checked as a folder name and the depth is limited, since this text becomes directories; an entry whose
+ * The paths a folder list from the server asks for, by id (an entry with a name; one without is no folder). Every name is checked as a folder name and the depth is limited, since this text becomes directories; an entry whose
  * parent is not there, loops, or is itself refused is left out with everything under it.
  */
 export function pathsOf(entries: FolderEntry[]): Map<string, string> {

@@ -105,8 +105,8 @@ export function payloadToItem(
 
 /**
  * A folder as a doc holds it, and the folders of a scan (there `id` is the path and there is no name). In a doc an entry with a
- * `name` has an id of its own (see folderIds.ts), the folder's name and its parent's id (null at the root); one without is a folder
- * of before ids, whose `id` is its path. `order` is its rank when it has one.
+ * `name` has an id of its own (see folderIds.ts), the folder's name and its parent's id (null at the root); one without is no folder
+ * (the entries of a scan have none: their `id` is the path). `order` is its rank when it has one.
  */
 export interface FolderEntry {
   id: string;
