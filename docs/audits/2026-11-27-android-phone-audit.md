@@ -127,7 +127,7 @@ and the user's own notes and tasks.
    screen.
 4. **Touch sizes and text sizes** (P4, P5): in `_Touch.scss` only.
 
-Screenshots are in `android-phone-2026-11-27/`: `01` the Color submenu cut off at the left, `02` a note's menu under the navigation bar, `03` the editor's
+Screenshots (`01` to `10`, deleted from the tree, in Git history: `git show 92a60db:docs/audits/android-phone-2026-11-27/01-list-color-submenu-clipped.png`): `01` the Color submenu cut off at the left, `02` a note's menu under the navigation bar, `03` the editor's
 text menu over the text, `04` Move to group, `05` the details' List dropdown (fine).
 
 ## Round 10 status: popups and touch sizes (2026-11-27)

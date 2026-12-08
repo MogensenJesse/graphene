@@ -3,7 +3,7 @@
 Date: 2026-11-26. Build: the debug APK from branch `ccr-e5d99dda-20d9kw` (touch commit `52c7869` plus the uncommitted Back key). Device: the
 Android emulator `Medium_Phone_API_37.0` (Android API 37, Gboard). Nothing in the code was changed for this audit.
 
-Screenshots are in [android-2026-11-26/](android-2026-11-26/) and are referred to by number (`01`, `02`, ...).
+The findings cite screenshots by number (`01` to `65`). The screenshots were deleted from the tree to keep it small; Git history has them (for example `git show 92a60db:docs/audits/android-2026-11-26/01-editor-keyboard-pan.png`).
 
 ## 1. Summary
 
@@ -615,70 +615,4 @@ app data.
 
 ## 5. Screenshots
 
-| # | File | Shows | Finding |
-|---|---|---|---|
-| 01 | [01-editor-keyboard-pan.png](android-2026-11-26/01-editor-keyboard-pan.png) | Editor on a long note, keyboard up: header and toolbar gone, clock over the text | #1 |
-| 02 | [02-editor-keyboard-pan-small-phone.png](android-2026-11-26/02-editor-keyboard-pan-small-phone.png) | Same on 360x640 dp | #1 |
-| 03 | [03-editor-keyboard-landscape.png](android-2026-11-26/03-editor-keyboard-landscape.png) | Same in landscape: about five lines of text | #1 |
-| 04 | [04-editor-toolbar-cut-off.png](android-2026-11-26/04-editor-toolbar-cut-off.png) | Toolbar with the caret high: five buttons off-screen, no cue | #6 |
-| 05 | [05-read-header-squeezed.png](android-2026-11-26/05-read-header-squeezed.png) | Read view, long title: chip and buttons squeezed | #3 |
-| 06 | [06-table-squeezed.png](android-2026-11-26/06-table-squeezed.png) | A table crushed into the column | #8 |
-| 07 | [07-drawer-task-rows-28px.png](android-2026-11-26/07-drawer-task-rows-28px.png) | Tasks drawer: list rows at 28 px | #9 |
-| 08 | [08-drawer-keyboard-over-list.png](android-2026-11-26/08-drawer-keyboard-over-list.png) | Notes drawer over the draft editor; deep titles truncated | #12, #26 |
-| 09 | [09-task-details-pane.png](android-2026-11-26/09-task-details-pane.png) | Task details pane over the list | #17 |
-| 10 | [10-task-calendar.png](android-2026-11-26/10-task-calendar.png) | Due-date calendar | #17 |
-| 11 | [11-settings-phone-width.png](android-2026-11-26/11-settings-phone-width.png) | Settings at 411 dp | #4, #24 |
-| 12 | [12-settings-code-font-clipped.png](android-2026-11-26/12-settings-code-font-clipped.png) | Code font control clipped | #4 |
-| 13 | [13-settings-vaults.png](android-2026-11-26/13-settings-vaults.png) | Vaults panel overflowing | #2, #10 |
-| 14 | [14-settings-about.png](android-2026-11-26/14-settings-about.png) | About: no word on app-private storage | #2 |
-| 15 | [15-folder-picker-clipped.png](android-2026-11-26/15-folder-picker-clipped.png) | Folder picker running off the right edge | #16 |
-| 16 | [16-sticky-hover.png](android-2026-11-26/16-sticky-hover.png) | Drawer toggle still highlighted after a tap | #20 |
-| 17 | [17-dark-note.png](android-2026-11-26/17-dark-note.png) | Dark theme, note | #31 |
-| 18 | [18-dark-drawer.png](android-2026-11-26/18-dark-drawer.png) | Dark theme, drawer | #21 |
-| 19 | [19-small-phone-drawer.png](android-2026-11-26/19-small-phone-drawer.png) | Drawer on 360x640 dp | #19 |
-| 20 | [20-small-phone-settings.png](android-2026-11-26/20-small-phone-settings.png) | Settings on 360x640 dp | #4 |
-| 21 | [21-font-scale-settings.png](android-2026-11-26/21-font-scale-settings.png) | Settings at system font 1.3x | #4 |
-| 22 | [22-long-press-folder-menu.png](android-2026-11-26/22-long-press-folder-menu.png) | Long-press menu on a folder (works well) | #30 |
-| 23 | [23-search-palette.png](android-2026-11-26/23-search-palette.png) | Search palette (works well) | section 1 |
-| 24 | [24-cold-start-blank-draft.png](android-2026-11-26/24-cold-start-blank-draft.png) | Cold start: blank draft editor | #11 |
-| 25 | [25-trash.png](android-2026-11-26/25-trash.png) | Trash view | #25 |
-| 26 | [26-read-checklist.png](android-2026-11-26/26-read-checklist.png) | Checklist in the read view | #14, #28 |
-| 27 | [27-read-code.png](android-2026-11-26/27-read-code.png) | Code in the read view (works well) | section 1 |
-| 28 | [28-task-add-keyboard.png](android-2026-11-26/28-task-add-keyboard.png) | Adding a task with the keyboard up (works well) | #1, section 1 |
-| 29 | [29-touch-drag-no-effect.png](android-2026-11-26/29-touch-drag-no-effect.png) | After a touch drag of a note onto a folder: nothing moved | #7 |
-| 30 | [30-launcher-default-icon.png](android-2026-11-26/30-launcher-default-icon.png) | The app list: Graphene with the default Tauri icon | #29 |
-| 31 | [31-forced-dark-status-bar.png](android-2026-11-26/31-forced-dark-status-bar.png) | Theme set to Dark on a light phone: dark status bar icons on the near-black frame | #33 |
-| 32 | [32-launcher-new-icon.png](android-2026-11-26/32-launcher-new-icon.png) | The app list after Round 1: Graphene with the logo icon | #29 |
-| 33 | [33-editor-keyboard-default.png](android-2026-11-26/33-editor-keyboard-default.png) | Round 2: editor with the keyboard up, default phone; header on top, toolbar on the keyboard | #1, #6 |
-| 34 | [34-editor-keyboard-small.png](android-2026-11-26/34-editor-keyboard-small.png) | Round 2: the same on the small phone (326px window) | #1 |
-| 35 | [35-editor-keyboard-landscape.png](android-2026-11-26/35-editor-keyboard-landscape.png) | Round 2: landscape with the keyboard up, title bar hidden, about 3 lines and the row | #1 |
-| 36 | [36-editor-toolbar-scrolled.png](android-2026-11-26/36-editor-toolbar-scrolled.png) | Round 2: the row scrolled to Outdent and Indent; fade at the left | #6 |
-| 37 | [37-settings-full-screen.png](android-2026-11-26/37-settings-full-screen.png) | Round 3: Settings as a full screen, sections as tabs, Close at the bottom | #4 |
-| 38 | [38-settings-vaults-private.png](android-2026-11-26/38-settings-vaults-private.png) | Round 3: the Vaults tab with the one vault and the notice | #2, #10 |
-| 39 | [39-table-scrolled.png](android-2026-11-26/39-table-scrolled.png) | Round 3: the wide table scrolled to its last columns | #8 |
-| 40 | [40-settings-small-phone.png](android-2026-11-26/40-settings-small-phone.png) | Round 3: Settings on the small phone | #4 |
-| 41 | [41-phone-list-undo.png](android-2026-11-26/41-phone-list-undo.png) | Round 4: the list screen with the search field, "+", bottom bar and the Undo bar after a delete | #11, #19 |
-| 42 | [42-phone-note-screen.png](android-2026-11-26/42-phone-note-screen.png) | Round 4: a note with the back arrow and the bottom bar | #3 |
-| 43 | [43-phone-note-menu.png](android-2026-11-26/43-phone-note-menu.png) | Round 4: the note's "..." menu with Move to | #3 |
-| 44 | [44-phone-tasks-screen.png](android-2026-11-26/44-phone-tasks-screen.png) | Round 4: a task list as a screen | #11 |
-| 45 | [45-phone-task-details.png](android-2026-11-26/45-phone-task-details.png) | Round 4: a task's details, full width | #17 |
-| 46 | [46-phone-list-small-dark.png](android-2026-11-26/46-phone-list-small-dark.png) | Round 4: the list on the small phone and in the dark theme | #19 |
-| 47 | [47-editor-opens-without-keyboard.png](android-2026-11-26/47-editor-opens-without-keyboard.png) | Round 5: Edit opens the editor with no keyboard | #23 |
-| 48 | [48-dark-theme-light-phone-status-bar.png](android-2026-11-26/48-dark-theme-light-phone-status-bar.png) | Round 5: Theme Dark on a light phone, with light status bar icons | #33 |
-| 49 | [49-touch-drag-note.png](android-2026-11-26/49-touch-drag-note.png) | Round 6: a note held and moved, with the drop line and the Trash zone | #7 |
-| 50 | [50-touch-drag-task.png](android-2026-11-26/50-touch-drag-task.png) | Round 6: a task held and moved | #7 |
-| 51 | [51-phone-list-header-actions.png](android-2026-11-26/51-phone-list-header-actions.png) | Round 7: Trash and Settings in the list's header, the black "+" | #19 |
-| 52 | [52-settings-back-arrow.png](android-2026-11-26/52-settings-back-arrow.png) | Round 7: Settings with a back arrow and no Close | #4 |
-| 53 | [53-task-details-full-width.png](android-2026-11-26/53-task-details-full-width.png) | Round 7: a task's details at the full width, with a left chevron | #17 |
-| 54 | [54-code-language-above-keyboard.png](android-2026-11-26/54-code-language-above-keyboard.png) | Round 7: the language list above the chip, keyboard up | #1 |
-| 55 | [55-phone-list-dark-plus.png](android-2026-11-26/55-phone-list-dark-plus.png) | Round 7: the list in the dark theme, the light "+" | #19 |
-| 56 | [56-phone-drag-trash-zone.png](android-2026-11-26/56-phone-drag-trash-zone.png) | Round 7: a note held, with the Trash drop zone in the footer | #7 |
-| 57 | [57-vaults-two.png](android-2026-11-26/57-vaults-two.png) | Round 8: Settings, Vaults with two vaults, Open and Delete as finger-sized links | #2 |
-| 58 | [58-vault-menu.png](android-2026-11-26/58-vault-menu.png) | Round 8: the header chip's menu: the vaults and Manage vaults | #2 |
-| 59 | [59-new-vault-name-taken.png](android-2026-11-26/59-new-vault-name-taken.png) | Round 8: a new vault's name field refusing a name that is taken | #2 |
-| 60 | [60-vault-delete-confirm.png](android-2026-11-26/60-vault-delete-confirm.png) | Round 8: Delete asks, and says the notes go with the vault | #2 |
-| 61 | [61-settings-appearance-cards.png](android-2026-11-26/61-settings-appearance-cards.png) | Round 9: Settings, Appearance: text tabs, cards, full-width controls | Settings |
-| 62 | [62-settings-about-cards.png](android-2026-11-26/62-settings-about-cards.png) | Round 9: Settings, About: one card of settings, the link as tall as a finger | Settings |
-| 63 | [63-settings-appearance-dark.png](android-2026-11-26/63-settings-appearance-dark.png) | Round 9: Settings, Appearance in the dark theme | Settings |
-| 64 | [64-phone-settings-appearance.png](android-2026-11-26/64-phone-settings-appearance.png) | Round 9: a real phone (354 dp): Code font's four options fit | Settings |
-| 65 | [65-phone-settings-bottom.png](android-2026-11-26/65-phone-settings-bottom.png) | Round 9: a real phone: the end of Appearance, the last card above the bar | Settings |
+The screenshots were deleted from the tree to keep it small; Git history has them (for example `git show 92a60db:docs/audits/android-2026-11-26/01-editor-keyboard-pan.png`). The numbers in the findings and in plan 02 refer to the files `android-2026-11-26/NN-*.png`.
