@@ -8,6 +8,7 @@ import {
   gutterNumbers,
   setFenceLang,
 } from "./codeBlocks";
+import { mulberry32 } from "./testRng";
 
 const F = "```";
 
@@ -155,16 +156,6 @@ function oldFindFenceAt(text: string, caret: number) {
     offset = lineEnd + 1;
   }
   return open && caret >= open.start ? open.block : null;
-}
-
-function mulberry32(seed: number) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 test("random texts built from fences, spaces and newlines give the same block as the old version at every caret", () => {

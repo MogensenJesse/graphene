@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { itemFileName } from "../itemPaths";
+import { mulberry32 } from "../testRng";
 import { syncVault } from "./engine";
 import { FakeIo } from "./fakeIo";
 import { FakeServer } from "./fakeServer";
@@ -313,20 +314,10 @@ test("the folder ids and the waiting notes are part of the saved state", async (
 
 // ── Random devices ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function rng(seed: number) {
-  let t = seed;
-  return () => {
-    t += 0x6d2b79f5;
-    let x = Math.imul(t ^ (t >>> 15), 1 | t);
-    x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Three devices make and rename folders and add notes to them, and sync in random order; at the end they must have the same folders and files. */
 function randomRun(seed: number) {
   return async () => {
-    const rand = rng(seed);
+    const rand = mulberry32(seed);
     const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)];
     const server = new FakeServer();
     server.pageSize = 2;

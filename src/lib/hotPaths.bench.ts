@@ -4,19 +4,11 @@ import { afterAll, test } from "vitest";
 import type { Item } from "../types";
 import { findFenceAt } from "./codeBlocks";
 import { searchItems } from "./search";
+import { mulberry32 } from "./testRng";
 import { lineCount, wordCount } from "./wordCount";
 
 // ── Input ─────────────────────────────────────────────────────────────────────
 
-function mulberry32(seed: number) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 const rand = mulberry32(20260101);
 const int = (n: number) => Math.floor(rand() * n);
 const pick = <T>(list: T[]): T => list[int(list.length)];

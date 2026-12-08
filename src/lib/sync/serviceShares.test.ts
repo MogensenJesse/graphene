@@ -7,6 +7,7 @@ import { parseNoteFile, serializeItem } from "../fileFormat";
 import { itemFileName } from "../itemPaths";
 import { changeIndex, changeTasks, readIndex, readTasks } from "../taskFiles";
 import { addList, makeTask } from "../taskStore";
+import { mulberry32 } from "../testRng";
 import { addDirs, edit, FakeIo, move, PartIo } from "./fakeIo";
 import { FakeServer } from "./fakeServer";
 import { parseNotePayload } from "./payload";
@@ -530,16 +531,6 @@ test("deleting the account lets go of every share of the vaults", async () => {
 
 // ── Random: three accounts on four devices, one share, plans that lapse, members who are removed or leave ─────────────────────
 
-function rng(seed: number) {
-  let t = seed;
-  return () => {
-    t = (t + 0x6d2b79f5) | 0;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** The devices: whose each is, and what the share's folder is called on it. Ann owns the share and has it on two devices. */
 const DEVICES = [
   { id: "ann", user: "ann", root: "Plans" },
@@ -562,7 +553,7 @@ const liveIds = (server: FakeServer | undefined) =>
     .sort();
 
 async function randomRun(seed: number) {
-  const rand = rng(seed);
+  const rand = mulberry32(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
   // a cloud and paths no earlier run used, so nothing the service keeps by scope or by path carries over
   h.user = "ann";

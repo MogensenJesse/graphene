@@ -13,6 +13,7 @@ import {
   serializeIndex,
   serializeTasks,
 } from "../taskStore";
+import { mulberry32 } from "../testRng";
 import { syncVault } from "./engine";
 import { addDirs, edit, type FakeIo, move, PartIo, pathOf } from "./fakeIo";
 import { FakeServer } from "./fakeServer";
@@ -839,16 +840,6 @@ test("sharing most of a vault is not a wiped vault: notes that moved to a share 
 
 // ── Random: two people, three devices, one share ────────────────────────────────────────────────────────────────────────────
 
-function rng(seed: number) {
-  let t = seed;
-  return () => {
-    t = (t + 0x6d2b79f5) | 0;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** What a device holds, split by scope: a note inside the share's folder by the path under it, any other by its path. */
 function view(d: Device, root: string) {
   const inside = new Map<string, string>();
@@ -888,7 +879,7 @@ const show = (m: Map<string, string>) => JSON.stringify([...m].sort());
 
 function randomRun(seed: number) {
   return async () => {
-    const rand = rng(seed);
+    const rand = mulberry32(seed);
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
     const pa = new FakeServer();
     const pb = new FakeServer();
