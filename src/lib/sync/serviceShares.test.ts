@@ -474,6 +474,37 @@ test("a task list is shared as its own scope, and the one who joins gets a list 
   );
 });
 
+test("a note deleted for good in a share is put back by pushing its last text, and a second try on the old revision is refused", async () => {
+  const { ann, ben, share } = await annAndBen();
+  for (const path of [...ann.files.keys()])
+    if (path.startsWith("Plans/") && path.includes("-a1.md"))
+      ann.files.delete(path);
+  await sync("ann", "/ann");
+  await sync("ben", "/ben");
+  assert.deepEqual(filesIn(ben, "From Ann"), ["a2"]);
+  const gone = cloud.servers.get(share)?.docs.get("a1");
+  assert.ok(gone?.deleted);
+  const entry = {
+    id: "a1",
+    kind: "note" as const,
+    rev: gone.rev,
+    from_rev: gone.rev - 1,
+    title: "Note a1",
+    deleted_at: "2026-12-08T00:00:00Z",
+    deleted_by: "ann",
+    size: 1,
+  };
+  await as("ben", () => service.restoreDeleted(share, entry));
+  await sync("ann", "/ann");
+  await sync("ben", "/ben");
+  assert.deepEqual(filesIn(ann, "Plans"), ["a1", "a2"]);
+  assert.deepEqual(filesIn(ben, "From Ann"), ["a1", "a2"]);
+  await assert.rejects(
+    as("ben", () => service.restoreDeleted(share, entry)),
+    service.ShareError,
+  );
+});
+
 test("deleting the account lets go of every share of the vaults", async () => {
   await annAndBen();
   await as("ann", () => service.deleteAccount(["/ann"]));

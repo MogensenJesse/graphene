@@ -67,6 +67,30 @@ export interface Members {
   invites: { id: string; email: string; created_at: string }[];
 }
 
+/** A note or list that was deleted in a share and can still be had back (`list_deleted`, migration 010). */
+export interface DeletedDoc {
+  id: string;
+  kind: "note" | "tasklist";
+  /** The tombstone's revision: the base of the push that restores it. */
+  rev: number;
+  /** The revision whose text `get_rev` gives. */
+  from_rev: number;
+  title: string | null;
+  deleted_at: string;
+  deleted_by: string;
+  size: number;
+}
+
+/** One change in a share (`activity`, migration 010); `by` is the part of the person's address before the @. */
+export interface ActivityEntry {
+  id: string;
+  kind: "note" | "tasklist";
+  event: "created" | "edited" | "deleted";
+  title: string | null;
+  by: string;
+  at: string;
+}
+
 const PAGE = 200;
 
 export function createApi(
@@ -145,6 +169,14 @@ export function createApi(
     /** The owner ends a share for everyone; each keeps what is on their own device. */
     stopSharing: (scope: string) =>
       rpc<null>("stop_sharing", { p_scope: scope }),
+    // The share's trash and activity (migration 010)
+    listDeleted: (scope: string, limit = 100) =>
+      rpc<DeletedDoc[]>("list_deleted", { p_scope: scope, p_limit: limit }),
+    /** The owner drops what a deleted doc's restore would come from, for good. */
+    purgeDeleted: (scope: string, id: string) =>
+      rpc<null>("purge_deleted", { p_scope: scope, p_id: id }),
+    activity: (scope: string, limit = 50) =>
+      rpc<ActivityEntry[]>("activity", { p_scope: scope, p_limit: limit }),
 
     /** The engine's view of one scope. */
     remote(scope: string): Remote {

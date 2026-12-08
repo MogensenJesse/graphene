@@ -1,6 +1,6 @@
 -- server/tests/share.test.sql
--- Tests of sharing (migrations 008 and 009: invitations, members, leaving, stopping, the limit on invitation mails). Run it, like
--- sync.test.sql, on a Neon BRANCH of the project that has migrations 001 to 009, never on main by hand:
+-- Tests of sharing (migrations 008, 009 and 010: invitations, members, leaving, stopping, the limit on invitation mails). Run it, like
+-- sync.test.sql, on a Neon BRANCH of the project that has migrations 001 to 010, never on main by hand:
 --
 --   psql "$BRANCH_CONNECTION_STRING" -v ON_ERROR_STOP=1 -f server/tests/share.test.sql
 --
@@ -172,7 +172,7 @@ begin
   perform pg_temp.expect_error('PT402', format('select public.push(%L, %L::jsonb)', v_share, '[]'));
   update sync.profiles set tier = 'paid' where user_id = 'test-ben';
   update sync.profiles set tier = 'free' where user_id = 'test-ann';
-  perform pg_temp.expect_error('PT402', format('select public.pull(%L)', v_share)); -- the owner's plan keeps the share alive
+  perform pg_temp.expect_error('PT411', format('select public.pull(%L)', v_share)); -- the owner's plan keeps the share alive (PT411 since 010; for the owner it is PT402)
   update sync.profiles set tier = 'paid' where user_id = 'test-ann';
   perform public.pull(v_share);
 

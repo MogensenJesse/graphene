@@ -20,6 +20,7 @@ import {
   restoreFolderDir,
   writeFolderOrder,
 } from "../lib/storage";
+import { folderMoved } from "../lib/sync/service";
 import type { Folder, Item } from "../types";
 import { useListRef } from "./useListRef";
 
@@ -114,6 +115,7 @@ export function useFolders(
             setFolders((prev) => movedFolders(prev, id, newId));
             if (hasRanks(foldersRef.current)) saveOrder();
             onRenameFolder?.(id, newId);
+            void folderMoved(vaultPath, id, newId).catch(() => {}); // a shared folder keeps its share
           },
           (err) =>
             reportError(
@@ -222,6 +224,7 @@ export function useFolders(
             // The moved folder loses its rank, so the file is written even when it was the only one
             if (hadRanks || hasRanks(foldersRef.current)) saveOrder();
             onRenameFolder?.(id, newId);
+            void folderMoved(vaultPath, id, newId).catch(() => {}); // a shared folder keeps its share
           },
           (err) =>
             reportError(

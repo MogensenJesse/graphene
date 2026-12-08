@@ -308,3 +308,76 @@ test("head asks for the vault's newest seq and nothing else", async () => {
     p_scope: "scope-1",
   });
 });
+
+test("the sharing calls use the server's names and arguments, and PT410 and PT411 are told apart", async () => {
+  const answers: Response[] = [];
+  for (let i = 0; i < 14; i++) answers.push(reply(i === 4 ? [] : "", 204));
+  const s = scripted(...answers);
+  const api = createApi(s.http, tokenOf().token, () => {});
+  const sent = (n: number) => ({
+    name: s.calls[n].url.slice(s.calls[n].url.lastIndexOf("/") + 1),
+    args: JSON.parse(s.calls[n].init?.body ?? "{}"),
+  });
+  await api.createShare("Plans");
+  await api.invite("sc", "a@b.c");
+  await api.cancelInvite("inv");
+  await api.acceptInvite("inv");
+  await api.listInvites();
+  await api.declineInvite("inv");
+  await api.listMembers("sc");
+  await api.removeMember("sc", "u2");
+  await api.leaveShare("sc");
+  await api.stopSharing("sc");
+  await api.listDeleted("sc", 10);
+  await api.purgeDeleted("sc", "n1");
+  await api.activity("sc", 20);
+  assert.deepEqual(sent(0), {
+    name: "create_share",
+    args: { p_name: "Plans" },
+  });
+  assert.deepEqual(sent(1), {
+    name: "invite",
+    args: { p_scope: "sc", p_email: "a@b.c" },
+  });
+  assert.deepEqual(sent(2), { name: "cancel_invite", args: { p_id: "inv" } });
+  assert.deepEqual(sent(3), { name: "accept_invite", args: { p_id: "inv" } });
+  assert.equal(sent(4).name, "list_invites");
+  assert.deepEqual(sent(5), { name: "decline_invite", args: { p_id: "inv" } });
+  assert.deepEqual(sent(6), { name: "list_members", args: { p_scope: "sc" } });
+  assert.deepEqual(sent(7), {
+    name: "remove_member",
+    args: { p_scope: "sc", p_user: "u2" },
+  });
+  assert.deepEqual(sent(8), { name: "leave_share", args: { p_scope: "sc" } });
+  assert.deepEqual(sent(9), { name: "stop_sharing", args: { p_scope: "sc" } });
+  assert.deepEqual(sent(10), {
+    name: "list_deleted",
+    args: { p_scope: "sc", p_limit: 10 },
+  });
+  assert.deepEqual(sent(11), {
+    name: "purge_deleted",
+    args: { p_scope: "sc", p_id: "n1" },
+  });
+  assert.deepEqual(sent(12), {
+    name: "activity",
+    args: { p_scope: "sc", p_limit: 20 },
+  });
+
+  const refused = scripted(
+    reply({ code: "PT410", message: "not in this share" }, 410),
+    reply({ code: "PT411", message: "the owner's plan ended" }, 411),
+  );
+  const other = createApi(refused.http, tokenOf().token, () => {});
+  const gone = await other
+    .remote("sc")
+    .head()
+    .catch((e) => e);
+  assert.equal(gone.notInShare, true);
+  assert.equal(gone.shareClosed, false);
+  const closed = await other
+    .remote("sc")
+    .head()
+    .catch((e) => e);
+  assert.equal(closed.shareClosed, true);
+  assert.equal(closed.notInShare, false);
+});

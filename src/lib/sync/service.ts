@@ -14,7 +14,13 @@ import { VaultMissingError } from "../vaultRoot";
 import { api, getSession, leave } from "./account";
 import { SyncIncomplete, syncVault } from "./engine";
 import { dirOf } from "./folderIds";
-import { ApiError, type Invitation, type ScopeInfo } from "./neonApi";
+import {
+  type ActivityEntry,
+  ApiError,
+  type DeletedDoc,
+  type Invitation,
+  type ScopeInfo,
+} from "./neonApi";
 import { AuthError, SessionExpired } from "./neonAuth";
 import {
   checkMount,
@@ -799,6 +805,36 @@ export async function stopSharing(vault: string, scope: string) {
   }
   await detachShare(vault, scope);
 }
+
+/** What was deleted in a share and can be had back, newest first. */
+export const shareTrash = (scope: string): Promise<DeletedDoc[]> =>
+  api().listDeleted(scope);
+
+/** The newest changes in a share, newest first. */
+export const shareActivity = (scope: string): Promise<ActivityEntry[]> =>
+  api().activity(scope);
+
+/**
+ * Puts a deleted note or list back into its share: its last text is pushed as a new revision on top of the deletion, and every device
+ * gets it with its next sync (the next one here too: a restore changes nothing in the vault by itself).
+ */
+export async function restoreDeleted(scope: string, doc: DeletedDoc) {
+  const remote = api().remote(scope);
+  const payload = await remote.getRev(doc.id, doc.from_rev);
+  if (payload === null || payload === "")
+    throw new ShareError("The server no longer has the text of that one.");
+  const { conflicts } = await remote.push([
+    { id: doc.id, kind: doc.kind, base_rev: doc.rev, payload, deleted: false },
+  ]);
+  if (conflicts.length > 0)
+    throw new ShareError(
+      "Someone changed it just now. Look at the list again and try again.",
+    );
+}
+
+/** The owner empties one item of a share's trash for good. */
+export const purgeDeleted = (scope: string, id: string) =>
+  api().purgeDeleted(scope, id);
 
 /**
  * The app renamed or moved the folder `from` to `to`: a share's folder follows it. (A rename by another program cannot be told; the

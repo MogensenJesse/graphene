@@ -9,10 +9,10 @@ Data API. Design and decisions: [docs/plans/03-cloud-sync-and-collaboration.md](
 then apply the same file to `main`. The tables live in the `sync` schema, which the Data API does not expose; the app only calls the
 functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete_account`, `list_scopes`, `pull`, `push`, `get_rev`,
 `list_revs`, `missing_blobs`, `put_blob`, `get_blob`, `collect_blobs`, `head`, and since 008 `create_share`, `invite`, `sent_invite`, `cancel_invite`,
-`list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
+`list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`, and since 010 `list_deleted`, `purge_deleted`, `activity`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails, 2026-12-07). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails, 2026-12-07). 010 (shared trash, activity and PT411) is written and tried on a branch, **not applied to `main`**. **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
 
@@ -30,8 +30,8 @@ members with their addresses and the open invitations; an editor gets the names 
 **Both pay.** `require_member`, which every call about a scope makes, now also refuses (PT402) a caller whose own plan is not paid, so a member
 needs a plan to sync a share and to accept an invitation, and the owner's plan keeps it alive. For a vault nothing changes (the caller is
 the owner). Leaving, declining, cancelling, removing and stopping need no plan. The owner pays for the storage of a share (the docs count on
-the owner's profile, as `push` already did), a member's profile is not charged. A lapsed owner still answers PT402 to the members; D7 will
-make it PT411.
+the owner's profile, as `push` already did), a member's profile is not charged. A lapsed owner answers PT402 to the members in 008; since 010 it
+is PT411 (below).
 
 **PT410.** A member who was removed, who left, or whose share was stopped gets PT410 from every call about the share (`pull`, `push`, `head`,
 `list_members`, `leave_share`...), so the app can turn the folder into a plain local copy. `sync.gone_members` keeps the mark for 30 days
@@ -70,6 +70,31 @@ the Data API as the test account `delivered@resend.dev` (signed in by the real f
 a scope that is not there PT403, `sent_invite` PT404, and `ensure_profile` and `list_scopes` as before. The very first call after the cache refresh, `ensure_profile`,
 answered PT401 once; the same call 4 more times, with a new sign-in, was fine, so it was taken for the Data API warming up; if a sign-in ever shows "signed out" right
 after a Data API settings change, that is the likely cause. Not done: the website's mail functions are written (in the website's repository, branch `claude/mail-functions`) but not deployed, and nothing in the app.
+
+## Shared trash, activity, and the owner's plan ending (migration 010, plan 04 D5, D6, D7)
+
+**D7, PT411.** In 008 a member of a share whose owner had gone back to the free plan got PT402, "sync is a paid feature", the same as for a member whose
+own plan ended, and the app could not tell them apart. `require_member` now answers PT411 to every caller of the share but the owner, whose own plan it
+is (PT402 as before). `accept_invite` says PT411 too when the owner of the share lapsed, and leaves the invitation open. A member's own plan is
+still PT402, and the mount stays (the app waits until they pay). Leaving, removing and stopping need no plan, so a lapsed owner can still end the share
+and a member can still leave it. The app takes PT411 like PT410: the device lets go of the share, and the folder or list is the member's own.
+
+**D5, shared trash.** A delete in a share is a tombstone, and `push` keeps the last live revision of it in `sync.doc_revs` (005): that is what `list_deleted` lists
+(notes and lists, newest deletion first, 1 to 200, with the title, who deleted it as the part of the address before the @, and two numbers: `rev`, the
+tombstone's revision, and `from_rev`, the revision whose text `get_rev` gives). There is **no `restore` function**: the app pushes that text with the tombstone's
+`rev` as the base, so the quota, the push limits and the seq numbers are the ones every push has. `purge_deleted(scope, id)` is for the owner only (PT403 for an editor): it
+drops the kept revision, the tombstone stays (a device that has not synced yet must still find the doc deleted), the space goes back to the owner's count, and doing it twice
+changes nothing. A doc that is not deleted is PT404.
+
+**D6, activity.** `activity(scope, limit)` is the newest changes of a share's notes and lists, newest first (1 to 200, 50 when not given): each doc once for its current state
+(created if it is revision 1, edited, or deleted) and once for each earlier revision the server still keeps, with the title (a deleted note's is from its last live revision) and
+who, as the part of the address before the @. A note that is saved often is in it often; the app folds the runs of one person together. Two indexes (`docs_by_time`,
+`doc_revs_by_time`) keep it from reading a whole share. A payload is not trusted to be JSON, so the title comes from `sync.title_of`, which gives null for one that is not.
+
+**Tried** on `scratch-p3-collect` (001 to 009 first) with `tests/share_trash.test.sql` (new: the trash, a restore by push, purge and the owner's count, activity and its limits,
+PT411 on every call of a share, the owner's PT402, an invitation to a lapsed owner, a member's own plan, leaving and stopping when the owner lapsed, and who may call the three) and
+`tests/share.test.sql` (one assertion changed: the member's call when the owner lapsed is PT411). Both passed. `tests/sync.test.sql` was not run again: 010 changes
+`require_member` only for a caller who is not the owner. **Not applied to `main`:** the owner has not said go.
 
 ## Unused images (migration 007, plan 05 P3)
 
@@ -250,9 +275,9 @@ Neon Auth, measured 2026-12-02 with `delivered@resend.dev` (Resend's sink; nothi
 
 ## Tests
 
-`tests/share.test.sql` is the same kind of file for sharing (migration 008): run it on a branch that has 001 to 008, the same way, with its four helper
+`tests/share.test.sql` is the same kind of file for sharing (migrations 008 and 009): run it on a branch that has 001 to 010, the same way, with its four helper
 functions and the `do` block as separate statements. It was run through the Neon tools on 2026-12-07 and passed; `tests/sync.test.sql` passed on the same
-branch afterwards.
+branch afterwards. `tests/share_trash.test.sql` is the same for 010 (the shared trash, activity and PT411; three helper functions and the `do` block).
 
 `tests/sync.test.sql` runs the functions as made-up users (it sets the same `request.jwt.claims` the Data API sets) and removes what it made.
 Run it on a **branch**, never by hand on `main`: make a branch of the project, apply the migrations to it, then run the file with
