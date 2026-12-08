@@ -15,7 +15,7 @@ import {
   serializeTasks,
 } from "../taskStore";
 import { syncVault } from "./engine";
-import { FakeIo } from "./fakeIo";
+import { addDirs, edit, type FakeIo, move, PartIo, pathOf } from "./fakeIo";
 import { FakeServer } from "./fakeServer";
 import {
   checkMount,
@@ -39,22 +39,6 @@ import { createVaultStore, VaultLooksWiped } from "./vaultStore";
 
 const V = "/v";
 const T0 = "2026-01-01T00:00:00.000Z";
-
-/**
- * The in-memory vault, with what the real scan (vaultIoTauri) gives and the fake does not: a trashed note's remembered folder, and no
- * trashed note whose id is live (decided on the whole disk, before any view hides part of it).
- */
-class PartIo extends FakeIo {
-  override async scan() {
-    const s = await super.scan();
-    const live = new Set(s.notes.filter((n) => !n.trashed).map((n) => n.id));
-    s.notes = s.notes.filter((n) => !(n.trashed && live.has(n.id)));
-    for (const n of s.notes)
-      if (n.trashed)
-        n.folderId = parseNoteFile(this.files.get(n.path)?.text ?? "").folderId;
-    return s;
-  }
-}
 
 // Ids for conflict copies and for notes that become new notes: one counter for every device, as real ids are unique everywhere
 let fresh = 0;
@@ -163,54 +147,10 @@ async function settle(devs: Device[], after: (d: Device) => void = () => {}) {
 const file = (id: string, dir = "", title = `Note ${id}`) =>
   `${dir ? `${dir}/` : ""}${itemFileName({ id, title } as never)}`;
 
-const addDirs = (io: FakeIo, dir: string) => {
-  for (
-    let at = dir;
-    at;
-    at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
-  )
-    io.folderList.add(at);
-};
-
 const putNote = (io: FakeIo, id: string, dir = "", over = {}) => {
   addDirs(io, dir);
   return io.note(id, over, dir);
 };
-
-const pathOf = (io: FakeIo, id: string) =>
-  // the live file first: the app's scan hides a trashed note whose id is live, so a person never picks the trashed one
-  [...io.files.keys()]
-    .sort(
-      (a, b) =>
-        Number(a.startsWith(".trash/")) - Number(b.startsWith(".trash/")),
-    )
-    .find((p) => p.endsWith(`-${id}.md`));
-
-/** Moves a note's file to another folder, as the app does: the same note, a new path. */
-function move(io: FakeIo, id: string, to: string) {
-  const from = pathOf(io, id);
-  assert.ok(from, `no file for ${id}`);
-  const item = parseNoteFile(io.files.get(from)?.text ?? "");
-  io.files.delete(from);
-  addDirs(io, to);
-  io.note(
-    id,
-    {
-      title: item.title,
-      body: item.body,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-    },
-    to,
-  );
-}
-
-function edit(io: FakeIo, id: string, line: string) {
-  const path = pathOf(io, id);
-  assert.ok(path, `no file for ${id}`);
-  const item = parseNoteFile(io.files.get(path)?.text ?? "");
-  io.put(path, serializeItem({ ...item, body: `${item.body}\n${line}` }));
-}
 
 const liveNotes = (s: FakeServer) =>
   [...s.docs.values()]

@@ -1,6 +1,7 @@
 // src/lib/sync/fakeIo.ts
 // A vault in memory behind VaultIo, for the tests. Not part of the app.
-import { serializeItem } from "../fileFormat";
+import assert from "node:assert/strict";
+import { parseNoteFile, serializeItem } from "../fileFormat";
 import { itemFileName } from "../itemPaths";
 import type { TaskFs } from "../taskFiles";
 import type { itemToPayload } from "./payload";
@@ -61,7 +62,9 @@ export class FakeIo implements VaultIo {
     const notes: NoteFile[] = [];
     for (const [path, f] of this.files) {
       if (!path.endsWith(".md")) continue;
-      const id = /-([A-Za-z0-9_]+)\.md$/.exec(path)?.[1];
+      // the id is in the front matter, as the real scan reads it: a nanoid can hold "-", which the file name cannot tell from the title
+      const id =
+        parseNoteFile(f.text).id || /-([A-Za-z0-9_]+)\.md$/.exec(path)?.[1];
       if (!id) continue;
       const trashed = path.startsWith(".trash/");
       const dir = path.includes("/")
@@ -176,4 +179,64 @@ export class FakeIo implements VaultIo {
   async writeState(t: string) {
     this.state = t;
   }
+}
+
+/**
+ * The in-memory vault, with what the real scan (vaultIoTauri) gives and the fake does not: a trashed note's remembered folder, and no
+ * trashed note whose id is live (decided on the whole disk, before any view hides part of it).
+ */
+export class PartIo extends FakeIo {
+  override async scan() {
+    const s = await super.scan();
+    const live = new Set(s.notes.filter((n) => !n.trashed).map((n) => n.id));
+    s.notes = s.notes.filter((n) => !(n.trashed && live.has(n.id)));
+    for (const n of s.notes)
+      if (n.trashed)
+        n.folderId = parseNoteFile(this.files.get(n.path)?.text ?? "").folderId;
+    return s;
+  }
+}
+
+export const addDirs = (io: FakeIo, dir: string) => {
+  for (
+    let at = dir;
+    at;
+    at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
+  )
+    io.folderList.add(at);
+};
+
+export const pathOf = (io: FakeIo, id: string) =>
+  // the live file first: the app's scan hides a trashed note whose id is live, so a person never picks the trashed one
+  [...io.files.keys()]
+    .sort(
+      (a, b) =>
+        Number(a.startsWith(".trash/")) - Number(b.startsWith(".trash/")),
+    )
+    .find((p) => p.endsWith(`-${id}.md`));
+
+/** Moves a note's file to another folder, as the app does: the same note, a new path. */
+export function move(io: FakeIo, id: string, to: string) {
+  const from = pathOf(io, id);
+  assert.ok(from, `no file for ${id}`);
+  const item = parseNoteFile(io.files.get(from)?.text ?? "");
+  io.files.delete(from);
+  addDirs(io, to);
+  io.note(
+    id,
+    {
+      title: item.title,
+      body: item.body,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+    },
+    to,
+  );
+}
+
+export function edit(io: FakeIo, id: string, line: string) {
+  const path = pathOf(io, id);
+  assert.ok(path, `no file for ${id}`);
+  const item = parseNoteFile(io.files.get(path)?.text ?? "");
+  io.put(path, serializeItem({ ...item, body: `${item.body}\n${line}` }));
 }
