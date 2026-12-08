@@ -535,12 +535,11 @@ export function createVaultStore(
   };
 }
 
-/** The saved sync state of a vault, or null when there is none (or it is not a state). */
-export async function loadSyncState(io: VaultIo): Promise<SyncState | null> {
+/** A sync state from its text, or null when it is not one. */
+export function parseSyncState(text: string): SyncState | null {
   try {
-    const text = await io.readState();
-    if (text === null) return null;
-    const v = JSON.parse(text) as Partial<SyncState>;
+    const v = JSON.parse(text) as Partial<SyncState> | null;
+    if (typeof v !== "object" || v === null) return null;
     if (
       typeof v.scope !== "string" ||
       typeof v.cursor !== "number" ||
@@ -563,6 +562,16 @@ export async function loadSyncState(io: VaultIo): Promise<SyncState | null> {
       ...(folders ? { folders } : {}),
       ...(limbo ? { limbo } : {}),
     };
+  } catch {
+    return null;
+  }
+}
+
+/** The saved sync state of a vault, or null when there is none (or it is not a state). */
+export async function loadSyncState(io: VaultIo): Promise<SyncState | null> {
+  try {
+    const text = await io.readState();
+    return text === null ? null : parseSyncState(text);
   } catch {
     return null;
   }

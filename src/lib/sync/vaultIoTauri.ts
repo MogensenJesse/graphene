@@ -35,6 +35,7 @@ import { tauriTaskFs } from "../taskFsTauri";
 import { requireRoot } from "../vaultRoot";
 import { readBodies } from "../vaultScan";
 import { fromBase64, toBase64 } from "./base64";
+import type { ShareDisk } from "./shares";
 import type { NoteFile, VaultIo } from "./vaultStore";
 
 /**
@@ -52,6 +53,7 @@ async function dropIfEmpty(trashed: string | null): Promise<void> {
 
 const STATE_DIR = ".graphene";
 const STATE_FILE = "sync.json";
+const SHARES_DIR = "shares"; // under STATE_DIR: one file per share (shares.ts)
 const TRASH = ".trash"; // where lib/storage keeps trashed notes
 const IMAGE_NAME = /^[\w-]{1,64}\.\w{1,8}$/;
 
@@ -214,6 +216,45 @@ export function vaultIoTauri(vault: string): VaultIo {
       await mkdir(joinPath(vault, STATE_DIR), { recursive: true });
       await writeAtomic(tauriFs, statePath, text);
     },
+  };
+}
+
+/** The files that say which folders and task lists of the vault are shares on this device (shares.ts). */
+export function shareDiskTauri(vault: string): ShareDisk {
+  const dir = joinPath(vault, STATE_DIR, SHARES_DIR);
+  const file = (scope: string) => joinPath(dir, `${scope}.json`);
+  return {
+    async list() {
+      try {
+        return (await readDir(dir))
+          .filter((e) => e.isFile && e.name.endsWith(".json"))
+          .map((e) => e.name.slice(0, -".json".length));
+      } catch {
+        return []; // no folder yet: no share
+      }
+    },
+    async read(scope) {
+      try {
+        return await readTextFile(file(scope));
+      } catch {
+        if (await exists(file(scope)))
+          throw new Error("a share's file cannot be read");
+        return null;
+      }
+    },
+    async write(scope, text) {
+      await requireRoot(vault);
+      await mkdir(dir, { recursive: true });
+      await writeAtomic(tauriFs, file(scope), text);
+    },
+    async remove(scope) {
+      try {
+        await remove(file(scope));
+      } catch {
+        // already gone
+      }
+    },
+    makeFolder: (path) => createFolderDir(vault, asFolder({ id: path })),
   };
 }
 

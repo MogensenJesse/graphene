@@ -41,15 +41,19 @@ vi.mock("./account", () => ({
     },
   }),
 }));
-vi.mock("./vaultIoTauri", () => ({
-  vaultIoTauri: (v: string) => {
+vi.mock("./vaultIoTauri", () => {
+  const ioOf = (v: string) => {
     if (!h.ios.has(v)) h.ios.set(v, new FakeIo());
-    return h.ios.get(v);
-  },
-  clearSyncState: async (v: string) => {
-    (h.ios.get(v) as FakeIo).state = null;
-  },
-}));
+    return h.ios.get(v) as FakeIo;
+  };
+  return {
+    vaultIoTauri: ioOf,
+    shareDiskTauri: (v: string) => ioOf(v).shareDisk,
+    clearSyncState: async (v: string) => {
+      ioOf(v).state = null;
+    },
+  };
+});
 
 const { ApiError } = await import("./neonApi");
 const service = await import("./service");

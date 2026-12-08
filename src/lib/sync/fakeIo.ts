@@ -4,6 +4,7 @@ import { serializeItem } from "../fileFormat";
 import { itemFileName } from "../itemPaths";
 import type { TaskFs } from "../taskFiles";
 import type { itemToPayload } from "./payload";
+import type { ShareDisk } from "./shares";
 import type { NoteFile, VaultIo } from "./vaultStore";
 
 export class FakeIo implements VaultIo {
@@ -17,6 +18,22 @@ export class FakeIo implements VaultIo {
   images = new Map<string, string>();
   state: string | null = null;
   clock = 1;
+  /** The share records (shares.ts) by scope, and the disk side that reads them. */
+  shareFiles = new Map<string, string>();
+  shareDisk: ShareDisk = {
+    list: async () => [...this.shareFiles.keys()],
+    read: async (scope) => this.shareFiles.get(scope) ?? null,
+    write: async (scope, text) => void this.shareFiles.set(scope, text),
+    remove: async (scope) => void this.shareFiles.delete(scope),
+    makeFolder: async (path) => {
+      for (
+        let at = path;
+        at;
+        at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
+      )
+        this.folderList.add(at);
+    },
+  };
 
   put(path: string, text: string) {
     this.files.set(path, { text, mtimeMs: this.clock++ });
