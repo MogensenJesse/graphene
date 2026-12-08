@@ -509,8 +509,8 @@ Done when: the random multi-user run passes at 2,000 runs like the single-user o
      a folder and a list shared and joined, notes both ways, a removed member, the owner's plan ending, a member's own plan ending, stopping, leaving, a folder renamed by the
      app or by another program, another account on the device, refused names, a share that cannot be written down, the shared trash, deleting the account. 13 removals of
      a protection in `service.ts` were each caught by a test.
-   - **Not done:** the random multi-user run *through the service* (the plan asks for 2,000 runs of it; only the partition-level random run of the spike exists, and that is
-     what covers notes moving in and out so far), and any run in the real app, on Windows or on the phone.
+   - **Done 2026-12-08 (`b0e854f`):** the random multi-user run through the service passes at 2,000 seeds (the plan asked for 2,000 runs of it; only the partition-level random run of the spike exists, and that is
+     what covered notes moving in and out before), and a run in the real app: done the same day on Windows and on the phone (plan 05, item 3).
    - **Known limits:** the kind of a share (folder or list) is not stored on the server, so it is read from what the share holds (a list's doc); a list share that is accepted
      before its owner has synced the list once reads as a folder share. A shared folder that another program renames stops its share's sync (`MountMissing`) and its notes
      show up in the person's own scope as well until the folder is put back. A share that was set up on one device needs "Set up here" on each other device.
@@ -590,7 +590,7 @@ member's notes are intact, and the personal scope picks up each detached folder 
 Built: migration 010 makes `require_member` answer PT411 to every caller of the share but the owner (whose own plan it is: PT402 as before), and `accept_invite` answers PT411 for a lapsed owner and leaves the
 invitation open. In the app a share's PT410 or PT411 removes the record (`detachShare`), the folder or list becomes the person's own, and the next pass uploads it to their personal scope; they get one
 notice that says whose plan ended (`letGoNotice`, carried to the pass after the let-go so the status does not lose it). A member whose own plan ended (PT402) keeps the mount, and so does the owner.
-Tested in `serviceShares.test.ts` ("when the owner's plan ends ...", "a member whose own plan ended ...") and in `server/tests/share_trash.test.sql`. **Not done:** the random run in which the owner's plan flips mid-run.
+Tested in `serviceShares.test.ts` ("when the owner's plan ends ...", "a member whose own plan ended ...") and in `server/tests/share_trash.test.sql`. The random run in which a plan flips mid-run is in `serviceShares.test.ts` (2026-12-08), and a live PT411 was tried on a phone: it let go of the share.
 
 ## Order and size
 
