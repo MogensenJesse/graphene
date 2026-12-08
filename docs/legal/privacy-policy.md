@@ -1,6 +1,6 @@
 # Graphene privacy policy
 
-*Last updated: 3 December 2026*
+*Last updated: 8 December 2026*
 
 ## 1. Who we are, and the short version
 
@@ -32,6 +32,8 @@ asked for, your browser's type). The website sets no cookies and uses no analyti
 | Older versions of each note (the newest 30, and always at least the newest 5) | So that two devices can merge edits, so that changes are not lost, and so that you can look back at an older version in the app and restore it | Neon (database) |
 | Your plan (free or paid) and how much storage you use | To apply the plan and its limits | Neon (database) |
 | How many changes your devices sent in the last minute | To keep one account from overloading the service | Neon (database) |
+| The email address you type into an invitation, and whether the invitation is open, accepted, declined or cancelled | To send the invitation, and to show the person who made it which invitations are still open | Neon (database); the email goes through Vercel and Resend |
+| When you share a folder or list: the part of your email address before the @ | So that the other people in the share can see who is in it and who made a change; the owner of the share also sees each member's full address | Neon (database) |
 
 **Our legal grounds.** We handle this data because it is needed to provide the service you asked for (GDPR article 6(1)(b): signing you
 in and keeping your vaults in step), and, for the limits and the checks that protect the service from abuse and overload, because we have
@@ -44,8 +46,8 @@ only to run the service for you.
 ## 3. Who handles it for us (processors)
 
 - **Neon** (database and sign-in), region AWS Frankfurt (EU).
-- **Resend** sends the sign-in code email from our sending domain. It sees your email address and the message.
-- **Vercel** hosts the website.
+- **Resend** sends the sign-in code email and the invitation email from our sending domain. It sees the email address (yours, or the invited person's) and the message.
+- **Vercel** hosts the website, and two small functions that pass the sign-in code email and the invitation email on to Resend. While they do, Vercel handles the email address and the message, the sign-in code included, and, for an invitation, your short-lived sign-in token, which the function hands on to the database to check that the invitation is yours. Our functions do not keep or log any of it.
 - **GitHub** hosts the downloads and the update check.
 
 Each of them handles the data on our behalf, under its own terms and privacy policy, and only to provide its service to us. These are US
@@ -54,7 +56,7 @@ contractual clauses: each provider's own terms say which.
 
 ## 4. What we do not do
 
-We do not sell your data, show ads, build profiles, or send you marketing. The only emails are the sign-in codes you ask for.
+We do not sell your data, show ads, build profiles, or send you marketing. The only emails are the sign-in codes you ask for, and invitations to share a folder or list: a person with an account sends one to an address they choose, and each invitation is mailed at most twice.
 
 ## 5. How long we keep it
 
@@ -65,6 +67,7 @@ We do not sell your data, show ads, build profiles, or send you marketing. The o
 - When you delete your account, your vaults, your email address and your session are deleted. The database provider keeps the history of
   its changes for **6 hours** (its "restore window"), so a copy can remain there for up to 6 hours after you delete something, and then
   it is gone. We keep no other backups of the server.
+- An invitation (the address, and whether it is open, accepted, declined or cancelled) is kept for 30 days, and removed the next time anyone makes an invitation.
 - Your notes on your own devices are never touched by any of this.
 
 ## 6. Your rights
