@@ -1,6 +1,6 @@
 // src/components/settings/AboutPanel.tsx
-import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Updater } from "../../hooks/useUpdater";
+import { openLink } from "../../lib/openLink";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { RELEASES_PAGE } from "../../lib/releaseNotes";
 import Button from "../ui/Button";
@@ -77,7 +77,7 @@ function AboutPanel({ updater, onShowUpdate }: AboutPanelProps) {
           <Button
             variant="link"
             className="settings__control"
-            onClick={() => openUrl(RELEASES_PAGE).catch(console.error)}
+            onClick={() => openLink(RELEASES_PAGE)}
           >
             View on GitHub
           </Button>

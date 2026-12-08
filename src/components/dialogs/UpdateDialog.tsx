@@ -1,9 +1,9 @@
 // src/components/dialogs/UpdateDialog.tsx
-import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Update } from "@tauri-apps/plugin-updater";
 import ReactMarkdown from "react-markdown";
 import type { UpdateStatus } from "../../hooks/useUpdater";
 import { MARKDOWN_COMPONENTS, REMARK_PLUGINS } from "../../lib/markdown";
+import { openLink } from "../../lib/openLink";
 import { RELEASES_PAGE, type ReleaseNote } from "../../lib/releaseNotes";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
@@ -112,7 +112,7 @@ function UpdateDialog({
             <Button
               variant="link"
               className="update-dialog__link"
-              onClick={() => openUrl(RELEASES_PAGE).catch(console.error)}
+              onClick={() => openLink(RELEASES_PAGE)}
             >
               Download it from GitHub
             </Button>

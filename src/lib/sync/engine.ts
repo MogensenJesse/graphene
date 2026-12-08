@@ -5,6 +5,7 @@
 //   - Pushing sends the revision the device last saw; the server refuses a stale one, and the next round pulls the newer revision and
 //     merges (so a push that lost a race, or whose answer was lost, repairs itself).
 //   - A delete wins over an edit, but a note edited here and deleted there is kept, in the trash (nothing is destroyed unseen).
+import { fetchPictures } from "./history";
 import { mergeDoc } from "./merge";
 import { trashedPayload } from "./payload";
 import type {
@@ -77,13 +78,8 @@ export async function syncVault(
     }));
 
   /** Brings the images a note needs that this device lacks. */
-  async function fetchImages(kind: DocKind, payload: string) {
-    for (const name of local.imagesIn(kind, payload)) {
-      if (await local.hasImage(name)) continue;
-      const data = await remote.getBlob(name);
-      if (data !== null) await local.writeImage(name, data);
-    }
-  }
+  const fetchImages = (kind: DocKind, payload: string) =>
+    fetchPictures(remote, local, local.imagesIn(kind, payload));
 
   /** Applies one doc from the server; false when it was one this device already has (nothing here changed, so nothing is read again). */
   async function applyRemote(r: RemoteDoc): Promise<boolean> {

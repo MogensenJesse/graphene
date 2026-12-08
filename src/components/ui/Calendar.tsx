@@ -7,7 +7,6 @@ import {
   monthGrid,
   weekStartOf,
 } from "../../lib/calendar";
-import { nextDay } from "../../lib/taskDates";
 import Button from "./Button";
 import { ChevronLeftIcon, ChevronRightIcon } from "./Icon";
 import IconButton from "./IconButton";
@@ -150,7 +149,7 @@ function Calendar({ value, today, onPick }: CalendarProps) {
         <Button
           variant="quiet"
           size="sm"
-          onClick={() => onPick(nextDay(today))}
+          onClick={() => onPick(addDays(today, 1))}
         >
           Tomorrow
         </Button>

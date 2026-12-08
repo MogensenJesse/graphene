@@ -12,9 +12,10 @@ import { useEscape } from "../../hooks/useEscape";
 import { useStable } from "../../hooks/useLatest";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { TasksApi } from "../../hooks/useTasks";
+import { addDays } from "../../lib/calendar";
 import { placeNear } from "../../lib/order";
 import { perfRender } from "../../lib/perf";
-import { longDay, nextDay } from "../../lib/taskDates";
+import { longDay } from "../../lib/taskDates";
 import {
   compareTasks,
   DEFAULT_LIST_ID,
@@ -313,9 +314,9 @@ function TasksPane({
           },
           {
             label: "Tomorrow",
-            checked: task.due === nextDay(today),
+            checked: task.due === addDays(today, 1),
             onSelect: () =>
-              api.updateTask(from, task.id, { due: nextDay(today) }),
+              api.updateTask(from, task.id, { due: addDays(today, 1) }),
           },
           {
             label: "Pick a date…",

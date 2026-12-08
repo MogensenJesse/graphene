@@ -1,8 +1,6 @@
 // src/lib/taskDates.ts
 // How a task's day is written on screen. Days are YYYY-MM-DD strings (see taskStore), compared as calendar days.
-
-const DAY_MS = 86_400_000;
-const utcDay = (date: string) => Date.parse(`${date}T00:00:00Z`);
+import { DAY_MS, utcDay } from "./calendar";
 
 /** "Today", "Tomorrow", "Yesterday", a weekday within the coming week, else "3 Dec" (with the year when it is another one). */
 export function dueLabel(date: string, today: string): string {
@@ -18,11 +16,6 @@ export function dueLabel(date: string, today: string): string {
     month: "short",
     year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
   });
-}
-
-/** The day after `today`. */
-export function nextDay(today: string): string {
-  return new Date(utcDay(today) + DAY_MS).toISOString().slice(0, 10);
 }
 
 /** The heading of My Day: "Friday, 20 November". */
