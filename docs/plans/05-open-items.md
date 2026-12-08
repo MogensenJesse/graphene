@@ -62,11 +62,11 @@ account.
 folder `D:\graphene-website\`). **You:** the wording, and the Resend key as an environment variable on Vercel (set there, never in chat or
 the repo). **Me:** the function, the webhook setting in Neon, and a test with `delivered@resend.dev`. Before anyone else signs in.
 
-**Status (2026-12-07):** both functions (`api/auth-mail`, `api/invite`) and their tests are written, with the mail texts you approved, in the website
-repository on the branch `claude/mail-functions` (local, not pushed, not deployed); the Neon webhook is still off, so sign-in mails still come from Neon.
-**You:** set `RESEND_API_KEY` on Vercel (Production and Preview), connect the Vercel project to the GitHub repository, say OK to pushing the branch,
-approve the privacy-policy wording (the sign-in code now passes through Vercel on its way to Resend), and give the go-ahead to switch the webhook on.
-**Me, after that:** deploy, test with `delivered@resend.dev`, switch the webhook on, watch the first real code. Rollback is one setting (webhook off).
+**Status (2026-12-08):** both functions (`api/auth-mail`, `api/invite`) and their tests are written, with the mail texts you approved, in the website
+repository, and were deployed to production on 2026-12-08 (website `main` `ac6e74a`, after a Preview test), with the privacy-policy wording applied (the policy is dated 8 December 2026). `RESEND_API_KEY` is set on Vercel (Production and Preview). **The Neon Auth webhook is on** (event `send.otp` only, 5-second timeout, URL `https://graphene.jessemogensen.be/api/auth-mail`). First test: a code for `delivered@resend.dev` left through the function with the new subject "Your Graphene sign-in code", Resend marked it delivered, and Neon sent no mail of its own. Not run yet: `api/invite` with a real invitation (it has only been called without a token, which it refuses with 401), and the first code of someone other than you.
+**Left:** a look at the first real code of someone other than you, and at the first real invitation mail (the app's Share dialog with two accounts);
+nothing else waits on you here.
+**Rollback** is one setting (webhook off): Neon's own mail, through the SMTP setting that stays in place, is back at once.
 
 ## 3. Sharing (phase D)
 
@@ -74,16 +74,16 @@ In this order. The website's `api/` function folder is shared with step 2.
 
 1. **D1. Invites and members** [M], migration 008 (005 is C5, 006 is C3, 007 is P3), plus the invite mail from the Vercel function. **The SQL is
    done (2026-12-07, `server/migrations/008_sharing.sql`, `server/tests/share.test.sql`), tried on a branch and applied to `main` on your go-ahead.**
-   The invite mail function is written (website repository, branch `claude/mail-functions`, not deployed; migration 009 limits it to two mails per
-   invitation, tried on a branch and applied to `main` on 2026-12-07); left: deploying it (with step 2) and the app's calls (D3). An account delete
+   The invite mail function is written (website repository, deployed 2026-12-08 with the sign-in function; migration 009 limits it to two mails per
+   invitation, tried on a branch and applied to `main` on 2026-12-07); the app's calls (D3) are built and merged; left: a real invitation through them. An account delete
    with another member in a vault is refused (PT409) and tested. [04 D1]
 2. ~~**The D2 spike: the partition.**~~ Done 2026-12-08: a share is a second view of the same disk, so the engine needs no change (`src/lib/sync/partition.ts`, 2,000 random runs
    pass); what it found for step 3 is in plan 04, D2. [04 D2]
-3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2] **Built 2026-12-08 on the branch `claude/sharing`** (steps 2 to 4 of D2 in plan 04, with
+3. **D2. Mounts** [L], the riskiest piece: one engine run per shared folder, with a random multi-user test at 2,000 runs. [04 D2] **Built 2026-12-08, merged into `main` and pushed the same day** (steps 2 to 4 of D2 in plan 04, with
    a service-level test over two accounts and a cloud that has the server's rules; 13 removals of a protection in `service.ts` each caught). **Left:** the 2,000-run random multi-user test *through the service* and a run in the real app.
-4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7] **Built 2026-12-08 on the branch `claude/sharing`**: migration 010 (shared trash, activity, PT411; tried on the scratch
-   branch, **not applied to `main`**), the Share dialog, the invitations in the Account panel, the "Shared" marks, and the app's calls for 008's functions. **Left, and not mine to do:** your go-ahead to apply 010 to `main` and refresh the Data API's
-   schema cache (then check that a PT411 comes out as HTTP 411); push and merge the branch; deploy `api/invite` with the Resend key (step 2); the privacy-policy wording for the invitation mail. **Left, mine:** a look at the dialog in a real build
+4. **D3. Sharing UI** [M], **D5. Shared trash** [S], **D6. Activity feed** [S], **D7. When a plan ends** [S]. [04 D3, D5 to D7] **Built 2026-12-08, merged into `main` and pushed the same day**: migration 010 (shared trash, activity, PT411; tried on the scratch
+   branch, **applied to `main` on 2026-12-08**), the Share dialog, the invitations in the Account panel, the "Shared" marks, and the app's calls for 008's functions. **Left, and not mine to do:** refresh the Data API's
+   schema cache (then check that a PT411 comes out as HTTP 411; 010 is applied, and the branch is merged and pushed); deploy `api/invite` with the Resend key (step 2); the privacy-policy wording for the invitation mail. **Left, mine:** a look at the dialog in a real build
    (Windows and the phone), "Shared with Anna and 2 others" in a folder's header, and the 2,000-run random test above. The app's call to `api/invite` is allowed in `src-tauri/capabilities/default.json` (`https://graphene.jessemogensen.be/api/invite`).
 
 ## 4. When payments start: what is left of O2

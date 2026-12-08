@@ -57,7 +57,7 @@ Status (2026-12-01): the domain `graphene-mail.jessemogensen.be` is verified at 
 `smtp.resend.com:465` as `Graphene <noreply@graphene-mail.jessemogensen.be>`, the owner's test mail from the Neon console arrived, and a
 sign-in code requested through the real endpoint was delivered by Resend (to `delivered@resend.dev`). The code lives 5 minutes. Not done:
 - Step 3: with a custom SMTP the text stays Neon's default; only the sender changes. The Application Name was set to "Graphene" on
-  2026-12-02, so the subject is now "Your Sign-In Code - Graphene". A new text needs a Neon Auth webhook that sends through Resend
+  2026-12-02, so the subject is now "Your Sign-In Code - Graphene". **Done 2026-12-08:** a Neon Auth webhook (event `send.otp`) posts the code to the Vercel function `api/auth-mail`, which sends the new text through Resend
   itself, which fits with the Vercel `api/` function of D6.
 - Step 4, done 2026-12-02 on the Android emulator: the owner typed their own address, the code mail was delivered per Resend (the owner
   first reported it in the inbox, later that it sat in the spam folder of the new Outlook on Windows 11), and the sign-in worked (Account showed the address, 0 MB of 250 MB, plan Free). Not done: the same on the
@@ -445,7 +445,7 @@ takeable back), an open invitation lives 30 days, the limits are 20 a day per ow
      3 to the same address), only paid owners can invite, and the function sends nothing for an invite older than a few minutes.
   The Vercel project (`graphene-website`) and a download page exist since 2026-12-02 (`D:\graphene-website\`, its own folder); `api/invite` goes into that project.
 
-### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece; the spike (step 1) and steps 2 to 4 are done in code on the branch `claude/sharing` (2026-12-08): not merged, not run in the real app
+### D2. Engine: a share is a mounted folder or task list (L) — the riskiest piece; the spike (step 1) and steps 2 to 4 are done in code (2026-12-08), merged into `main` the same day: not yet checked in the real app
 Today one engine run covers the whole vault [C]. A share needs its own run on its own scope, over only part of the vault.
 1. **Spike (S):** write the partition rules and test them before any UI:
    - A note belongs to the share whose mounted folder contains it, else to the personal scope. The personal run must skip notes and
@@ -492,7 +492,7 @@ Today one engine run covers the whole vault [C]. A share needs its own run on it
    scopes and members with the SQL's rules.
 Done when: the random multi-user run passes at 2,000 runs like the single-user one does, and a note can be moved in and out without loss.
 
-   **Built (2026-12-08, branch `claude/sharing`, not pushed, not merged into `main`):**
+   **Built (2026-12-08, merged into `main` and pushed the same day):**
    - **Step 2.** `service.ts` runs the personal scope (through `personalIo` only when the vault has shares, so a vault without shares runs exactly as it did) and then
      one `syncVault` per share, each with its own status (`getShareStatus`, `subscribeShares`) and its own state in `.graphene/shares/<scope>.json` (`shares.ts`:
      `ShareRecord`, `loadShares`, `saveShare`, `updateShare`). A record holds the mount (`root` or `list`), the name, the role, who invited, the user id of the account it
@@ -515,7 +515,7 @@ Done when: the random multi-user run passes at 2,000 runs like the single-user o
      before its owner has synced the list once reads as a folder share. A shared folder that another program renames stops its share's sync (`MountMissing`) and its notes
      show up in the person's own scope as well until the folder is put back. A share that was set up on one device needs "Set up here" on each other device.
 
-### D3. Sharing UI (M) — built 2026-12-08 on the branch `claude/sharing`; not run in the real app
+### D3. Sharing UI (M) — built 2026-12-08, merged into `main` the same day; not yet checked in the real app
 - A **Share…** entry in a folder's context menu and in a task list's menu opens a dialog: members with roles, an email field to invite,
   **Remove** (owner), **Leave** (editor), **Stop sharing** (owner, with a confirm bar saying that everyone keeps a local copy).
 - An **Invitations** list in the Account panel: accept (asks what to call the folder and which folder it goes in, top level offered) or decline.
@@ -524,7 +524,7 @@ Done when: the random multi-user run passes at 2,000 runs like the single-user o
 - Errors: each PT code has a sentence (not a member any more, owner's plan lapsed).
 Test: component tests for the dialog states, `neonClient.test.ts` for the new calls.
 
-**Built (2026-12-08, branch `claude/sharing`, not merged):** **Share…** (**Sharing…** when it is shared already) in a folder's menu and **Share…** in a list's menu (the sidebar row and the Tasks pane's
+**Built (2026-12-08, merged into `main` the same day):** **Share…** (**Sharing…** when it is shared already) in a folder's menu and **Share…** in a list's menu (the sidebar row and the Tasks pane's
 "…") open `ShareDialog.tsx`: a *People* tab (the members with their roles, an address field that makes the invitation and asks the website to mail it, the open invitations to
 cancel, **Remove** for the owner), a *Deleted* tab (D5), an *Activity* tab (D6), and at the bottom **Stop sharing…** (owner), **Leave…** (member) and, when the share's sync is in error,
 **Keep as my own copy here…**, each with a confirm bar that says what stays. The Account panel has `SharedWithYou.tsx`: the open invitations (accept asks what to call the folder and
@@ -550,7 +550,7 @@ shared with other people can hold text they wrote, which is data too. Tests: `va
 non-boolean), `mcp/vault.test.ts` (a config from before), the MCP server tests with the new key. Not run: an installed MCP bundle from before
 against a config the new build wrote (the old reader takes only `shared`, which is written).
 
-### D5. Shared trash (S) — built 2026-12-08 (migration 010, branch `claude/sharing`; **not applied to `main`**)
+### D5. Shared trash (S) — built 2026-12-08 (migration 010, applied to `main` on 2026-12-08)
 Deleted shared items are tombstones whose last payload is still in `doc_revs` [C]. Add `list_deleted(scope)` and `restore(scope, id)`
 (a push of the last payload as a new revision); the owner can purge. UI: a **Trash** view per share, reusing the Trash list component.
 
@@ -559,7 +559,7 @@ that text with the tombstone's revision as the base (`restoreDeleted`), so the q
 `purge_deleted(scope, id)` is for the owner only and idempotent. The view is the **Deleted** tab of the Share dialog (it does not reuse the Trash list component: the note's text is on the
 server, not in a file). Tried on the scratch branch with `server/tests/share_trash.test.sql`; the app side is in `serviceShares.test.ts`.
 
-### D6. Activity feed (S) — built 2026-12-08 (migration 010, branch `claude/sharing`; **not applied to `main`**)
+### D6. Activity feed (S) — built 2026-12-08 (migration 010, applied to `main` on 2026-12-08)
 `docs.updated_by` and `doc_revs.updated_by` are user ids [C]. Add `activity(scope, limit)` joining the revisions with the profile email,
 and an "Activity" list in the share dialog ("anna@… edited *Plan*, 3 minutes ago"). The "via AI" label from plan 03 is dropped
 (question 8).
@@ -568,7 +568,7 @@ Built: `activity(scope, limit)` lists each doc once for its current state and on
 (not the whole address: a member sees the others by that part only, as in `list_members`). The **Activity** tab folds the runs of one person on one note together
 (`src/lib/sync/activity.ts`, `src/lib/relativeTime.ts`, both with tests). Two indexes keep the call from reading a whole share.
 
-### D7. When a plan ends (S, decision 7) — built 2026-12-08 (migration 010, branch `claude/sharing`; **not applied to `main`**)
+### D7. When a plan ends (S, decision 7) — built 2026-12-08 (migration 010, applied to `main` on 2026-12-08)
 Sync and collaboration are paid by each person. Two cases:
 
 - **The owner's plan ends (Anna).** The share's calls are refused for everyone with a new code `PT411` ("the owner's plan ended"), kept apart

@@ -12,7 +12,7 @@ functions in `public` (`ensure_profile`, `create_vault`, `delete_vault`, `delete
 `list_invites`, `accept_invite`, `decline_invite`, `list_members`, `remove_member`, `leave_share`, `stop_sharing`, and since 010 `list_deleted`, `purge_deleted`, `activity`), each of which checks the caller's sign-in token, the scope's membership and the owner's tier
 (`delete_vault` and `delete_account` only that the caller is the owner, so a free or over-the-limit account can always leave). Only
 `authenticated` may execute them (`PUBLIC` does not). Applied so far: 001 and 002 (2026-12-01), 003 (2026-12-02), 004 (2026-12-02), 005
-and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails, 2026-12-07). 010 (shared trash, activity and PT411) is written and tried on a branch, **not applied to `main`**. **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
+and 006 (2026-12-03), 007 (2026-12-04). 008 (sharing, 2026-12-07). 009 (a limit on invitation mails, 2026-12-07). 010 (shared trash, activity and PT411, 2026-12-08). **After a migration that adds a function the Data API answers 404** ("Could not find the function ... in the schema cache")
 until its schema cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
 `NOTIFY pgrst, 'reload schema'` did not.
 
@@ -94,7 +94,7 @@ who, as the part of the address before the @. A note that is saved often is in i
 **Tried** on `scratch-p3-collect` (001 to 009 first) with `tests/share_trash.test.sql` (new: the trash, a restore by push, purge and the owner's count, activity and its limits,
 PT411 on every call of a share, the owner's PT402, an invitation to a lapsed owner, a member's own plan, leaving and stopping when the owner lapsed, and who may call the three) and
 `tests/share.test.sql` (one assertion changed: the member's call when the owner lapsed is PT411). Both passed. `tests/sync.test.sql` was not run again: 010 changes
-`require_member` only for a caller who is not the owner. **Not applied to `main`:** the owner has not said go.
+`require_member` only for a caller who is not the owner. **Applied to `main` on 2026-12-08** (the owner said go). Checked afterwards with a query of the owner's: the six functions are there (`accept_invite`, `activity`, `list_deleted` and `purge_deleted` in `public`; `require_member` and `title_of` in `sync`), PT411 is in the bodies of `require_member` and `accept_invite`, and none of them can be run by PUBLIC. **Not checked yet:** the bodies against the file, whether the Data API's schema cache has been refreshed (a 404 from `list_deleted` means it has not: `update_data_api` with the same settings), and a live PT411 as HTTP 411 (it needs an accepted invitation, so after the invitation mail is deployed).
 
 ## Unused images (migration 007, plan 05 P3)
 
@@ -301,9 +301,9 @@ statement; setting it from inside a function in a single `run_sql` call gave PT4
   `smtp.resend.com`, port 465, username `resend`, the Resend API key as the password (sending access, limited to the domain; it lives
   only in the Neon console), sender `Graphene <noreply@graphene-mail.jessemogensen.be>`. The domain is verified at Resend with four records
   at Versio (a DKIM TXT, and an MX, a TXT and a CNAME on the `send` and `rsend` names), plus a DMARC TXT
-  `_dmarc.graphene-mail` = `v=DMARC1; p=none;` (monitoring only). The mail text is Neon's default (a custom SMTP only
+  `_dmarc.graphene-mail` = `v=DMARC1; p=none;` (monitoring only). The mail text was Neon's default until 2026-12-08 (a custom SMTP only
   changes the sender); its subject uses the Application Name (Settings > Better Auth > Project Info), and changing the text needs a Neon
-  Auth webhook that sends through Resend. **Do not sign in with made-up addresses any more:** they bounce and hurt the domain's sending
+  Auth webhook that sends through Resend (**done 2026-12-08**: the webhook is on and posts each code to `https://graphene.jessemogensen.be/api/auth-mail`, the website's function; the SMTP setting stays as the fallback when the webhook is off, and the subject is now "Your Graphene sign-in code"). **Do not sign in with made-up addresses any more:** they bounce and hurt the domain's sending
   reputation. Use `delivered@resend.dev` (Resend's test inbox, nothing is delivered anywhere) and read the code from
   `neon_auth.verification` (the value is the base64url SHA-256 of the six digits, then `:` and the tries).
 - The paid flag is `sync.profiles.tier`. While there are no payments it is set by hand:

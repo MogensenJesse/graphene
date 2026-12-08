@@ -37,7 +37,7 @@ analytics, no third-party scripts, fonts or embeds; the minimum age is 16. If on
   business in the terms, the consumer's right to withdraw from a digital service and the out-of-court dispute resolution details. Check
   each with an accountant or lawyer first. Also revisit the cap and whether to insure the liability.
 - **When sharing arrives:** the policy must mention the invitation email (Vercel function, Resend) and what an invited person's address
-  is used for. What the sharing code (branch `claude/sharing`, not merged) keeps, for the wording: the address typed into an invitation is kept in the server's invitation table with its state
+  is used for. What the sharing code (merged into `main` on 2026-12-08, not released) keeps, for the wording: the address typed into an invitation is kept in the server's invitation table with its state
   (open, accepted, declined or cancelled) until the invitation is 30 days old (older ones are swept when anyone makes the next invitation), and the owner of the share sees the open ones in the members list;
   a member sees the others of a share by the part of their address before the @ (members list, activity); the website function gets the sign-in token and the invitation's id, and the mail goes through Resend.
-  The text still has to be written and approved.
+  The text was written and applied on 2026-12-08: the website's policy (dated 8 December 2026) now covers the invitation email, the address and its state, the part before the @, Resend, and Vercel's two functions. **Left for you, not in the policy yet:** a sentence on the legal ground for the address of an invited person who has no account (article 6(1)(f), a legitimate interest, is the likely one; check it), and whether the policy should say that the notes of a shared folder or list are readable by everyone in the share.
