@@ -85,7 +85,7 @@ import type { RestorePlan } from "./lib/folderOps";
 import { leaveGate } from "./lib/leaveGate";
 import { sameItem } from "./lib/mergeScan";
 import { compareFoldersManual } from "./lib/order";
-import { extOf, nativePath } from "./lib/paths";
+import { extOf, fileName, nativePath } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
 import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
 import { readPref, writePref } from "./lib/prefs";
@@ -1027,7 +1027,7 @@ function MainApp({
   const handleDeleteFolder = useCallback(
     (id: string) => {
       // Deleting moves its notes up a level, which takes them out of the share, for everyone in it
-      const name = id.slice(id.lastIndexOf("/") + 1);
+      const name = fileName(id);
       if (holdsShare(shares, id)) {
         reportError(
           `Could not delete the folder "${name}". It is shared, or holds a shared folder, and deleting it would take its notes out of the share for everyone in it. Open Share… and stop sharing or leave first.`,
@@ -1043,10 +1043,7 @@ function MainApp({
             );
         },
         (err) =>
-          reportError(
-            `Could not delete the folder "${id.slice(id.lastIndexOf("/") + 1)}"`,
-            err,
-          ),
+          reportError(`Could not delete the folder "${fileName(id)}"`, err),
       );
     },
     [
@@ -1066,10 +1063,7 @@ function MainApp({
       loadBodies(idsInFolder(id)).then(
         () => moveFolder(id, parentId),
         (err) =>
-          reportError(
-            `Could not move the folder "${id.slice(id.lastIndexOf("/") + 1)}"`,
-            err,
-          ),
+          reportError(`Could not move the folder "${fileName(id)}"`, err),
       );
     },
     [moveFolder, loadBodies, idsInFolder],
@@ -1080,10 +1074,7 @@ function MainApp({
       loadBodies(idsInFolder(id)).then(
         () => updateFolder(id, name),
         (err) =>
-          reportError(
-            `Could not rename the folder "${id.slice(id.lastIndexOf("/") + 1)}"`,
-            err,
-          ),
+          reportError(`Could not rename the folder "${fileName(id)}"`, err),
       );
     },
     [updateFolder, loadBodies, idsInFolder],

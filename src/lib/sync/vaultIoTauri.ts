@@ -18,7 +18,7 @@ import { type AtomicFs, writeAtomic } from "../atomicWrite";
 import { ATTACH_DIR } from "../attachments";
 import { serializeItem } from "../fileFormat";
 import { itemFileName, itemFilePath } from "../itemPaths";
-import { joinPath, relativePath } from "../paths";
+import { fileName, joinPath, relativePath } from "../paths";
 import {
   createFolderDir,
   deleteFolderDir,
@@ -62,7 +62,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const asFolder = (f: { id: string; order?: number }): Folder => ({
   id: f.id,
-  name: f.id.slice(f.id.lastIndexOf("/") + 1),
+  name: fileName(f.id),
   parentId: null,
   createdAt: "",
   ...(f.order !== undefined ? { order: f.order } : {}),

@@ -27,7 +27,7 @@ import { ATTACH_DIR, unusedImages } from "./attachments";
 import { serializeItem } from "./fileFormat";
 import { folderAbsPath, itemFileName, itemFilePath } from "./itemPaths";
 import { changedNotes } from "./mergeScan";
-import { joinPath } from "./paths";
+import { dirOf, fileName, joinPath } from "./paths";
 import { perfMark } from "./perf";
 import { requireRoot, rootLost, rootSeen } from "./vaultRoot";
 import {
@@ -96,7 +96,7 @@ async function moveToTrash(
   await requireRoot(vaultPath);
   await mkdir(trashDir, { recursive: true });
   // absPath always comes from joinPath, so it uses "/"
-  const name = absPath.slice(absPath.lastIndexOf("/") + 1);
+  const name = fileName(absPath);
   let dest = joinPath(trashDir, name);
   if (await exists(dest)) dest = joinPath(trashDir, `${Date.now()}-${name}`);
   await rename(absPath, dest);
@@ -510,9 +510,8 @@ export function renameFolderDir(
   oldId: string,
   newName: string,
 ): Promise<void> {
-  const slashIdx = oldId.lastIndexOf("/");
-  const newId =
-    slashIdx > 0 ? `${oldId.slice(0, slashIdx)}/${newName}` : newName;
+  const parent = dirOf(oldId);
+  const newId = parent === null ? newName : `${parent}/${newName}`;
   return tracked(() => renameDir(vaultPath, oldId, newId));
 }
 

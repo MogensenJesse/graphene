@@ -25,6 +25,10 @@ export const nativePath = (path: string) =>
 /** The last part of a path, which must already use "/". */
 export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
+/** The folder part of a "/" path, or null for a top-level one. */
+export const dirOf = (path: string): string | null =>
+  path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : null;
+
 /** The lower-case extension of a file name without its dot, or "" when it has none. */
 export function extOf(name: string): string {
   const dot = name.lastIndexOf(".");

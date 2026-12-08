@@ -2,7 +2,9 @@
 // A vault in memory behind VaultIo, for the tests. Not part of the app.
 import assert from "node:assert/strict";
 import { parseNoteFile, serializeItem } from "../fileFormat";
+import { folderChain } from "../folderOps";
 import { itemFileName } from "../itemPaths";
+import { dirOf } from "../paths";
 import type { TaskFs } from "../taskFiles";
 import type { itemToPayload } from "./payload";
 import type { ShareDisk } from "./shares";
@@ -27,12 +29,7 @@ export class FakeIo implements VaultIo {
     write: async (scope, text) => void this.shareFiles.set(scope, text),
     remove: async (scope) => void this.shareFiles.delete(scope),
     makeFolder: async (path) => {
-      for (
-        let at = path;
-        at;
-        at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
-      )
-        this.folderList.add(at);
+      for (const at of folderChain(path)) this.folderList.add(at);
     },
   };
 
@@ -67,9 +64,7 @@ export class FakeIo implements VaultIo {
         parseNoteFile(f.text).id || /-([A-Za-z0-9_]+)\.md$/.exec(path)?.[1];
       if (!id) continue;
       const trashed = path.startsWith(".trash/");
-      const dir = path.includes("/")
-        ? path.slice(0, path.lastIndexOf("/"))
-        : "";
+      const dir = dirOf(path) ?? "";
       notes.push({
         id,
         title: "",
@@ -112,12 +107,7 @@ export class FakeIo implements VaultIo {
     const path = `${dir ? `${dir}/` : ""}${itemFileName(item)}`;
     // Writing into a folder makes it, with the folders above it, as the real disk does
     if (dir && !trashed)
-      for (
-        let at = dir;
-        at;
-        at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
-      )
-        this.folderList.add(at);
+      for (const at of folderChain(dir)) this.folderList.add(at);
     this.put(path, serializeItem(item));
     if (old && old.path !== path) this.files.delete(old.path);
     return {
@@ -198,12 +188,7 @@ export class PartIo extends FakeIo {
 }
 
 export const addDirs = (io: FakeIo, dir: string) => {
-  for (
-    let at = dir;
-    at;
-    at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : ""
-  )
-    io.folderList.add(at);
+  for (const at of folderChain(dir)) io.folderList.add(at);
 };
 
 export const pathOf = (io: FakeIo, id: string) =>

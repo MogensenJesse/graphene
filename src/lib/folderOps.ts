@@ -3,6 +3,7 @@
 // folder under another one. The disk work is in storage.ts, the state in hooks/useFolders.ts.
 import type { Folder, Item } from "../types";
 import { namesUnder, validateFolderName } from "./folderName";
+import { dirOf, fileName } from "./paths";
 
 /** The note facts a folder operation needs. */
 type NoteAt = Pick<Item, "id" | "folderId" | "order">;
@@ -102,12 +103,7 @@ export function moveProblem(
 /** The folder and every folder above it, nearest first: "A/B/C" gives A/B/C, A/B, A; the vault root (null) gives none. */
 export function folderChain(folderId: string | null): string[] {
   const out: string[] = [];
-  for (
-    let at = folderId;
-    at;
-    at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : null
-  )
-    out.push(at);
+  for (let at = folderId; at; at = dirOf(at)) out.push(at);
   return out;
 }
 
@@ -132,11 +128,10 @@ export function movedFolders(
   oldId: string,
   newId: string,
 ): Folder[] {
-  const cut = newId.lastIndexOf("/");
-  const parentId = cut < 0 ? null : newId.slice(0, cut);
+  const parentId = dirOf(newId);
   return folders.map((f) => {
     if (f.id === oldId) {
-      const moved = { ...f, id: newId, name: newId.slice(cut + 1), parentId };
+      const moved = { ...f, id: newId, name: fileName(newId), parentId };
       if (parentId !== f.parentId) delete moved.order;
       return moved;
     }

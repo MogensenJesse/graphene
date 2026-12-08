@@ -7,13 +7,13 @@
 // each share, over only its folder or list. A share that the server says the person is not in any more (PT410), or whose owner's plan
 // ended (PT411), is not an error: the device lets go of it, and its folder or list is the person's own, with the next run (D7).
 import { nanoid } from "nanoid";
+import { dirOf, fileName } from "../paths";
 import { changeIndex, changeTasks, readIndex } from "../taskFiles";
 import { addList, DEFAULT_LIST_ID } from "../taskStore";
 import { pathKey } from "../vaultList";
 import { VaultMissingError } from "../vaultRoot";
 import { api, getSession, leave, syncToken } from "./account";
 import { SyncIncomplete, syncVault } from "./engine";
-import { dirOf } from "./folderIds";
 import { mailInvitation } from "./inviteMail";
 import {
   type ActivityEntry,
@@ -693,7 +693,7 @@ export async function acceptInvitation(
     role: "editor",
     from: invite.from,
     user,
-    at: { folder, listName: folder.slice(folder.lastIndexOf("/") + 1) },
+    at: { folder, listName: fileName(folder) },
   });
 }
 

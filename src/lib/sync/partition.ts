@@ -14,9 +14,8 @@
 // and a new doc in the other (plan 04 question 5). Every rule below is about keeping that true on a real disk.
 import type { Item } from "../../types";
 import { parseNoteFile, serializeItem } from "../fileFormat";
-import { joinPath } from "../paths";
+import { dirOf, joinPath } from "../paths";
 import { TASKS_DIR, type TaskFs } from "../taskFiles";
-import { dirOf } from "./folderIds";
 import type { SyncState } from "./types";
 import { type NoteFile, safeFolder, type VaultIo } from "./vaultStore";
 

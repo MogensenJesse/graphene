@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
-  dirOf,
   type FolderMap,
   fidFor,
   isFid,
@@ -22,8 +21,6 @@ test("an id is made from the path, so two devices agree, and it cannot be taken 
   assert.ok(isFid(fidFor("Work")));
   for (const path of ["Work", "f", "feedback", "f~short", "a/f~aaaaaaaaaa"])
     assert.equal(isFid(path), false, path);
-  assert.equal(dirOf("a/b/c"), "a/b");
-  assert.equal(dirOf("a"), null);
 });
 
 test("reconcile gives a new directory an id, the folders above first, and a known one keeps its id", () => {

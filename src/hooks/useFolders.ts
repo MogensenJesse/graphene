@@ -10,6 +10,7 @@ import {
   type RestorePlan,
   snapshotFolder,
 } from "../lib/folderOps";
+import { dirOf } from "../lib/paths";
 import { reportError } from "../lib/reportError";
 import {
   createFolderDir,
@@ -90,8 +91,7 @@ export function useFolders(
       if (!folder) return;
       const newName = name.trim();
       if (newName === folder.name) return;
-      const slashIdx = id.lastIndexOf("/");
-      const parentId = slashIdx > 0 ? id.slice(0, slashIdx) : null;
+      const parentId = dirOf(id);
       const newId = parentId !== null ? `${parentId}/${newName}` : newName;
       // Refused before anything changes: a name that is taken (or not allowed) must not reach the list or the disk
       const problem = validateFolderName(

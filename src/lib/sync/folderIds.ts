@@ -12,6 +12,7 @@
 // makes a directory of that name and pushes the same id back (ugly, not lost), and a path a person gave a folder is never mistaken
 // for one. Entries and note payloads with a path are the format of before this; they are still read (a path is a folder as it was).
 import { validateFolderName } from "../folderName";
+import { dirOf, fileName } from "../paths";
 import type { FolderEntry } from "./payload";
 
 /** The ids of the folders here and the paths they stood at: the paths of the last sync, brought up to date by `reconcile`. */
@@ -56,11 +57,6 @@ export function freshFid(path: string, map: FolderMap): string {
   while (fid in map) fid = randomFid();
   return fid;
 }
-
-export const dirOf = (path: string): string | null =>
-  path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : null;
-
-const baseOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 const depthOf = (path: string): number => path.split("/").length;
 
@@ -160,7 +156,7 @@ export function recordsOf(
     const order = ranks.get(path);
     return {
       id: fid,
-      name: baseOf(path),
+      name: fileName(path),
       parent: up === null ? null : (owner.get(up) ?? null),
       ...(order !== undefined ? { order } : {}),
     };

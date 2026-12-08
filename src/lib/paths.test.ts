@@ -1,7 +1,14 @@
 // src/lib/paths.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { extOf, fileName, joinPath, nativePath, relativePath } from "./paths";
+import {
+  dirOf,
+  extOf,
+  fileName,
+  joinPath,
+  nativePath,
+  relativePath,
+} from "./paths";
 
 const BACK = "\\";
 
@@ -20,6 +27,8 @@ test("relativePath, fileName and extOf", () => {
   );
   assert.equal(relativePath("D:/v", "E:/elsewhere"), "E:/elsewhere");
   assert.equal(fileName("D:/v/Work/a.md"), "a.md");
+  assert.equal(dirOf("a/b/c"), "a/b");
+  assert.equal(dirOf("a"), null);
   assert.equal(extOf("Photo.PNG"), "png");
   assert.equal(extOf("README"), "");
 });

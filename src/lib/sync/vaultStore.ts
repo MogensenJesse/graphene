@@ -6,7 +6,7 @@
 import type { Item } from "../../types";
 import { parseNoteFile } from "../fileFormat";
 import { validateFolderName } from "../folderName";
-import { joinPath } from "../paths";
+import { dirOf, joinPath } from "../paths";
 import {
   changeIndex,
   changeTasks,
@@ -23,7 +23,6 @@ import {
 } from "../taskStore";
 import {
   byDepth,
-  dirOf,
   type FolderMap,
   freshFid,
   isFid,
