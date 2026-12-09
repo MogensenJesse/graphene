@@ -2,41 +2,35 @@ import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { test } from "vitest";
 import { serializeItem } from "../src/lib/fileFormat";
 import { joinPath, relativePath } from "../src/lib/paths";
 import { itemKind } from "../src/lib/utils";
 import type { Item } from "../src/types";
+import { withScratchDir } from "./testVault";
 import { scanVault, vaultSource, writeNote } from "./vault";
 
 // What a client passes when it never filled in the setting
 const unfilled = (key: string) => `\${user_config.${key}}`;
 
 /** A fake AppData folder holding Graphene's config; `config` is written as JSON, or left out when undefined. */
-async function withConfig(
+const withConfig = (
   config: unknown,
   run: (env: NodeJS.ProcessEnv, file: string) => Promise<void>,
-) {
-  const appData = mkdtempSync(joinPath(tmpdir(), "graphene-appdata-"));
-  try {
+) =>
+  withScratchDir("appdata", async (appData) => {
     const dir = joinPath(appData, "com.graphene.app", "graphene");
     mkdirSync(dir, { recursive: true });
     const file = joinPath(dir, "config.json");
     if (config !== undefined) writeFileSync(file, JSON.stringify(config));
     await run({ APPDATA: appData }, file);
-  } finally {
-    rmSync(appData, { recursive: true, force: true });
-  }
-}
+  });
 
 test("a flag or GRAPHENE_VAULT pins one vault, named after its folder; an unfilled value is ignored", async () => {
   const only = async (argv: string[], env: NodeJS.ProcessEnv) =>
@@ -177,15 +171,12 @@ test("no config, an unreadable one or one with no vaults at all says to open Gra
   await withConfig({}, async (env) => {
     await assert.rejects(vaultSource([], env)(), /No vault found/);
   });
-  const appData = mkdtempSync(joinPath(tmpdir(), "graphene-appdata-"));
-  try {
+  await withScratchDir("appdata", async (appData) => {
     await assert.rejects(
       vaultSource([], { APPDATA: joinPath(appData, "nope") })(),
       /No vault found/,
     );
-  } finally {
-    rmSync(appData, { recursive: true, force: true });
-  }
+  });
 });
 
 const note = (id: string, body: string): Item => ({
@@ -198,14 +189,8 @@ const note = (id: string, body: string): Item => ({
 });
 
 /** A scratch vault folder, removed afterwards. */
-async function withVault(run: (vault: string) => Promise<void>) {
-  const vault = mkdtempSync(joinPath(tmpdir(), "graphene-vault-"));
-  try {
-    await run(joinPath(vault));
-  } finally {
-    rmSync(vault, { recursive: true, force: true });
-  }
-}
+const withVault = (run: (vault: string) => Promise<void>) =>
+  withScratchDir("vault", run);
 
 test("writeNote replaces a note whole and leaves no temp file", async () => {
   await withVault(async (vault) => {

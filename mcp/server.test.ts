@@ -1,13 +1,6 @@
 // The server with several vaults, spoken to through the protocol like an assistant would.
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { test } from "vitest";
@@ -16,6 +9,7 @@ import { itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
 import type { Item } from "../src/types";
 import { createServer } from "./server";
+import { withScratchDir } from "./testVault";
 import { configVaults } from "./vault";
 
 const note = (id: string, title: string, body: string): Item => ({
@@ -38,11 +32,16 @@ interface Setup {
 }
 
 /** Three vaults on disk with a note each, a config listing them, and a server reading that config. */
-async function withServer(
+const withServer = (
+  run: (setup: Setup) => Promise<void>,
+  config?: (paths: Record<"home" | "work" | "diary", string>) => unknown,
+) => withScratchDir("multi", (root) => serve(root, run, config));
+
+async function serve(
+  root: string,
   run: (setup: Setup) => Promise<void>,
   config?: (paths: Record<"home" | "work" | "diary", string>) => unknown,
 ) {
-  const root = joinPath(mkdtempSync(joinPath(tmpdir(), "graphene-multi-")));
   const make = (folder: string, item: Item) => {
     const vault = joinPath(root, folder);
     mkdirSync(vault, { recursive: true });
@@ -76,7 +75,6 @@ async function withServer(
     await run({ home, work, diary, writeConfig, client });
   } finally {
     await client.close();
-    rmSync(root, { recursive: true, force: true });
   }
 }
 

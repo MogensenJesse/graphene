@@ -2,13 +2,10 @@ import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { test } from "vitest";
@@ -17,6 +14,7 @@ import { itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
 import type { Item } from "../src/types";
 import { createServer } from "./server";
+import { withScratchDir } from "./testVault";
 import {
   appendToNote,
   createFolder,
@@ -48,8 +46,7 @@ const note = (
 });
 
 /** A vault on disk with a few notes, written the way the app names its files; removed afterwards. */
-async function withVault(run: (vault: string) => Promise<void>) {
-  const vault = joinPath(mkdtempSync(joinPath(tmpdir(), "graphene-mcp-")));
+function seedVault(vault: string) {
   const notes = [
     note("p1", "Agent prompts", "Prompts", "Always plan first.\n", 2048),
     note(
@@ -74,12 +71,13 @@ async function withVault(run: (vault: string) => Promise<void>) {
     joinPath(vault, "attachments", "x.md"),
     serializeItem(note("img", "Not a note", null, "")),
   );
-  try {
-    await run(vault);
-  } finally {
-    rmSync(vault, { recursive: true, force: true });
-  }
 }
+
+const withVault = (run: (vault: string) => Promise<void>) =>
+  withScratchDir("mcp", async (vault) => {
+    seedVault(vault);
+    await run(vault);
+  });
 
 test("reading: folders, search, a note", () =>
   withVault(async (vault) => {

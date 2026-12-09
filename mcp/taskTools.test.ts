@@ -1,12 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { joinPath } from "../src/lib/paths";
 import { localDate } from "../src/lib/taskStore";
@@ -21,16 +14,11 @@ import {
   updateTaskIn,
   updateTaskList,
 } from "./taskTools";
+import { withScratchDir } from "./testVault";
 
 /** An empty vault folder; removed afterwards. */
-async function withVault(run: (vault: string) => Promise<void>) {
-  const vault = joinPath(mkdtempSync(joinPath(tmpdir(), "graphene-tasks-")));
-  try {
-    await run(vault);
-  } finally {
-    rmSync(vault, { recursive: true, force: true });
-  }
-}
+const withVault = (run: (vault: string) => Promise<void>) =>
+  withScratchDir("tasks", run);
 
 const file = (vault: string, name: string) => joinPath(vault, ".tasks", name);
 const json = (vault: string, name: string) =>
