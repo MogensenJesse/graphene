@@ -1,4 +1,3 @@
-# .github/workflows/warm-caches.yml
 # A build that a tag starts can restore caches only from that tag and from the default branch (main), never from the tag of the last
 # release. So the Windows installer build of release.yml found no Rust cache and compiled every crate from scratch each time (about
 # 7 of its 9 minutes; the Android job is fine, because its caches were saved by manual runs on main). This workflow builds the same

@@ -1,4 +1,3 @@
-// src/assets/styles/base/_motion.scss
 // How things come and go. Short and ease-out, so the app feels quick. prefers-reduced-motion turns every animation
 // and transition off (see _reset); the timers in TasksPane and UndoToast follow it too, so no component needs a
 // reduced-motion block of its own. Panels that slide (the sidebar, the task details pane) use $panel-anim from

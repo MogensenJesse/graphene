@@ -1,4 +1,3 @@
-# .github/workflows/release.yml
 # Pushing a tag like v0.2.0 builds the Windows installer and opens a DRAFT release with the
 # CHANGELOG section as its notes and graphene.mcpb attached; the Android job then adds the signed phone app (an APK) to it.
 # Installed apps only see the release once you publish the draft.

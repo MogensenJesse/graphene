@@ -1,4 +1,3 @@
--- server/tests/share_trash.test.sql
 -- Tests of migration 010 (plan 04 D5, D6, D7): the shared trash, the activity feed, and PT411 when the owner's plan ends. Run it, like
 -- the other two, on a Neon BRANCH of the project that has migrations 001 to 010, never on main by hand:
 --

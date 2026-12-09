@@ -1,4 +1,3 @@
--- server/tests/share.test.sql
 -- Tests of sharing (migrations 008 and 009: invitations, members, leaving, stopping, the limit on invitation mails; from 010 only the
 -- PT411 assertion that it changed, the rest of 010 is share_trash.test.sql). Run it, like
 -- sync.test.sql, on a Neon BRANCH of the project that has migrations 001 to 010, never on main by hand:

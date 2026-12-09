@@ -1,4 +1,3 @@
-// src/assets/styles/components/_Touch.scss
 // What changes for a finger (the Android app): bigger targets, and nothing that waits for a hover or a key. `pointer: coarse` means
 // the main input is a touch screen, so a laptop with a touch screen and a mouse keeps the desktop sizes. Loaded last, so its rules win.
 // The rows and buttons read the variables below with their desktop size as the fallback (the menu-item mixin, .item-row,
