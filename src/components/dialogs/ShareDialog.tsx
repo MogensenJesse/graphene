@@ -11,6 +11,7 @@ import type {
   DeletedDoc,
   Members,
 } from "../../lib/sync/neonApi";
+import { syncVaultNow } from "../../lib/sync/service";
 import {
   detachShare,
   inviteByEmail,
@@ -23,8 +24,7 @@ import {
   shareList,
   shareTrash,
   stopSharing,
-  syncVaultNow,
-} from "../../lib/sync/service";
+} from "../../lib/sync/shareService";
 import { explain } from "../../lib/sync/syncMessages";
 import { getShareStatus, subscribeStatus } from "../../lib/sync/syncStatus";
 import { type ShareTarget, shareOf } from "../sharing/ShareContext";

@@ -43,7 +43,10 @@ vi.mock("./vaultIoTauri", () => {
 const { ApiError } = await import("./neonApi");
 type Remote = import("./types").Remote;
 type Invitation = import("./neonApi").Invitation;
-const service = await import("./service");
+const service = {
+  ...(await import("./service")),
+  ...(await import("./shareService")),
+};
 const messages = await import("./syncMessages");
 const status = await import("./syncStatus");
 

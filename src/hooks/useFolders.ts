@@ -20,7 +20,7 @@ import {
 import { moveItemFile } from "../lib/itemFiles";
 import { dirOf } from "../lib/paths";
 import { reportError } from "../lib/reportError";
-import { folderMoved } from "../lib/sync/service";
+import { folderMoved } from "../lib/sync/shareService";
 import type { Folder, Item } from "../types";
 import { useListRef } from "./useListRef";
 

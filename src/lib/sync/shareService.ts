@@ -1,0 +1,399 @@
+// The shares of a vault: make one of a folder or a task list, accept an invitation, set up a share another device made, let go of one, leave
+// or stop it, and read what the server keeps of it (its trash and its activity). The run that syncs the shares is in service.ts.
+import { dirOf, fileName } from "../paths";
+import { changeIndex, changeTasks, readIndex } from "../taskFiles";
+import { addList, DEFAULT_LIST_ID } from "../taskStore";
+import { api, getSession, syncToken } from "./account";
+import { mailInvitation } from "./inviteMail";
+import {
+  type ActivityEntry,
+  ApiError,
+  type DeletedDoc,
+  type Invitation,
+  type ScopeInfo,
+} from "./neonApi";
+import { appHttp, SessionExpired } from "./neonAuth";
+import {
+  checkMount,
+  isFolderMount,
+  type Mount,
+  mountOf,
+  moveMounts,
+  within,
+} from "./partition";
+import { fresh, syncVaultNow } from "./service";
+import {
+  isFolderShare,
+  loadShares,
+  mountOfShare,
+  type ShareRecord,
+  saveShare,
+  updateShare,
+} from "./shares";
+import { ShareError } from "./syncMessages";
+import { setShareStatus, sharesChanged } from "./syncStatus";
+import { shareDiskTauri, vaultIoTauri } from "./vaultIoTauri";
+import { safeFolder } from "./vaultStore";
+
+/** A share of a vault as the screens need it. `at` is the folder's path in the vault (a folder share) or the list's id (a list share). */
+export interface ShareInfo {
+  scope: string;
+  kind: "folder" | "list";
+  at: string;
+  name: string;
+  role: "owner" | "editor";
+  from?: string;
+}
+
+const infoOf = (r: ShareRecord): ShareInfo => ({
+  scope: r.scope,
+  kind: isFolderShare(r) ? "folder" : "list",
+  at: r.root ?? r.list ?? "",
+  name: r.name,
+  role: r.role,
+  ...(r.from ? { from: r.from } : {}),
+});
+
+/** The shares this vault has on this device. */
+export async function listShares(vault: string): Promise<ShareInfo[]> {
+  try {
+    return (await loadShares(shareDiskTauri(vault))).map(infoOf);
+  } catch {
+    return [];
+  }
+}
+
+/** The shares of this account on the server (the vault's own are not in it): what a new device can set up. */
+export async function remoteShares(): Promise<ScopeInfo[]> {
+  return (await api().listScopes()).filter((s) => s.kind === "share");
+}
+
+const requireUser = (): string => {
+  const user = getSession()?.userId;
+  if (!user) throw new SessionExpired();
+  return user;
+};
+
+/** The ids of the folders of the vault, and the mounts it has. */
+async function layout(vault: string) {
+  const [scan, shares] = await Promise.all([
+    vaultIoTauri(vault).scan(),
+    loadShares(shareDiskTauri(vault)),
+  ]);
+  return {
+    folders: scan.folders.map((f) => f.id),
+    shares,
+    mounts: shares.map(mountOfShare),
+  };
+}
+
+/** Where a share can go in this vault: the folders that are not in a share, and the lists that are not shared (and not the default one). */
+export async function placesFor(
+  vault: string,
+): Promise<{ folders: string[]; lists: { id: string; name: string }[] }> {
+  const { folders, mounts, shares } = await layout(vault);
+  const lists = (await readIndex(vaultIoTauri(vault).tasks, vault)).lists;
+  return {
+    folders: folders.filter((f) => !mountOf(f, mounts)).sort(),
+    lists: lists.filter(
+      (l) => l.id !== DEFAULT_LIST_ID && !shares.some((s) => s.list === l.id),
+    ),
+  };
+}
+
+/** Whether a folder can be made at `path` for a share that is accepted: the place is free and not in another share. */
+function checkNewFolder(
+  path: string,
+  folders: string[],
+  mounts: readonly Mount[],
+): string | null {
+  if (safeFolder(path) !== path)
+    return "That is not a name this app can use for a folder.";
+  if (folders.some((f) => f.toLowerCase() === path.toLowerCase()))
+    return "A folder with that name is there already.";
+  const parent = dirOf(path);
+  if (parent !== null && !folders.includes(parent))
+    return "The folder it goes into is not in the vault.";
+  if (mountOf(parent, mounts)) return "That place is in a share already.";
+  return null;
+}
+
+/**
+ * Shares a folder of the vault: a share is made on the server (a free account is refused there) and the folder's notes go into it with
+ * the next sync, out of the person's own scope. Everything below the folder is part of the share. Gives the share's id.
+ */
+export async function shareFolder(
+  vault: string,
+  folder: string,
+  name: string,
+): Promise<string> {
+  const user = requireUser();
+  const { folders, mounts } = await layout(vault);
+  const why = checkMount(folder, mounts, folders);
+  if (why) throw new ShareError(why);
+  return makeShare(vault, name, user, { root: folder });
+}
+
+/** Shares a task list (not the one every vault has). */
+export async function shareList(
+  vault: string,
+  list: string,
+  name: string,
+): Promise<string> {
+  const user = requireUser();
+  if (list === DEFAULT_LIST_ID)
+    throw new ShareError(
+      'The list called "Tasks" cannot be shared. Make a list of its own and share that.',
+    );
+  const io = vaultIoTauri(vault);
+  const { shares } = await layout(vault);
+  if (!(await readIndex(io.tasks, vault)).lists.some((l) => l.id === list))
+    throw new ShareError("That list is not in the vault.");
+  if (shares.some((s) => s.list === list))
+    throw new ShareError("That list is shared already.");
+  const scope = await makeShare(vault, name, user, { list }, async () => {
+    // The list's file is there, empty or not, so the share has its list from the start: that is how the person who joins can tell a
+    // list from a folder
+    await changeTasks(io.tasks, vault, list, (t) => [...t]);
+  });
+  return scope;
+}
+
+async function makeShare(
+  vault: string,
+  name: string,
+  user: string,
+  at: { root: string } | { list: string },
+  prepare?: () => Promise<void>,
+): Promise<string> {
+  const disk = shareDiskTauri(vault);
+  const scope = await api().createShare(name);
+  try {
+    await prepare?.();
+    await saveShare(disk, {
+      v: 1,
+      scope,
+      ...at,
+      name,
+      role: "owner",
+      user,
+      state: fresh(scope),
+    });
+  } catch (err) {
+    // Not written down here: the share would be on the server with nobody to use it
+    await api()
+      .stopSharing(scope)
+      .catch(() => {});
+    throw err;
+  }
+  sharesChanged();
+  void syncVaultNow(vault);
+  return scope;
+}
+
+/** Whether a share is a task list, from what it holds (its list's doc): a share that is empty is a folder. */
+async function listOf(scope: string): Promise<string | null> {
+  const { docs } = await api().remote(scope).pull(0);
+  return docs.find((d) => d.kind === "tasklist" && !d.deleted)?.id ?? null;
+}
+
+/**
+ * Accepts an invitation and puts the share into the vault as `folder` (a new folder, which the person named and placed). A share that is
+ * a task list becomes a list of the vault named like the last part of `folder` instead. Everything is checked before the server is asked,
+ * so a name that is not allowed does not leave a share accepted and not set up.
+ */
+export async function acceptInvitation(
+  vault: string,
+  invite: Invitation,
+  folder: string,
+): Promise<void> {
+  const user = requireUser();
+  const { folders, mounts } = await layout(vault);
+  const why = checkNewFolder(folder, folders, mounts);
+  if (why) throw new ShareError(why);
+  const scope = await api().acceptInvite(invite.id);
+  await mount(vault, {
+    scope,
+    name: invite.share,
+    role: "editor",
+    from: invite.from,
+    user,
+    at: { folder, listName: fileName(folder) },
+  });
+}
+
+/**
+ * Sets up a share of the account that this device does not have yet (an invitation accepted on another device, or the owner's own
+ * share): `folder` is the folder of the vault it goes into, which is the empty one the other device's folder list brought. A list share
+ * goes into `list`, one of the vault's lists.
+ */
+export async function setUpShare(
+  vault: string,
+  share: ScopeInfo,
+  at: { folder: string } | { list: string },
+): Promise<void> {
+  const user = requireUser();
+  const { folders, mounts, shares } = await layout(vault);
+  if (shares.some((s) => s.scope === share.id)) return;
+  if ("folder" in at) {
+    const why = checkMount(at.folder, mounts, folders);
+    if (why) throw new ShareError(why);
+  } else if (
+    !(await readIndex(vaultIoTauri(vault).tasks, vault)).lists.some(
+      (l) => l.id === at.list,
+    ) ||
+    at.list === DEFAULT_LIST_ID ||
+    shares.some((s) => s.list === at.list)
+  )
+    throw new ShareError("That list cannot be the shared one.");
+  await saveShare(shareDiskTauri(vault), {
+    v: 1,
+    scope: share.id,
+    ...("folder" in at ? { root: at.folder } : { list: at.list }),
+    name: share.name,
+    role: share.role,
+    user,
+    state: fresh(share.id),
+  });
+  sharesChanged();
+  void syncVaultNow(vault);
+}
+
+/** How many notes (live or in the trash) are in a folder of the vault: setting a share up in a folder that has some adds them to it. */
+export async function notesIn(vault: string, folder: string): Promise<number> {
+  const s = await vaultIoTauri(vault).scan();
+  return s.notes.filter((n) =>
+    within(folder, n.trashed ? n.folderId : dirOf(n.path)),
+  ).length;
+}
+
+async function mount(
+  vault: string,
+  s: {
+    scope: string;
+    name: string;
+    role: "owner" | "editor";
+    from?: string;
+    user: string;
+    at: { folder: string; listName: string };
+  },
+): Promise<void> {
+  const io = vaultIoTauri(vault);
+  const list = await listOf(s.scope);
+  let at: { root: string } | { list: string };
+  if (list === null) {
+    await shareDiskTauri(vault).makeFolder(s.at.folder);
+    at = { root: s.at.folder };
+  } else {
+    await changeIndex(io.tasks, vault, (index) =>
+      index.lists.some((l) => l.id === list)
+        ? index
+        : addList(index, { id: list, name: s.at.listName }),
+    );
+    at = { list };
+  }
+  await saveShare(shareDiskTauri(vault), {
+    v: 1,
+    scope: s.scope,
+    ...at,
+    name: s.name,
+    role: s.role,
+    ...(s.from ? { from: s.from } : {}),
+    user: s.user,
+    state: fresh(s.scope),
+  });
+  sharesChanged();
+  void syncVaultNow(vault);
+}
+
+/**
+ * Lets go of a share on this device only: the folder (or the list) stays as it is, as the person's own, and the next sync puts its notes
+ * into their own scope. Nothing is told to the server and the share goes on for the others.
+ */
+export async function detachShare(vault: string, scope: string) {
+  await shareDiskTauri(vault).remove(scope);
+  setShareStatus(scope, null);
+  sharesChanged();
+  void syncVaultNow(vault);
+}
+
+/** A member leaves a share: the server first, then the device. A share the server no longer has them in is let go of all the same. */
+export async function leaveShare(vault: string, scope: string) {
+  try {
+    await api().leaveShare(scope);
+  } catch (err) {
+    if (!(err instanceof ApiError && err.notInShare)) throw err;
+  }
+  await detachShare(vault, scope);
+}
+
+/** The owner ends a share for everyone; each keeps what is on their own device (and this one keeps the folder). */
+export async function stopSharing(vault: string, scope: string) {
+  try {
+    await api().stopSharing(scope);
+  } catch (err) {
+    if (!(err instanceof ApiError && err.notInShare)) throw err;
+  }
+  await detachShare(vault, scope);
+}
+
+/**
+ * Invites an address to a share and asks the website to mail it. The invitation is made either way: `mailed` false means the person is not
+ * told yet, and the screen says to tell them to sign in with that address.
+ */
+export async function inviteByEmail(
+  scope: string,
+  email: string,
+): Promise<{ id: string; mailed: boolean }> {
+  const id = await api().invite(scope, email.trim());
+  return { id, mailed: await mailInvitation(appHttp, syncToken, id) };
+}
+
+/** What was deleted in a share and can be had back, newest first. */
+export const shareTrash = (scope: string): Promise<DeletedDoc[]> =>
+  api().listDeleted(scope);
+
+/** The newest changes in a share, newest first. */
+export const shareActivity = (scope: string): Promise<ActivityEntry[]> =>
+  api().activity(scope);
+
+/**
+ * Puts a deleted note or list back into its share: its last text is pushed as a new revision on top of the deletion, and every device
+ * gets it with its next sync (the next one here too: a restore changes nothing in the vault by itself).
+ */
+export async function restoreDeleted(scope: string, doc: DeletedDoc) {
+  const remote = api().remote(scope);
+  const payload = await remote.getRev(doc.id, doc.from_rev);
+  if (payload === null || payload === "")
+    throw new ShareError("The server no longer has the text of that one.");
+  const { conflicts } = await remote.push([
+    { id: doc.id, kind: doc.kind, base_rev: doc.rev, payload, deleted: false },
+  ]);
+  if (conflicts.length > 0)
+    throw new ShareError(
+      "Someone changed it just now. Look at the list again and try again.",
+    );
+}
+
+/** The owner empties one item of a share's trash for good. */
+export const purgeDeleted = (scope: string, id: string) =>
+  api().purgeDeleted(scope, id);
+
+/**
+ * The app renamed or moved the folder `from` to `to`: a share's folder follows it. (A rename by another program cannot be told; the
+ * share's next sync stops with "the shared folder is not in the vault" instead of sending that every note was deleted.)
+ */
+export async function folderMoved(vault: string, from: string, to: string) {
+  const disk = shareDiskTauri(vault);
+  const shares = await loadShares(disk);
+  const next = moveMounts(shares.map(mountOfShare), from, to);
+  let any = false;
+  for (const [i, rec] of shares.entries()) {
+    const m = next[i];
+    if (isFolderMount(m) && m.root !== rec.root) {
+      await updateShare(disk, rec.scope, (r) => ({ ...r, root: m.root }));
+      any = true;
+    }
+  }
+  if (any) sharesChanged();
+}

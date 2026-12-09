@@ -11,7 +11,7 @@ import {
   placesFor,
   remoteShares,
   setUpShare,
-} from "../../lib/sync/service";
+} from "../../lib/sync/shareService";
 import { explain } from "../../lib/sync/syncMessages";
 import { subscribeShares } from "../../lib/sync/syncStatus";
 import Button from "../ui/Button";

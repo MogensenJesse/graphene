@@ -2,7 +2,7 @@ import { type RefObject, useCallback } from "react";
 import { holdsShare } from "../components/sharing/ShareContext";
 import { fileName } from "../lib/paths";
 import { reportError } from "../lib/reportError";
-import type { ShareInfo } from "../lib/sync/service";
+import type { ShareInfo } from "../lib/sync/shareService";
 import type { Item } from "../types";
 import type { useFolders } from "./useFolders";
 import type { useItems } from "./useItems";

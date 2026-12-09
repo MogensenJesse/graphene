@@ -1,7 +1,7 @@
 // Which folder rows get the mark and which folders may not be deleted: the pure part of the sharing marks.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { ShareInfo } from "../../lib/sync/service";
+import type { ShareInfo } from "../../lib/sync/shareService";
 import { holdsShare, shareOf } from "./ShareContext";
 
 const folder = (at: string, scope = at): ShareInfo => ({

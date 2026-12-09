@@ -1,7 +1,7 @@
 // What the sidebar and the Tasks pane need of sharing, without passing it through every row: which folders and lists are shares (for the
 // mark), and how to open the Share dialog for one. Without a provider (the tests of a single row) nothing is shared and Share… does nothing.
 import { createContext, useContext } from "react";
-import type { ShareInfo } from "../../lib/sync/service";
+import type { ShareInfo } from "../../lib/sync/shareService";
 
 /** What the Share dialog is opened for: a folder (its path in the vault) or a task list (its id), and its name. */
 export interface ShareTarget {
