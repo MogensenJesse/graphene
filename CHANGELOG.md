@@ -5,14 +5,21 @@
 ## v2.0.0
 
 ### New
-- **Sharing:** share a folder or a to-do list with other people by email; everyone in it edits the same notes or tasks, and the changes reach their devices like your own
-- **Shared with you:** Settings lists the invitations and shares you have; accept one into a folder or list of your own, or leave it and keep what is in it as your own copy
-- **Deleted in a share:** the share's window has a **Deleted** tab to put back what anyone deleted for good, and an **Activity** tab with what happened in it lately
-- **Stop sharing:** the owner can end a share; everyone keeps a copy of what is in it
-- **First launch:** a new install offers to sign in or make an account once; **Not now** skips it
+- **Sync:** sign in with an email code, turn on **Sync this vault**, then **Add synced vault** on your phone or another computer (paid plan); changes from two devices merge
+- **Sharing:** share a folder or to-do list by email and edit it together; a share lists what was deleted or changed, and its owner can stop it any time
+- **Version history:** go back to an earlier version of a note from its **…** menu
+- **Folders:** rename one on a device and it is renamed on the others
+- **Devices:** see where you are signed in, and sign out the others
+- **Account:** delete your account, or just a vault's synced copy; your notes stay on your devices
+- **Save as zip:** keep a vault's notes, tasks and pictures in one .zip file
+- **First launch:** a new install offers to sign in or make an account once
+
+### Changed
+- **Sync:** update every device that syncs a vault before syncing again; versions before 1.11 cannot share a vault with this one
+- **Storage:** pictures no note uses are removed from the server 30 days after the note is gone
 
 ### Fixes
-- **Phone:** downloading a synced vault whose name another vault here already has gives it a number ("Notes 2") instead of refusing it
+- **Phone:** a downloaded vault whose name is taken gets a number ("Notes 2")
 
 ## v1.11.0
 
