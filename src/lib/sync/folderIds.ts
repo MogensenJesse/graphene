@@ -9,7 +9,7 @@
 //
 // An id looks like `f~` and ten or more letters and digits: a folder name may hold all of those, so an old build that meets one makes a
 // directory of that name and pushes the same id back (ugly, not lost), and a path a person gave a folder is never taken for one.
-import { validateFolderName } from "../folderName";
+import { MAX_FOLDER_DEPTH, validateFolderName } from "../folderName";
 import { dirOf, fileName } from "../paths";
 import type { FolderEntry } from "./payload";
 
@@ -17,7 +17,6 @@ import type { FolderEntry } from "./payload";
 export type FolderMap = Record<string, string>;
 
 const FID = /^f~[A-Za-z0-9_-]{8,}$/;
-export const MAX_FOLDER_DEPTH = 16;
 
 export const isFid = (id: string): boolean => FID.test(id);
 

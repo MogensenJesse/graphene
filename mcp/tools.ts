@@ -3,7 +3,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nanoid } from "nanoid";
-import { isReservedFolderName } from "../src/lib/attachments";
+import { isSafeFolderPath } from "../src/lib/folderName";
 import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
 import { searchItems } from "../src/lib/search";
@@ -28,22 +28,13 @@ async function findNote(vault: string, id: string): Promise<Note> {
 }
 
 /**
- * A folder path the model gave, checked: names joined by "/", nothing absolute, no dot names (so no ".."), no
- * characters Windows refuses, and not the vault's attachments folder. ponytail: Windows' reserved names (CON, NUL) pass.
+ * A folder path the model gave, checked the way the app checks a folder name (lib/folderName): names joined by "/", nothing
+ * absolute, no dot names (so no ".."), no characters or device names Windows refuses, and not the vault's attachments folder.
  */
 export function folderPath(input: string | undefined): string | null {
   const path = joinPath(input ?? "");
   if (!path) return null;
-  const segments = path.split("/");
-  const bad = segments.some(
-    (s) =>
-      !s.trim() ||
-      s.startsWith(".") ||
-      s.endsWith(" ") ||
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this rejects
-      /[<>:"|?*\u0000-\u001f]/.test(s),
-  );
-  if (bad || isReservedFolderName(segments[0], null))
+  if (!isSafeFolderPath(path))
     throw new Error(
       `"${input}" is not a usable folder path. Use folder names separated by "/", like "Prompts/Agents".`,
     );

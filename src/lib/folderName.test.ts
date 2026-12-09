@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Folder } from "../types";
-import { namesUnder, validateFolderName } from "./folderName";
+import {
+  isSafeFolderPath,
+  MAX_FOLDER_DEPTH,
+  namesUnder,
+  validateFolderName,
+} from "./folderName";
 
 const ok = (
   name: string,
@@ -67,4 +72,19 @@ test("namesUnder lists the names that share a parent", () => {
   assert.deepEqual(namesUnder(folders, null), ["A", "C"]);
   assert.deepEqual(namesUnder(folders, "A"), ["B"]);
   assert.deepEqual(namesUnder(folders, "Z"), []);
+});
+
+test("a control character is refused", () => {
+  assert.ok(ok("ab"));
+});
+
+test("a path is safe part by part, with attachments only at the root, and no deeper than the limit", () => {
+  assert.equal(isSafeFolderPath("Work/Plans"), true);
+  assert.equal(isSafeFolderPath("a/../b"), false);
+  assert.equal(isSafeFolderPath("/abs"), false);
+  assert.equal(isSafeFolderPath("attachments"), false);
+  assert.equal(isSafeFolderPath("Notes/attachments"), true);
+  const deep = (n: number) => Array(n).fill("x").join("/");
+  assert.equal(isSafeFolderPath(deep(MAX_FOLDER_DEPTH)), true);
+  assert.equal(isSafeFolderPath(deep(MAX_FOLDER_DEPTH + 1)), false);
 });

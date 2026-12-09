@@ -4,7 +4,7 @@
 // to the vault (it is untrusted text: ids and folder names are checked before they become file names).
 import type { Item } from "../../types";
 import { parseNoteFile } from "../fileFormat";
-import { validateFolderName } from "../folderName";
+import { isSafeFolderPath } from "../folderName";
 import { dirOf, joinPath } from "../paths";
 import {
   changeIndex,
@@ -25,7 +25,6 @@ import {
   byDepth,
   type FolderMap,
   isFid,
-  MAX_FOLDER_DEPTH,
   ownersOf,
   pathsOf,
   reconcile,
@@ -99,15 +98,7 @@ const INDEX_ID = "index";
 
 /** A folder path from the server that is safe to make: every part is a name the app itself would allow. Otherwise the root. */
 export function safeFolder(id: string | null): string | null {
-  if (id === null) return null;
-  const parts = id.split("/");
-  if (parts.length > MAX_FOLDER_DEPTH) return null;
-  const ok = parts.every(
-    (part, i) =>
-      validateFolderName(part, [], undefined, i === 0 ? null : "parent") ===
-      null,
-  );
-  return ok ? id : null;
+  return id !== null && isSafeFolderPath(id) ? id : null;
 }
 
 /** Notes gone since the last sync that are this many and this share of the known ones look like a wiped or unplugged vault, not deletes. */
