@@ -40,8 +40,8 @@ function hash53(text: string): number {
 }
 
 /**
- * The id of a folder that was never given one: made from its path, so two devices that make the same folder (or that both give a
- * vault from before this its ids) agree on it.
+ * The id of a folder that was never given one: made from its path, so two devices that make the same folder (or that both give ids to a
+ * vault that has none) agree on it.
  */
 export const fidFor = (path: string): string =>
   `f~${hash53(path).toString(36).padStart(10, "0")}`;

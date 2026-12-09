@@ -85,7 +85,7 @@ test("search", () => {
   assert.deepEqual(ids("type:note").sort(), ["1", "3", "4", "5"]);
   assert.deepEqual(ids("type:code"), ["2"]);
   assert.deepEqual(ids("milk -type:code").sort(), ["1", "3", "4", "5"]);
-  assert.deepEqual(ids("type:todo"), []); // there is no to-do kind any more
+  assert.deepEqual(ids("type:todo"), []); // there is no such kind
   assert.deepEqual(ids("type:nonsense"), []);
   // title:
   assert.deepEqual(ids("title:milk"), ["4"]);

@@ -78,7 +78,7 @@ for (const count of [1000, 5000, 20000]) {
       bench("empty query (the newest 50)", () => {
         sink += searchItems(items, "").length;
       }),
-      // What Ctrl+K shows before anything is typed: the newest 12. The old palette built a result for every note and sorted them all
+      // What Ctrl+K shows before anything is typed: the newest 12, by sorting every note first and by one pass
       bench("Ctrl+K with no query, before: sort every note, take 12", () => {
         sink += items
           .map((item) => ({ item, updatedAt: item.updatedAt }))

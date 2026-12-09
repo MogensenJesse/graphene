@@ -1,8 +1,6 @@
 import type { Item } from "../types";
 
-// ---------------------------------------------------------------------------
 // Items — YAML frontmatter + markdown body, always stored as .md
-// ---------------------------------------------------------------------------
 
 /** The keys Graphene reads and writes itself; every other frontmatter line is kept as it is, in `Item.extra`. */
 const KNOWN_KEYS = new Set([
@@ -107,9 +105,7 @@ export function serializeItem(item: Item): string {
   ].join("\n");
 }
 
-// ---------------------------------------------------------------------------
 // Code blocks
-// ---------------------------------------------------------------------------
 
 /** Extensions of code files that can be dropped in. */
 export const CODE_EXTS = new Set(["js", "ts", "css", "scss", "html", "sh"]);

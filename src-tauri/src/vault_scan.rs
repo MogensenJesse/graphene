@@ -27,9 +27,7 @@ const FOLDER_ORDER_FILE: &str = ".folder-order.json";
 /// the kind) does not fit.
 const HEAD_CHUNK: usize = 4096;
 
-// ---------------------------------------------------------------------------
 // What the commands return (camelCase on the wire; src/lib/vaultScan.ts has the same shapes)
-// ---------------------------------------------------------------------------
 
 /// What `itemKind` (src/lib/utils.ts) says of the body: "code" starts with a fenced block, else "note".
 #[derive(Serialize, Debug, PartialEq, Clone, Copy)]
@@ -87,9 +85,7 @@ pub enum NoteRead {
     Error { error: String },
 }
 
-// ---------------------------------------------------------------------------
 // The commands
-// ---------------------------------------------------------------------------
 
 /// Walks the vault once and returns every note's metadata, the folders (with their ranks from `.folder-order.json`) and the number
 /// of notes in `.trash`, in one call. The rules and the order are written down in src/lib/vaultScan.ts. A vault root that cannot be
@@ -172,9 +168,7 @@ pub fn read_notes_with(
     })
 }
 
-// ---------------------------------------------------------------------------
 // Parallel map: a few threads, an atomic cursor, the results in the order of the items
-// ---------------------------------------------------------------------------
 
 fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     // The work is file system calls, so more threads than cores pays off; a cap keeps a big machine polite
@@ -210,9 +204,7 @@ fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> 
     done.into_iter().map(|(_, result)| result).collect()
 }
 
-// ---------------------------------------------------------------------------
 // The walk
-// ---------------------------------------------------------------------------
 
 enum Entry {
     Dir(String),
@@ -500,9 +492,7 @@ fn folder_ranks(vault: &Path) -> HashMap<String, Number> {
     }
 }
 
-// ---------------------------------------------------------------------------
 // One note: the frontmatter subset of `parseNoteFile`
-// ---------------------------------------------------------------------------
 
 struct Head {
     id: String,
