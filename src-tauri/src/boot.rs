@@ -13,7 +13,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use tauri::Manager;
 
 /// What the page gets (the same names on the wire).
@@ -41,16 +41,27 @@ pub fn vault_paths(config: &Value) -> impl Iterator<Item = &str> {
         .chain(config["vaultPath"].as_str())
 }
 
+/// Why a vault path is refused before anything looks at the disk: it must be absolute and free of "..". The one place of these two
+/// rules, for the fs scope at start (`is_safe_vault_path`) and for every command that reads a vault (`vault_scan::allowed`).
+pub fn path_problem(path: &Path) -> Option<&'static str> {
+    if !path.is_absolute() {
+        Some("the path must be absolute")
+    } else if path
+        .components()
+        .any(|part| matches!(part, Component::ParentDir))
+    {
+        Some("the path must not contain \"..\"")
+    } else {
+        None
+    }
+}
+
 /// Whether a vault path from the config may be handed to the fs scope: absolute, free of "..", and not a drive's or the file system's
 /// root. The page can write config.json, and the scope is built from it at the next start: an empty path becomes the pattern `/**`
 /// (everything), a relative one matches by accident. The commands that read a vault check the path again (`vault_scan::allowed`).
 pub fn is_safe_vault_path(path: &str) -> bool {
     let path = Path::new(path);
-    path.is_absolute()
-        && path.parent().is_some()
-        && !path
-            .components()
-            .any(|part| matches!(part, std::path::Component::ParentDir))
+    path_problem(path).is_none() && path.parent().is_some()
 }
 
 /// Reads the config file and looks at each vault folder it names. A missing file is the first run (`text: null`); a file that exists but

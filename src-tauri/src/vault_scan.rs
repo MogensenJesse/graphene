@@ -14,7 +14,7 @@ use serde_json::{Number, Value};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, Read};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::UNIX_EPOCH;
@@ -96,10 +96,19 @@ pub enum NoteRead {
 /// read is an error, never an empty vault. It runs on a pool of threads, off the main thread.
 #[tauri::command]
 pub async fn scan_vault(app: tauri::AppHandle, path: String) -> Result<ScanResult, String> {
+    scan_allowed(app, path, scan_vault_dir).await
+}
+
+/// Runs `scan` over the vault folder `path` names, on a thread off the main one, once the fs scope allows the folder.
+async fn scan_allowed<T: Send + 'static>(
+    app: tauri::AppHandle,
+    path: String,
+    scan: fn(&Path) -> Result<T, String>,
+) -> Result<T, String> {
     let scope = app.fs_scope();
     tauri::async_runtime::spawn_blocking(move || {
         let vault = allowed(&path, &|p| scope.is_allowed(p))?;
-        scan_vault_dir(&vault).map_err(|err| format!("{path}: {err}"))
+        scan(&vault).map_err(|err| format!("{path}: {err}"))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -127,23 +136,14 @@ pub async fn read_notes(
 /// a vault folder or a trash folder that cannot be read is an error. Order: by lower-case name (then by name).
 #[tauri::command]
 pub async fn scan_trash(app: tauri::AppHandle, path: String) -> Result<Vec<ScannedNote>, String> {
-    let scope = app.fs_scope();
-    tauri::async_runtime::spawn_blocking(move || {
-        let vault = allowed(&path, &|p| scope.is_allowed(p))?;
-        scan_trash_dir(&vault).map_err(|err| format!("{path}: {err}"))
-    })
-    .await
-    .map_err(|err| err.to_string())?
+    scan_allowed(app, path, scan_trash_dir).await
 }
 
 /// The path to read, or why it is refused: it must be absolute, free of "..", and (once links are resolved) inside what `is_allowed` says.
 pub fn allowed(path: &str, is_allowed: &impl Fn(&Path) -> bool) -> Result<PathBuf, String> {
     let given = Path::new(path);
-    if !given.is_absolute() {
-        return Err(format!("{path}: the path must be absolute"));
-    }
-    if given.components().any(|part| part == Component::ParentDir) {
-        return Err(format!("{path}: the path must not contain \"..\""));
+    if let Some(why) = crate::boot::path_problem(given) {
+        return Err(format!("{path}: {why}"));
     }
     let real = fs::canonicalize(given).map_err(|err| format!("{path}: {err}"))?;
     if is_allowed(&real) {
