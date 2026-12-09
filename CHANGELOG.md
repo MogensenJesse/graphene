@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.0
+
 ### New
 - **Assistants:** can retitle notes, move folders, edit and remove task steps, colour lists, search tasks, put notes, folders, tasks and lists first in their order, look at and add pictures, and see which folders and lists are shared (read only)
 - **Assistants:** **Add to** buttons for VS Code, Cursor, Claude Code and Codex (which ChatGPT desktop shares), and a **Test connection** button
