@@ -1,0 +1,8 @@
+// The first-launch dialog: the pieces are the Modal's and Settings' (text, input, row); this is only the gap between them
+.sign-in-dialog {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+}

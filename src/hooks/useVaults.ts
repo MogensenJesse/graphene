@@ -36,6 +36,8 @@ export interface Vaults {
   ready: boolean;
   /** config.json could not be read: it was kept as config.json.bak and the list starts empty */
   corrupt: boolean;
+  /** The saved list was empty at start: a new install (or every vault had been removed) */
+  firstRun: boolean;
   /** At start the saved vault's folder was missing and another vault was opened instead: their names, for a notice (null otherwise) */
   fellBack: { wanted: string; opened: string } | null;
   vaults: VaultEntry[];
@@ -91,6 +93,7 @@ export function useVaults(
   const [config, setConfig] = useState<VaultConfig>(EMPTY_CONFIG);
   const [ready, setReady] = useState(false);
   const [corrupt, setCorrupt] = useState(false);
+  const [firstRun, setFirstRun] = useState(false);
   const [fellBack, setFellBack] = useState<Vaults["fellBack"]>(null);
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
   // Handlers can run twice before a render: they build on this, not on the state of their last render
@@ -138,6 +141,7 @@ export function useVaults(
           setFellBack({ wanted: fell.wanted.name, opened: fell.opened.name });
         setMissing(gone);
         setCorrupt(bad);
+        setFirstRun(!bad && read.vaults.length === 0);
         perfMark("config-ready");
         setReady(true);
       },
@@ -289,6 +293,7 @@ export function useVaults(
     () => ({
       ready,
       corrupt,
+      firstRun,
       fellBack,
       vaults: config.vaults,
       active,
@@ -306,6 +311,7 @@ export function useVaults(
     [
       ready,
       corrupt,
+      firstRun,
       fellBack,
       config.vaults,
       active,

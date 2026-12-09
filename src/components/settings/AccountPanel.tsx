@@ -1,9 +1,4 @@
-import {
-  type FormEvent,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useClipboard } from "../../hooks/useClipboard";
 import {
   accountInfo,
@@ -11,29 +6,17 @@ import {
   getSession,
   leave,
   leaveOthers,
-  requestCode,
-  signIn,
   subscribeSession,
 } from "../../lib/sync/account";
 import { buildDiagnostics } from "../../lib/sync/diagnostics";
-import { ApiError, type Tier } from "../../lib/sync/neonApi";
-import {
-  AuthError,
-  type Device,
-  SessionNotFresh,
-} from "../../lib/sync/neonAuth";
+import type { Tier } from "../../lib/sync/neonApi";
+import { type Device, SessionNotFresh } from "../../lib/sync/neonAuth";
 import { deleteAccount } from "../../lib/sync/service";
-import { explain } from "../../lib/sync/syncMessages";
+import { accountProblem } from "../../lib/sync/syncMessages";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
 import SharedWithYou from "./SharedWithYou";
-
-const sentence = (err: unknown) =>
-  err instanceof AuthError
-    ? err.message
-    : err instanceof ApiError
-      ? explain(err)
-      : "Could not reach the sync service. Check your connection and try again.";
+import SignInForm from "./SignInForm";
 
 const megabytes = (bytes: number) =>
   `${(bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 })} MB`;
@@ -50,9 +33,6 @@ function AccountPanel({
   activeVault: string | null;
 }) {
   const session = useSyncExternalStore(subscribeSession, getSession);
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -107,28 +87,10 @@ function AccountPanel({
     try {
       await job();
     } catch (err) {
-      setError(sentence(err));
+      setError(accountProblem(err));
     } finally {
       setBusy(false);
     }
-  };
-
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      await requestCode(email);
-      setSent(true);
-      setCode("");
-    });
-  };
-
-  const verify = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      setTier(await signIn(email, code));
-      setSent(false);
-      setDeleted(false);
-    });
   };
 
   if (session)
@@ -272,53 +234,12 @@ function AccountPanel({
         address and Graphene sends a six-digit code; the first time, that makes
         your account.
       </p>
-      <form
-        className="settings__row settings__row--wrap"
-        onSubmit={sent ? verify : send}
-      >
-        <input
-          className="settings__input"
-          type="email"
-          autoComplete="email"
-          placeholder="Email address"
-          aria-label="Email address"
-          value={email}
-          disabled={busy || sent}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        {sent && (
-          <input
-            className="settings__input"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="Six-digit code"
-            aria-label="Code from the email"
-            value={code}
-            disabled={busy}
-            onChange={(e) => setCode(e.target.value)}
-          />
-        )}
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={busy || email.trim() === "" || (sent && code.trim() === "")}
-        >
-          {sent ? "Sign in" : "Send code"}
-        </Button>
-        {sent && (
-          <Button
-            variant="link"
-            disabled={busy}
-            onClick={() => {
-              setSent(false);
-              setError(null);
-            }}
-          >
-            Use another email
-          </Button>
-        )}
-      </form>
+      <SignInForm
+        onSignedIn={(next) => {
+          setTier(next);
+          setDeleted(false);
+        }}
+      />
       {error && (
         <p className="settings__error" role="alert">
           {error}

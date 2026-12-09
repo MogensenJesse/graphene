@@ -90,3 +90,11 @@ export function letGoNotice(rec: ShareRecord, closed: boolean): string {
     ? `${rec.from ?? "The owner"}'s plan ended. "${rec.name}" is now your own copy and is no longer shared.`
     : `You are not in "${rec.name}" any more. The ${what} is now your own copy and is no longer shared.`;
 }
+
+/** The sentence for a failed sign-in or account call. */
+export const accountProblem = (err: unknown): string =>
+  err instanceof AuthError
+    ? err.message
+    : err instanceof ApiError
+      ? explain(err)
+      : "Could not reach the sync service. Check your connection and try again.";

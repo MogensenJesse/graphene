@@ -61,6 +61,7 @@ import { BackCovered } from "./hooks/useBack";
 import { useDeleteUndo } from "./hooks/useDeleteUndo";
 import { useEditConflict } from "./hooks/useEditConflict";
 import { useFileDrop } from "./hooks/useFileDrop";
+import { useFirstSignIn } from "./hooks/useFirstSignIn";
 import { useFolderActions } from "./hooks/useFolderActions";
 import { useFolderCascades } from "./hooks/useFolderCascades";
 import { useFolders } from "./hooks/useFolders";
@@ -105,6 +106,7 @@ const SettingsDialog = lazy(
 );
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
 const ShareDialog = lazy(() => import("./components/dialogs/ShareDialog"));
+const SignInDialog = lazy(() => import("./components/dialogs/SignInDialog"));
 const VersionHistory = lazy(
   () => import("./components/dialogs/VersionHistory"),
 );
@@ -1312,6 +1314,9 @@ function App() {
     if (picking) showWindow();
   }, [picking]);
 
+  // A new install offers sign-in once, as soon as a vault is open
+  const firstSignIn = useFirstSignIn(vaults.firstRun, vaultPath !== null);
+
   // Still loading
   if (!vaults.ready) return null;
 
@@ -1358,6 +1363,7 @@ function App() {
                 onClose={closeUpdate}
               />
             )}
+            {firstSignIn.open && <SignInDialog onClose={firstSignIn.close} />}
           </Suspense>
         </>
       )}

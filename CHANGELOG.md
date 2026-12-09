@@ -9,6 +9,7 @@
 - **Shared with you:** Settings lists the invitations and shares you have; accept one into a folder or list of your own, or leave it and keep what is in it as your own copy
 - **Deleted in a share:** the share's window has a **Deleted** tab to put back what anyone deleted for good, and an **Activity** tab with what happened in it lately
 - **Stop sharing:** the owner can end a share; everyone keeps a copy of what is in it
+- **First launch:** a new install offers to sign in or make an account once; **Not now** skips it
 
 ### Fixes
 - **Phone:** downloading a synced vault whose name another vault here already has gives it a number ("Notes 2") instead of refusing it
