@@ -1,5 +1,6 @@
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import type { MenuEntry } from "../components/ui/ContextMenu";
+import { copyText } from "./clipboard";
 
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 
@@ -41,16 +42,15 @@ export function textFieldEntries(el: TextField): MenuEntry[] {
       keys: "Ctrl+X",
       disabled: locked || noSelection,
       // Delete only once the clipboard has the text
-      onSelect: () =>
-        writeText(selected())
-          .then(() => run("delete"))
-          .catch(console.error),
+      onSelect: async () => {
+        if (await copyText(selected())) run("delete");
+      },
     },
     {
       label: "Copy",
       keys: "Ctrl+C",
       disabled: noSelection,
-      onSelect: () => writeText(selected()).catch(console.error),
+      onSelect: () => copyText(selected()),
     },
     {
       label: "Paste",

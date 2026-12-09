@@ -1,13 +1,11 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useLatest } from "../../hooks/useLatest";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useToastLife } from "../../hooks/useToastLife";
 import { modalOpen } from "../../lib/focusTrap";
 import { isTextField } from "../../lib/textMenu";
 import Button from "./Button";
 
 const SHOW_MS = 6000;
-// How long it takes to fade out: the toast-out animation in _Toast.scss
-const LEAVE_MS = 150;
 
 // The toasts on screen, oldest first: a note and a task can both be waiting, and Ctrl+Z undoes only the newest
 const live: object[] = [];
@@ -31,17 +29,9 @@ interface UndoToastProps {
  * text field's own undo.
  */
 function UndoToast({ message, onUndo, onClose }: UndoToastProps) {
-  const close = useLatest(onClose);
   const undo = useLatest(onUndo);
-  const [leaving, setLeaving] = useState(false);
   const [held, setHeld] = useState(false);
-  const still = useMediaQuery("(prefers-reduced-motion: reduce)");
-
-  useEffect(() => {
-    if (held) return;
-    const t = setTimeout(() => setLeaving(true), SHOW_MS);
-    return () => clearTimeout(t);
-  }, [held]);
+  const { leaving } = useToastLife(SHOW_MS, onClose, held);
 
   useEffect(() => {
     const me = {};
@@ -60,12 +50,6 @@ function UndoToast({ message, onUndo, onClose }: UndoToastProps) {
       live.splice(live.indexOf(me), 1);
     };
   }, [undo]);
-
-  useEffect(() => {
-    if (!leaving) return;
-    const t = setTimeout(() => close.current(), still ? 0 : LEAVE_MS);
-    return () => clearTimeout(t);
-  }, [leaving, still, close]);
 
   return (
     <div

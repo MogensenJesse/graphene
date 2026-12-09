@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLatest } from "../../hooks/useLatest";
+import { isPlainDelete } from "../../lib/deleteKey";
 import Button from "../ui/Button";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { EditIcon } from "../ui/Icon";
@@ -34,15 +35,7 @@ function ItemActions({
   useEffect(() => {
     if (!deleteKeyEnabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Delete" || e.repeat) return;
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      )
-        return;
-      // A dialog or an open menu owns the keyboard
-      if (document.querySelector('[aria-modal="true"], [role="menu"]')) return;
-      remove.current();
+      if (isPlainDelete(e)) remove.current();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

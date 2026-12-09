@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useState } from "react";
+import { isPlainDelete } from "../lib/deleteKey";
 import { useEscape } from "./useEscape";
 import { useLatest } from "./useLatest";
 
@@ -40,13 +41,7 @@ export function useDeleteConfirm(
     if (!keyEnabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
       // A held key repeats: it must never arm and then confirm on its own
-      if (e.key !== "Delete" || e.repeat) return;
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      )
-        return;
-      if (document.querySelector('[aria-modal="true"], [role="menu"]')) return;
+      if (!isPlainDelete(e)) return;
       if (
         scope &&
         !(e.target instanceof Node && scope.current?.contains(e.target))

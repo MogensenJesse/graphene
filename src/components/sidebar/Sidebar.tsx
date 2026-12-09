@@ -71,7 +71,6 @@ import {
   GearIcon,
   KindIcon,
   NoteIcon,
-  SearchIcon,
   SortIcon,
   TextCursorInputIcon,
   TrashIcon,
@@ -84,6 +83,7 @@ import Segmented from "../ui/Segmented";
 import Tooltip from "../ui/Tooltip";
 import FolderRow from "./FolderRow";
 import ItemRow from "./ItemRow";
+import SearchNavItem from "./SearchNavItem";
 import SidebarHeader from "./SidebarHeader";
 import { trashLabel } from "./trashLabel";
 
@@ -823,17 +823,7 @@ function Sidebar({
         <>
           {/* Search first, as in the Tasks tab; then new note, new code */}
           <nav className="sidebar__nav">
-            <button
-              type="button"
-              className="sidebar__nav-item"
-              onClick={onOpenSearch}
-            >
-              <SearchIcon size={16} />
-              <span>Search</span>
-              <span className="sidebar__nav-count sidebar__nav-count--keys">
-                Ctrl+K
-              </span>
-            </button>
+            <SearchNavItem onClick={onOpenSearch} />
             {!phone &&
               NEW_KINDS.map(({ kind, label, Icon, shortcut }) => (
                 <Tooltip key={kind} label={`New ${label}`} keys={shortcut}>

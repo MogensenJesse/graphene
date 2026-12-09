@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { useAnchorRect } from "../../hooks/useAnchorRect";
 import { useEscape } from "../../hooks/useEscape";
+import { usePopoverDismiss } from "../../hooks/usePopoverDismiss";
 import { filterOptions } from "../../lib/optionFilter";
 import { IS_TOUCH } from "../../lib/platform";
 import { placeList } from "../../lib/popoverBounds";
@@ -58,9 +59,6 @@ interface PopoverProps<T extends string> {
   /** `refocus`: hand the focus back to the button (Escape, a pick); a click elsewhere has put it where it wants */
   onClose: (refocus: boolean) => void;
 }
-
-const insidePopover = (target: EventTarget | null) =>
-  target instanceof Element && target.closest(".select-pop") !== null;
 
 /**
  * The list in a box over the page. It closes on a pick, Escape, Tab, a click elsewhere, losing the window or a scroll. A resize (a phone's
@@ -120,24 +118,8 @@ function SelectPopover<T extends string>({
 
   useEscape(() => onClose(true), { capture: true });
 
-  useEffect(() => {
-    const close = () => onClose(false);
-    const onPointerDown = (e: PointerEvent) => {
-      if (!insidePopover(e.target) && !trigger?.contains(e.target as Node))
-        close();
-    };
-    const onScroll = (e: Event) => {
-      if (!insidePopover(e.target)) close();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("scroll", onScroll, true);
-    window.addEventListener("blur", close);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("blur", close);
-    };
-  }, [trigger, onClose]);
+  const dismiss = useCallback(() => onClose(false), [onClose]);
+  usePopoverDismiss(".select-pop", trigger, dismiss);
 
   const move = (to: number) =>
     setIndex(Math.max(0, Math.min(shown.length - 1, to)));

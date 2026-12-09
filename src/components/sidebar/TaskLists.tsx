@@ -30,7 +30,6 @@ import {
   HouseIcon,
   ListIcon,
   PlusIcon,
-  SearchIcon,
   StarIcon,
   SunIcon,
   TextCursorInputIcon,
@@ -47,6 +46,7 @@ import {
   listEntries,
   shiftEntries,
 } from "./listMenu";
+import SearchNavItem from "./SearchNavItem";
 
 const groupKey = (id: string) => `group:${id}`;
 
@@ -390,17 +390,7 @@ function TaskLists({
   return (
     <>
       <nav className="sidebar__nav">
-        <button
-          type="button"
-          className="sidebar__nav-item"
-          onClick={onOpenSearch}
-        >
-          <SearchIcon size={16} />
-          <span>Search</span>
-          <span className="sidebar__nav-count sidebar__nav-count--keys">
-            Ctrl+K
-          </span>
-        </button>
+        <SearchNavItem onClick={onOpenSearch} />
         {navRow(
           "my-day",
           <SunIcon size={16} />,

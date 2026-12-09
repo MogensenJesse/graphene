@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { useAnchorRect } from "../../hooks/useAnchorRect";
 import { useEscape } from "../../hooks/useEscape";
+import { usePopoverDismiss } from "../../hooks/usePopoverDismiss";
 import { placeBelow, visibleBounds } from "../../lib/popoverBounds";
 import Calendar from "./Calendar";
 import Tooltip from "./Tooltip";
@@ -72,23 +73,7 @@ function CalendarPopover({
 
   useEscape(onClose, { capture: true });
 
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      if (!insidePopover(e.target) && !trigger?.contains(e.target as Node))
-        onClose();
-    };
-    const onScroll = (e: Event) => {
-      if (!insidePopover(e.target)) onClose();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("scroll", onScroll, true);
-    window.addEventListener("blur", onClose);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [trigger, onClose]);
+  usePopoverDismiss(".calendar-pop", trigger, onClose);
 
   // Hand the focus back to the button or row that opened it, unless the pick already put it somewhere else
   useEffect(() => {

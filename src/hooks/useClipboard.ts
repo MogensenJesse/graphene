@@ -1,5 +1,5 @@
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { copyText } from "../lib/clipboard";
 
 const RESET_DELAY_MS = 1400;
 
@@ -16,19 +16,15 @@ export function useClipboard() {
   );
 
   const copy = useCallback(async (text: string): Promise<void> => {
-    try {
-      await writeText(text);
-      setCopied(true);
+    if (!(await copyText(text))) return;
+    setCopied(true);
 
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-      timerRef.current = setTimeout(() => {
-        setCopied(false);
-      }, RESET_DELAY_MS);
-    } catch (err) {
-      console.error("[clipboard] copy failed:", err);
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
     }
+    timerRef.current = setTimeout(() => {
+      setCopied(false);
+    }, RESET_DELAY_MS);
   }, []);
 
   return { copy, copied };

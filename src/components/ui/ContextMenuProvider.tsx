@@ -1,4 +1,3 @@
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
   createContext,
   type ReactNode,
@@ -8,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { copyText } from "../../lib/clipboard";
 import { isTextField, textFieldEntries } from "../../lib/textMenu";
 import ContextMenu, { type MenuEntry } from "./ContextMenu";
 
@@ -98,7 +98,7 @@ function ContextMenuProvider({ children }: { children: ReactNode }) {
             {
               label: "Copy",
               keys: "Ctrl+C",
-              onSelect: () => writeText(selection).catch(console.error),
+              onSelect: () => copyText(selection),
             },
           ],
           true,

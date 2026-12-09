@@ -2,10 +2,12 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";
 import { placeList } from "../../lib/popoverBounds";
 import { ChevronDownIcon } from "../ui/Icon";
@@ -58,6 +60,7 @@ function CodeLanguagePicker({
   const wrapRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLDivElement>(null);
+  const outsideRefs = useMemo(() => [wrapRef, dropRef], []);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -94,19 +97,8 @@ function CodeLanguagePicker({
 
   // The list is drawn on the page itself, outside the toolbar (which scrolls sideways, so it would cut the list off): a press
   // outside the chip and the list closes it
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        !wrapRef.current?.contains(target) &&
-        !dropRef.current?.contains(target)
-      )
-        onOpenChange(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open, onOpenChange]);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
+  useClickOutside(outsideRefs, open, close);
 
   // Inside what the page can show (not under a system bar or the keyboard), with its right edge at the chip's. Placed before the first
   // paint, so it never shows in the wrong place, and again when the window is resized (a phone's keyboard)

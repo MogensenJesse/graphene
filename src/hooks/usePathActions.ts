@@ -1,5 +1,5 @@
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { copyText } from "../lib/clipboard";
 import { folderAbsPath, itemFilePath } from "../lib/itemPaths";
 import { nativePath } from "../lib/paths";
 import type { Item } from "../types";
@@ -17,13 +17,11 @@ export function usePathActions(vaultPath: string) {
 
   // The absolute path, as Windows writes it, for pasting into Explorer, a terminal or a message
   const handleCopyItemPath = useStable((item: Item) => {
-    writeText(nativePath(itemFilePath(vaultPath, item))).catch(console.error);
+    copyText(nativePath(itemFilePath(vaultPath, item)));
   });
 
   const handleCopyFolderPath = useStable((folderId: string) => {
-    writeText(nativePath(folderAbsPath(vaultPath, folderId))).catch(
-      console.error,
-    );
+    copyText(nativePath(folderAbsPath(vaultPath, folderId)));
   });
 
   return {
