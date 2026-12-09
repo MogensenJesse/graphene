@@ -183,7 +183,8 @@ jobs:
           rm -f "$RUNNER_TEMP/release.keystore"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
-      # Uploaded by the draft release's id, which works before it is published; an APK of the same name (a re-run) is replaced
+      # Uploaded by the draft release's id, which works before it is published; an APK of the same name (a re-run) is replaced. It goes up
+      # twice: with the version in its name, and as Graphene_android-arm64.apk, the fixed name the website's Android button links to
       - name: Attach the APK to the release
         shell: bash
         env:
@@ -195,9 +196,12 @@ jobs:
             echo "No release for $TAG: tag it and let the Windows job make the draft first"
             exit 1
           fi
-          old=$(gh api "repos/${{ github.repository }}/releases/$release/assets" --jq ".[] | select(.name == \"$APK\") | .id")
-          for id in $old; do gh api --method DELETE "repos/${{ github.repository }}/releases/assets/$id"; done
-          gh api --method POST \
-            "https://uploads.github.com/repos/${{ github.repository }}/releases/$release/assets?name=$APK" \
-            -H "Content-Type: application/vnd.android.package-archive" \
-            --input "$APK"
+          cp "$APK" Graphene_android-arm64.apk
+          for name in "$APK" Graphene_android-arm64.apk; do
+            old=$(gh api "repos/${{ github.repository }}/releases/$release/assets" --jq ".[] | select(.name == \"$name\") | .id")
+            for id in $old; do gh api --method DELETE "repos/${{ github.repository }}/releases/assets/$id"; done
+            gh api --method POST \
+              "https://uploads.github.com/repos/${{ github.repository }}/releases/$release/assets?name=$name" \
+              -H "Content-Type: application/vnd.android.package-archive" \
+              --input "$name"
+          done
