@@ -1,7 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   lazy,
   memo,
@@ -25,7 +23,6 @@ import NoteDetail from "./components/note/NoteDetail";
 import NoteEditor from "./components/note/NoteEditor";
 import NotePending from "./components/note/NotePending";
 import {
-  holdsShare,
   ShareProvider,
   type ShareTarget,
 } from "./components/sharing/ShareContext";
@@ -57,16 +54,21 @@ import {
 } from "./components/ui/menuEntries";
 import { newItemEntries } from "./components/ui/newKinds";
 import SidebarToggle from "./components/ui/SidebarToggle";
-import UndoToast from "./components/ui/UndoToast";
+import UndoBars from "./components/ui/UndoBars";
 import WindowControls from "./components/ui/WindowControls";
 import { useAndroidLifecycle } from "./hooks/useAndroidLifecycle";
 import { BackCovered } from "./hooks/useBack";
+import { useDeleteUndo } from "./hooks/useDeleteUndo";
+import { useEditConflict } from "./hooks/useEditConflict";
 import { useFileDrop } from "./hooks/useFileDrop";
+import { useFolderActions } from "./hooks/useFolderActions";
+import { useFolderCascades } from "./hooks/useFolderCascades";
 import { useFolders } from "./hooks/useFolders";
 import type { AddItemFields, UpdateItemFields } from "./hooks/useItems";
 import { useItems } from "./hooks/useItems";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useStable } from "./hooks/useLatest";
+import { usePathActions } from "./hooks/usePathActions";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
 import { useShares } from "./hooks/useShares";
@@ -75,18 +77,15 @@ import { useSyncedScope } from "./hooks/useSyncedScope";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
 import { useUpdater } from "./hooks/useUpdater";
+import { useVaultGone } from "./hooks/useVaultGone";
 import { useVaultRefresh } from "./hooks/useVaultRefresh";
 import { useVaults, type Vaults } from "./hooks/useVaults";
 import { saveImage, VaultPathContext } from "./lib/attachmentStore";
-import { conflictCopyTitle } from "./lib/editConflict";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
-import type { RestorePlan } from "./lib/folderOps";
 import { loadVault } from "./lib/itemFiles";
-import { folderAbsPath, itemFilePath } from "./lib/itemPaths";
 import { leaveGate } from "./lib/leaveGate";
-import { sameItem } from "./lib/mergeScan";
 import { compareFoldersManual } from "./lib/order";
-import { extOf, fileName, nativePath } from "./lib/paths";
+import { extOf } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
 import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
 import { readPref, writePref } from "./lib/prefs";
@@ -96,10 +95,7 @@ import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/syncMessages";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
 import { toggleTaskAt } from "./lib/tasks";
-import { isTextField } from "./lib/textMenu";
-import { shownWhenGone, type VaultShown } from "./lib/vaultGone";
 import { showWindow } from "./lib/windowShow";
-import { writeState } from "./lib/writeTracking";
 import type { Item, ItemKind } from "./types";
 
 // Dialogs that open on demand are scripts of their own, so they are not in the first one; the first open waits for one small file
@@ -182,49 +178,8 @@ function MainApp({
     [itemsRef],
   );
 
-  const handleDeleteCascade = useCallback(
-    (folderId: string, newParentId: string | null) => {
-      for (const item of itemsRef.current) {
-        if (
-          item.folderId === folderId ||
-          item.folderId?.startsWith(`${folderId}/`)
-        ) {
-          updateItem(item.id, { folderId: newParentId }, false);
-        }
-      }
-    },
-    [updateItem, itemsRef],
-  );
-
-  const handleRenameCascade = useCallback(
-    (oldId: string, newId: string) => {
-      for (const item of itemsRef.current) {
-        // The note stays in the same folder under a new path, so it keeps its rank (`order` given)
-        if (item.folderId === oldId) {
-          updateItem(item.id, { folderId: newId, order: item.order }, false);
-        } else if (item.folderId?.startsWith(`${oldId}/`)) {
-          updateItem(
-            item.id,
-            {
-              folderId: newId + item.folderId.slice(oldId.length),
-              order: item.order,
-            },
-            false,
-          );
-        }
-      }
-    },
-    [updateItem, itemsRef],
-  );
-
-  // The Undo of a folder delete: each note still where the delete put it goes back to its folder, with its rank
-  const handleRestoreNotes = useCallback(
-    (moves: RestorePlan["moves"]) => {
-      for (const m of moves)
-        updateItem(m.id, { folderId: m.folderId, order: m.order }, false);
-    },
-    [updateItem],
-  );
+  const { onDeleteCascade, onRenameCascade, onRestoreNotes } =
+    useFolderCascades(itemsRef, updateItem);
 
   const {
     folders,
@@ -235,12 +190,7 @@ function MainApp({
     restoreFolder,
     moveFolder,
     reorderFolders,
-  } = useFolders(
-    vaultPath,
-    handleDeleteCascade,
-    handleRenameCascade,
-    handleRestoreNotes,
-  );
+  } = useFolders(vaultPath, onDeleteCascade, onRenameCascade, onRestoreNotes);
 
   // Notes put in a new order: each rank is saved with the note (no new "edited" date); the dragged one
   // may also have landed in another folder
@@ -335,15 +285,6 @@ function MainApp({
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   // Goes up when "Add a task" should take the focus
   const [addTaskSignal, setAddTaskSignal] = useState(0);
-  // What was last deleted (a task, a to-do list or group, a folder), for the Undo toast: `what` is the word before its name
-  // ("the list "), and `undo` puts it back
-  const [undoToast, setUndoToast] = useState<{
-    key: number;
-    what: string;
-    title: string;
-    undo: () => void;
-  } | null>(null);
-
   // A wide window keeps the sidebar the way the user left it; a small one hides it, and the toggle opens it for as long as the window
   // stays small; on a phone it is the list screen (see usePhoneNav)
   const {
@@ -398,6 +339,12 @@ function MainApp({
       ...(phone ? { focus: false } : {}),
     })),
   );
+
+  const reopenEditor = useStable(() =>
+    setDraft((d) => ({ ...d, key: d.key + 1 })),
+  );
+  const { conflict, handleConflict, handleKeepMine, handleTakeTheirs } =
+    useEditConflict(setItems, addItem, reopenEditor);
 
   useEffect(() => {
     if (selectedId && !items.some((i) => i.id === selectedId)) {
@@ -547,23 +494,30 @@ function MainApp({
     closeFloating();
   });
 
-  // One Undo bar at a time: the newest delete replaces the last one
-  const showUndo = useStable(
-    (what: string, title: string, undo: () => void) => {
-      setTrashToast(null);
-      setUndoToast({ key: Date.now(), what, title, undo });
-    },
-  );
+  const {
+    undoToast,
+    trashToast,
+    showUndo,
+    handleUndo,
+    handleDelete,
+    handleUndoDelete,
+    closeTrashToast,
+    closeUndoToast,
+  } = useDeleteUndo({
+    itemsRef,
+    deleteItem,
+    restoreItem,
+    conflict,
+    editorFlush,
+    editingIdRef,
+    onScreen,
+    closeFloating,
+    handleSelect,
+  });
 
   const handleTaskDeleted = useStable((listId: string, task: Task) =>
     showUndo("", task.title, () => tasksApi.restoreTask(listId, task)),
   );
-
-  const handleUndo = () => {
-    const toast = undoToast;
-    setUndoToast(null);
-    toast?.undo();
-  };
 
   const inTasks = sidebarTab === "tasks";
 
@@ -659,66 +613,15 @@ function MainApp({
     [saveFromEditor, addItem],
   );
 
-  // The open note was changed on disk while the editor holds typing that is not saved: their version of it, until the person
-  // chooses (lib/editConflict). The editor holds its autosave meanwhile and shows the bar. Every way out takes their version as the
-  // note, so later saves are made against the file that is there, and the editor's text is never lost: Keep mine saves it over the
-  // file, Load theirs or leaving with the question open (the editor's flush) puts it in a copy note first, where there is typing
-  const [conflict, setConflict] = useState<Item | null>(null);
-  const handleConflict = useStable((theirs: Item | null) =>
-    setConflict((prev) =>
-      prev && theirs && prev.id === theirs.id && sameItem(prev, theirs)
-        ? prev
-        : theirs,
-    ),
-  );
-  const adoptTheirs = () => {
-    const theirs = conflict;
-    if (!theirs) return null;
-    setConflict(null);
-    setItems((prev) => prev.map((i) => (i.id === theirs.id ? theirs : i)));
-    return theirs;
-  };
-  const handleKeepMine = useStable(() => {
-    adoptTheirs();
-  });
-  const handleTakeTheirs = useStable((copy: AddItemFields | null) => {
-    if (!adoptTheirs()) return;
-    // The copy goes through the normal save path, a note of its own beside the file's version; the editor reopens on that version
-    if (copy) addItem({ ...copy, title: conflictCopyTitle(copy.title) });
-    setDraft((d) => ({ ...d, key: d.key + 1 }));
-  });
-
-  // The vault folder disappeared while it is open (the rescan found out): VaultUnavailable when nothing would be lost, else the lists and
-  // the editor stay and a bar says so until the folder is back (lib/vaultGone)
-  const [vaultMissing, setVaultMissing] = useState(false);
-  const handleVaultGone = useStable(() => {
-    const field = document.activeElement;
-    const shown: VaultShown = loadFailed
-      ? "unavailable"
-      : vaultMissing
-        ? "notice"
-        : "ok";
-    const next = shownWhenGone(shown, {
-      editorDirty: isDirtyEdit,
-      failedNotes: unsaved.size,
-      failedTasks: tasksUnsaved.size,
-      writing: writeState().pending > 0,
-      taskFieldOpen:
-        isTextField(field) && field.closest(".tasks-pane") !== null,
-    });
-    if (next === "notice") setVaultMissing(true);
-    else if (next === "unavailable" && shown === "ok") {
-      // As after a vault that could not be loaded at start: no lists, VaultUnavailable, and the next focus loads the vault again
-      editingIdRef.current = null; // nothing is open to write to
-      adoptScan({ items: [], folders: [], trashCount: 0, files: new Map() });
-      setFolders([]);
-      setLoadFailed(true);
-    }
-  });
-  // The folder is back: the bar goes, and the notes whose save failed are saved now (what their Retry does)
-  const handleVaultBack = useStable(() => {
-    setVaultMissing(false);
-    for (const retry of [...unsaved.values()]) retry();
+  const { vaultMissing, handleVaultGone, handleVaultBack } = useVaultGone({
+    loadFailed,
+    setLoadFailed,
+    isDirtyEdit,
+    unsaved,
+    tasksUnsaved,
+    editingIdRef,
+    adoptScan,
+    setFolders,
   });
 
   // Notes changed outside Graphene show up when the window gets focus, and a change to the open note while it stays focused
@@ -730,7 +633,7 @@ function MainApp({
     editingIdRef,
     isEditorDirty: isDirtyEdit,
     unsaved,
-    onReopenEditor: () => setDraft((d) => ({ ...d, key: d.key + 1 })),
+    onReopenEditor: reopenEditor,
     onConflict: handleConflict,
     files,
     ready: scanned,
@@ -821,46 +724,9 @@ function MainApp({
     onImages: handleDropImages,
   });
 
-  // The note last moved to the trash, for the Undo toast
-  const [trashToast, setTrashToast] = useState<{
-    id: string;
-    title: string;
-    // Deleted from the note's own screen on a phone (the list takes over): its Undo goes back to the note, not to the list
-    fromScreen: boolean;
-  } | null>(null);
-  const closeTrashToast = useCallback(() => setTrashToast(null), []);
-
-  // Every way to delete a note (header menu, Del, sidebar, drag to Trash) lands here: no question asked,
-  // the toast offers the way back
-  const handleDelete = useStable((id: string) => {
-    // A question about an outside change is open on this note: keep the editor's text as a copy first, and trash their version
-    if (conflict?.id === id) editorFlush.current?.();
-    const item = itemsRef.current.find((i) => i.id === id);
-    if (!item) return;
-    // The editor goes with the item. Left set, the next new draft's first save would update a
-    // missing item instead of creating one. Edits typed in the last moment go with the note.
-    if (editingIdRef.current === id) editingIdRef.current = null;
-    // A failed trash puts the note back (and says so), so its Undo has nothing to undo
-    deleteItem(id).then((trashed) => {
-      if (!trashed) setTrashToast((t) => (t?.id === id ? null : t));
-    });
-    setUndoToast(null);
-    setTrashToast({ id, title: item.title, fromScreen: onScreen });
-  });
-
-  const handleUndoDelete = async () => {
-    const toast = trashToast;
-    setTrashToast(null);
-    if (!toast) return;
-    await restoreItem(toast.id);
-    if (!itemsRef.current.some((i) => i.id === toast.id)) return;
-    handleSelect(toast.id);
-    if (toast.fromScreen) closeFloating();
-  };
-
   // The toast's Undo would find nothing once the trash is empty
   const handleEmptyTrash = () => {
-    setTrashToast(null);
+    closeTrashToast();
     emptyTrash();
     syncSoon(); // the trash is not in `syncKey`
   };
@@ -911,24 +777,12 @@ function MainApp({
     );
   });
 
-  const handleRevealItem = useStable((item: Item) => {
-    revealItemInDir(itemFilePath(vaultPath, item)).catch(console.error);
-  });
-
-  const handleRevealFolder = useStable((folderId: string) => {
-    revealItemInDir(folderAbsPath(vaultPath, folderId)).catch(console.error);
-  });
-
-  // The absolute path, as Windows writes it, for pasting into Explorer, a terminal or a message
-  const handleCopyItemPath = useStable((item: Item) => {
-    writeText(nativePath(itemFilePath(vaultPath, item))).catch(console.error);
-  });
-
-  const handleCopyFolderPath = useStable((folderId: string) => {
-    writeText(nativePath(folderAbsPath(vaultPath, folderId))).catch(
-      console.error,
-    );
-  });
+  const {
+    handleRevealItem,
+    handleRevealFolder,
+    handleCopyItemPath,
+    handleCopyFolderPath,
+  } = usePathActions(vaultPath);
 
   // The "…" button of the open item, and the end of its right-click menu. A draft that is not saved yet has no item to act on.
   const moreEntries = useMemo<MenuEntry[]>(
@@ -1006,75 +860,17 @@ function MainApp({
     ],
   );
 
-  // Renaming or deleting a folder moves the files under it and then rewrites every note in it, so their texts are read first, while
-  // they are still where the scan found them; if one cannot be read the folder is left as it is
-  const idsInFolder = useCallback(
-    (folderId: string) =>
-      itemsRef.current
-        .filter(
-          (i) =>
-            i.folderId === folderId || i.folderId?.startsWith(`${folderId}/`),
-        )
-        .map((i) => i.id),
-    [itemsRef],
-  );
-
-  // Once the delete has happened on the disk, the Undo bar offers to bring the folder, its subfolders and every note back
-  const handleDeleteFolder = useCallback(
-    (id: string) => {
-      // Deleting moves its notes up a level, which takes them out of the share, for everyone in it
-      const name = fileName(id);
-      if (holdsShare(shares, id)) {
-        reportError(
-          `Could not delete the folder "${name}". It is shared, or holds a shared folder, and deleting it would take its notes out of the share for everyone in it. Open Share… and stop sharing or leave first.`,
-        );
-        return;
-      }
-      loadBodies(idsInFolder(id)).then(
-        async () => {
-          const snapshot = await deleteFolder(id, itemsRef.current);
-          if (snapshot)
-            showUndo("the folder ", snapshot.folders[0].name, () =>
-              restoreFolder(snapshot, () => itemsRef.current),
-            );
-        },
-        (err) =>
-          reportError(`Could not delete the folder "${fileName(id)}"`, err),
-      );
-    },
-    [
-      deleteFolder,
-      restoreFolder,
-      showUndo,
+  const { handleDeleteFolder, handleMoveFolder, handleRenameFolder } =
+    useFolderActions({
       itemsRef,
       loadBodies,
-      idsInFolder,
       shares,
-    ],
-  );
-
-  // A folder under another parent: the notes under it are rewritten (their picture links take the new depth), so their texts are read first
-  const handleMoveFolder = useCallback(
-    (id: string, parentId: string | null) => {
-      loadBodies(idsInFolder(id)).then(
-        () => moveFolder(id, parentId),
-        (err) =>
-          reportError(`Could not move the folder "${fileName(id)}"`, err),
-      );
-    },
-    [moveFolder, loadBodies, idsInFolder],
-  );
-
-  const handleRenameFolder = useCallback(
-    (id: string, name: string) => {
-      loadBodies(idsInFolder(id)).then(
-        () => updateFolder(id, name),
-        (err) =>
-          reportError(`Could not rename the folder "${fileName(id)}"`, err),
-      );
-    },
-    [updateFolder, loadBodies, idsInFolder],
-  );
+      showUndo,
+      deleteFolder,
+      restoreFolder,
+      moveFolder,
+      updateFolder,
+    });
 
   const renderMain = () => {
     if (loadFailed) {
@@ -1214,40 +1010,15 @@ function MainApp({
     },
   ];
 
-  // The Undo bars: "Moved to trash" and "Deleted a list or task"
   const toasts = (
-    <>
-      {trashToast && (
-        <UndoToast
-          key={trashToast.id}
-          message={
-            <>
-              Moved &ldquo;
-              <span className="toast__title">
-                {trashToast.title || "Untitled"}
-              </span>
-              &rdquo; to trash
-            </>
-          }
-          onUndo={handleUndoDelete}
-          onClose={closeTrashToast}
-        />
-      )}
-      {undoToast && (
-        <UndoToast
-          key={undoToast.key}
-          message={
-            <>
-              Deleted {undoToast.what}&ldquo;
-              <span className="toast__title">{undoToast.title}</span>
-              &rdquo;
-            </>
-          }
-          onUndo={handleUndo}
-          onClose={() => setUndoToast(null)}
-        />
-      )}
-    </>
+    <UndoBars
+      trash={trashToast}
+      onUndoTrash={handleUndoDelete}
+      onCloseTrash={closeTrashToast}
+      undo={undoToast}
+      onUndo={handleUndo}
+      onCloseUndo={closeUndoToast}
+    />
   );
 
   return (
