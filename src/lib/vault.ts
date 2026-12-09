@@ -123,7 +123,7 @@ export async function withPrivateVault(
 
 /**
  * A new, empty vault in the app's own storage (Android): `vaults/<id>`, named by the vault's id so that renaming the vault never
- * moves a file. The id is also written inside it, in `.graphene/vault.json`, where syncing will look for it (docs/plans/03). Returns
+ * moves a file. The id is also written inside it, in `.graphene/vault.json`, where syncing will look for it. Returns
  * the folder's path.
  */
 export async function makePrivateVaultFolder(id: string): Promise<string> {

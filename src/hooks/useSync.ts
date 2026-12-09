@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { rescanDue } from "../lib/rescanGate";
 import { getSession, subscribeSession } from "../lib/sync/account";
-import { POLL_MS, pollDelay } from "../lib/sync/pollDelay";
+import { cameBack, pollDelay } from "../lib/sync/pollDelay";
 import { syncVaultNow } from "../lib/sync/service";
 import { onApplied } from "../lib/sync/syncStatus";
 import type { SyncReport } from "../lib/sync/types";
@@ -10,7 +10,7 @@ import { pathKey } from "../lib/vaultList";
 import { useLatest, useStable } from "./useLatest";
 
 // A change waits this long for more before it is sent, and a window left open asks for news now and then (lib/sync/pollDelay). The
-// server is a free database that sleeps when nobody asks, so this is not made faster.
+// server is a free database that sleeps when nobody asks, so this is not made faster than that.
 const AFTER_CHANGE_MS = 5000;
 
 interface SyncOptions {
@@ -23,8 +23,9 @@ interface SyncOptions {
 
 /**
  * Keeps the open vault in step with the server, when it syncs: at start, when the window comes back, when the network comes back, a few
- * seconds after a change, when this device signs in, and by a poll while the window is open (every ten minutes, every thirty after an
- * hour in which nothing was done here: `pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server
+ * seconds after a change, when this device signs in, when someone comes back to a window that stayed open after a pause, and by a poll
+ * while the window is open (every minute while the person is about, every ten minutes after five without a key or a click, every thirty
+ * after an hour: `pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server
  * it is one small `head` call. Everything stops while the window is hidden (Android: the page is paused too).
  * Returns `syncSoon`, for a change that `changeKey` does not see (the trash: Delete forever, Empty trash). The trash is not in the key
  * because it is also read again after a sync and when its bodies load, which would ask for more.
@@ -57,14 +58,23 @@ export function useSync({
     const touch = () => {
       active.current = Date.now();
     };
-    window.addEventListener("pointerdown", touch, { passive: true });
-    window.addEventListener("keydown", touch, { passive: true });
     let poll: ReturnType<typeof setTimeout>;
     const tick = () => {
       run(true);
       poll = setTimeout(tick, pollDelay(Date.now() - active.current));
     };
-    poll = setTimeout(tick, POLL_MS);
+    // Someone back at a window that stayed open does not wait for the next poll: after a long pause it is half an hour off
+    const wake = () => {
+      const idle = Date.now() - active.current;
+      touch();
+      if (!cameBack(idle)) return;
+      clearTimeout(poll);
+      tick();
+    };
+    window.addEventListener("pointerdown", wake, { passive: true });
+    window.addEventListener("pointermove", wake, { passive: true });
+    window.addEventListener("keydown", wake, { passive: true });
+    poll = setTimeout(tick, pollDelay(0));
     const off = onApplied((vault, report) => {
       if (pathKey(vault) !== pathKey(vaultPath)) return;
       touch();
@@ -78,8 +88,9 @@ export function useSync({
       stop();
       clearTimeout(poll);
       window.removeEventListener("online", online);
-      window.removeEventListener("pointerdown", touch);
-      window.removeEventListener("keydown", touch);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("keydown", wake);
       off();
       signedIn();
     };

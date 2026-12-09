@@ -3,7 +3,7 @@
 import type { Folder, Item } from "../types";
 import { compareNames } from "./utils";
 
-const STEP = 1024; // distance between ranks when a list is numbered
+export const STEP = 1024; // distance between ranks when a list is numbered
 const MIN_GAP = 1e-6; // closer than this two ranks cannot take a third between them
 
 interface Ranked {

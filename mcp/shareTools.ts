@@ -1,0 +1,78 @@
+// The shares of a vault, as this device wrote them down (`.graphene/shares/<scope>.json`, src/lib/sync/shares.ts). Read only: who is in a
+// share, and inviting or removing people, is on the server and needs the signed-in account, which only the app holds. Sending an invitation
+// is also mail to another person, which an assistant should not start on its own.
+import { readdir, readFile } from "node:fs/promises";
+import { joinPath } from "../src/lib/paths";
+import {
+  isFolderShare,
+  loadShares,
+  type ShareDisk,
+  type ShareRecord,
+} from "../src/lib/sync/shares";
+import { readIndex } from "../src/lib/taskFiles";
+import { nodeTaskFs } from "./taskFsNode";
+
+async function records(vault: string): Promise<ShareRecord[]> {
+  const dir = joinPath(vault, ".graphene", "shares");
+  const refuse = async (): Promise<never> => {
+    throw new Error("Shares are read only here.");
+  };
+  const disk: ShareDisk = {
+    async list() {
+      try {
+        return (await readdir(dir))
+          .filter((f) => f.endsWith(".json"))
+          .map((f) => f.slice(0, -".json".length));
+      } catch {
+        return []; // no shares yet: the folder is not there
+      }
+    },
+    async read(scope) {
+      try {
+        return await readFile(joinPath(dir, `${scope}.json`), "utf8");
+      } catch {
+        return null;
+      }
+    },
+    write: refuse,
+    remove: refuse,
+    makeFolder: refuse,
+  };
+  return loadShares(disk);
+}
+
+/** The folders (their paths) and the to-do lists (their ids) of the vault that other people share. */
+export async function sharedPlaces(vault: string) {
+  const all = await records(vault);
+  return {
+    folders: all.filter(isFolderShare).map((r) => r.root),
+    lists: all.flatMap((r) => (r.list === undefined ? [] : [r.list])),
+  };
+}
+
+/** Whether `path` is a shared folder or sits inside one. A folder path is compared in lower case, as the vault is on Windows. */
+export const insideShare = (path: string, roots: string[]): boolean => {
+  const p = path.toLowerCase();
+  return roots.some((r) => {
+    const root = r.toLowerCase();
+    return p === root || p.startsWith(`${root}/`);
+  });
+};
+
+export async function listShares(vault: string) {
+  const all = await records(vault);
+  const index = await readIndex(nodeTaskFs, vault);
+  const listName = (id: string) =>
+    index.lists.find((l) => l.id === id)?.name ?? null;
+  return {
+    shares: all.map((r) => ({
+      kind: isFolderShare(r) ? "folder" : "task_list",
+      name: r.name,
+      ...(isFolderShare(r)
+        ? { folder: r.root }
+        : { list: listName(r.list as string) }),
+      role: r.role,
+      ...(r.from ? { shared_by: r.from } : {}),
+    })),
+  };
+}

@@ -333,15 +333,20 @@ test("the server lists its tools and answers a call", () =>
       (await client.listTools()).tools.map((t) => t.name),
       [
         "list_vaults",
+        "list_shares",
         "list_folders",
         "create_folder",
         "rename_folder",
+        "move_folder",
         "move_note",
+        "rename_note",
         "search_notes",
         "read_note",
         "create_note",
         "append_to_note",
         "edit_note",
+        "read_picture",
+        "add_picture",
         "list_task_lists",
         "list_tasks",
         "add_task",
@@ -351,6 +356,7 @@ test("the server lists its tools and answers a call", () =>
         "create_task_group",
         "rename_task_group",
         "update_task_list",
+        "set_order",
       ],
     );
     const result = await client.callTool({

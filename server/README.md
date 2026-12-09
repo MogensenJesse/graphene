@@ -1,8 +1,8 @@
 # server
 
 The hosted side of Graphene's paid tier: one Neon project (`graphene`, `aws-eu-central-1`) with Neon Auth (email code sign-in) and the
-Data API. Design and decisions: [docs/plans/03](../docs/plans/03-cloud-sync-and-collaboration.md) and
-[docs/plans/04](../docs/plans/04-sync-production-and-sharing.md); what is open: [docs/plans/05](../docs/plans/05-open-items.md).
+Data API. Design and decisions: the sections below and `AGENTS.md` (the plans they came from are in Git: `git log -- docs/plans`);
+the product backlog: [docs/backlog.md](../docs/backlog.md).
 
 ## Migrations
 
@@ -134,7 +134,8 @@ The app asks after a full sync, never a poll, at most every 12 hours per vault p
 takes the owner's row lock first, takes the bytes off `used_bytes` and answers `{ skipped, removed, freed }`; with no picture old enough it
 does not read the notes. **Cost:** it reads the text of every live note and kept version once (a test vault of 5,000 notes with 6 kept
 versions each, 142 MB of text: 0.8 s warm, 22 s on the first read after a bulk load on a small compute). Not yet seen collecting a real
-picture: that is V28 in plan 05 (on or after 2027-01-03).
+picture: check on or after 2027-01-03 (30 days after migration 007 was applied): put a picture in a note on a synced vault, delete the note
+for good, sync, and see `used_bytes` in Account drop by its size.
 
 ## Version history, polling, deleting an account
 
@@ -143,7 +144,8 @@ picture: that is V28 in plan 05 (on or after 2027-01-03).
   A version is a push, not a keystroke. The app's **Restore** is an ordinary local edit that syncs as a new version.
 - **`head(scope)` (004):** the vault's newest `seq`, after the same checks as `pull`. A window left open asks it instead of `pull` (`quick` in
   `syncVault`, `src/lib/sync/engine.ts`); a full sync runs only when it differs from the cursor or something changed on the device. Neon's
-  compute suspends after 5 minutes without a query, so a 10-minute poll keeps it awake about half the time.
+  compute suspends after 5 minutes without a query, so a 10-minute poll keeps it awake about half the time. The app asks every minute only
+  while the person is about (the compute is awake then for their own changes anyway) and every 10 or 30 minutes after that.
 - **`delete_account()` (005):** removes everything the caller has, in the lock order of a push (vaults by id, then the profile row): the
   vaults they own (docs, revisions, images by cascade), their place in other people's, the profile, and the sign-in account itself
   (`neon_auth."user"`; sessions and linked accounts cascade, unused codes are deleted), so the address can sign up again as a new, empty, free

@@ -101,7 +101,7 @@ export const vaultMissingError = (vault: string): Error =>
   );
 
 /** Rejects with `vaultMissingError` unless the vault folder itself exists. */
-async function requireVault(vault: string): Promise<void> {
+export async function requireVault(vault: string): Promise<void> {
   let there = false;
   try {
     there = (await stat(vault)).isDirectory();

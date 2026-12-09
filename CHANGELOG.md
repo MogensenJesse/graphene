@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### New
+- **Assistants:** can retitle notes, move folders, edit and remove task steps, colour lists, search tasks, put notes, folders, tasks and lists first in their order, look at and add pictures, and see which folders and lists are shared (read only)
+
+### Changed
+- **Sync:** a change made on another device shows up within a minute while you are using the app, and at once when you come back to a window you left open
+
+### Fixes
+- **Assistants:** moving a note keeps its picture links right and drops its old rank, as in the app
+
 ## v2.0.0
 
 ### New

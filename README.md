@@ -91,20 +91,32 @@ What an assistant may do with your notes is set in its own permissions.
 | Tool | What it does |
 |---|---|
 | `list_vaults` | The vaults shared with assistants, and which one is open in Graphene |
-| `list_folders` | The folders, with how many notes each holds |
+| `list_shares` | The folders and to-do lists that other people share, with your role (read only) |
+| `list_folders` | The folders, with how many notes each holds and whether other people share them |
+| `create_folder` | An empty folder (the folders above it are made too) |
+| `rename_folder` | Give a folder a new name; its notes come along |
+| `move_folder` | Move a folder with everything in it into another folder; picture links are kept right |
 | `search_notes` | Find notes with the app's search language; an empty query lists the newest |
 | `read_note` | The whole text of a note |
 | `create_note` | A new note, optionally in a folder (created if missing) |
 | `append_to_note` | Add text to the end of a note |
 | `edit_note` | Replace `old_text` with `new_text` in a note; it must match exactly and appear once, unless `replace_all` is set |
-| `list_task_lists` | The to-do lists with their open counts, and how many tasks are in My Day and Important |
-| `list_tasks` | To-do tasks, soonest due first, with steps, note and flags; filter by `list`, `due_by`, `important`, `my_day`, `include_done` |
+| `rename_note` | Give a note a new title |
+| `move_note` | Move a note into a folder or out of its folder; picture links are kept right |
+| `read_picture` | Look at a picture of a note (PNG, JPEG, GIF or WebP, up to 5 MB) |
+| `add_picture` | Save a picture (as base64) in the vault, optionally linked at the end of a note |
+| `list_task_lists` | The to-do lists with their colour, open counts and whether other people share them, and how many tasks are in My Day and Important |
+| `list_tasks` | To-do tasks, soonest due first, with steps, note and flags; filter by `list`, `due_by`, `important`, `my_day`, `include_done`, or find them with `query` (the search language of the palette) |
 | `add_task` | A new task in a list (the default list without one), with optional due date, note, steps, important, my day |
-| `update_task` | Change a task's title, due date, note, important, my day, move it to another list, or add steps |
+| `update_task` | Change a task's title, due date, note, important, my day, move it to another list, or add, retitle and remove steps |
 | `complete_task` | Tick or untick a task, or one of its steps |
 | `create_task_list` | A new empty list, optionally in an existing group |
+| `create_task_group` | A new empty group of lists |
+| `rename_task_group` | Rename a group; its lists stay in it |
+| `update_task_list` | Rename a list, colour it, or move it into a group or out of one |
+| `set_order` | Put notes, folders, tasks, lists or groups first in their order; the others follow as they were (shown when the list is set to Order by hand) |
 
-- It never deletes, renames or moves a note, a task or a list. The tools that only read are marked read-only, so assistants can treat them differently from the ones that write
+- It never deletes a note, a task, a list or a folder; the only thing it can take away is a step of a task. It cannot start, change or end a share (that needs your signed-in account, and invites other people): `list_shares` only reads. The tools that only read are marked read-only, so assistants can treat them differently from the ones that write
 - It can use all your vaults. A vault is shared unless you switch off **Share with AI assistants** for it in Settings > Vaults. Every tool takes an optional `vault` name (from `list_vaults`): reading defaults to the vault open in Graphene, and with more than one vault shared, an assistant has to name the vault it writes to. Changes you make in Graphene apply without restarting the assistant
 - `--vault <folder>` (or `GRAPHENE_VAULT`, or the folder in the Claude extension) limits it to that one folder
 - If a note is open in Graphene with unsaved typing, Graphene's next autosave wins over what an assistant wrote there

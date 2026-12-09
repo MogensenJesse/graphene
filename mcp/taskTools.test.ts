@@ -193,11 +193,12 @@ test("groups: make and rename them, put lists in and out, tasks stay with their 
         id: c.id,
         name: "C",
         group: "Home",
+        color: null,
       },
     );
     assert.deepEqual(
       await updateTaskList(vault, { list: a.id, name: "Alpha", group: null }),
-      { id: a.id, name: "Alpha", group: null },
+      { id: a.id, name: "Alpha", group: null, color: null },
     );
     assert.equal(
       (await updateTaskList(vault, { list: "B", name: "Bee" })).group,

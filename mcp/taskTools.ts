@@ -1,7 +1,9 @@
 // What the MCP server can do with a vault's to-do lists. Plain async functions like noteTools.ts; the rules for lists,
 // tasks and their files are the app's own (src/lib/taskStore.ts, src/lib/taskFiles.ts), so both sides agree.
-// There is no tool to delete anything: an assistant can add, tick, rename and sort lists into groups, not remove.
+// No tool deletes a task, a list or a group: an assistant can add, tick, rename, colour and order them and sort lists into groups, and take
+// a step off a task, and that is all it can remove.
 import { nanoid } from "nanoid";
+import { searchTasks } from "../src/lib/search";
 import {
   changeIndex,
   changeTasks,
@@ -13,6 +15,7 @@ import {
   addList,
   addStep,
   addTask,
+  type ColorKey,
   cleanTitle,
   compareTasks,
   DEFAULT_LIST_ID,
@@ -20,11 +23,13 @@ import {
   makeTask,
   openCount,
   orderedLists,
+  removeStep,
   removeTask,
   renameGroup,
   setDone,
   smartList,
   sortedGroups,
+  sortedLists,
   type Task,
   type TaskGroup,
   type TaskIndex,
@@ -32,7 +37,10 @@ import {
   updateList,
   updateStep,
   updateTask,
+  withRanks,
 } from "../src/lib/taskStore";
+import { checkIds, rankFirst } from "./ranking";
+import { sharedPlaces } from "./shareTools";
 import { nodeTaskFs } from "./taskFsNode";
 
 const fs = nodeTaskFs;
@@ -99,6 +107,7 @@ async function findTask(vault: string, id: string) {
 
 export async function listTaskLists(vault: string) {
   const { index, tasks } = await readAll(fs, vault);
+  const shared = (await sharedPlaces(vault)).lists;
   const today = localDate();
   const lists = orderedLists(index);
   const groupName = (id?: string) =>
@@ -118,6 +127,8 @@ export async function listTaskLists(vault: string) {
       group: groupName(l.groupId),
       color: l.color ?? null,
       open: openCount(tasks[l.id] ?? []),
+      // Other people can read and write this list's tasks
+      ...(shared.includes(l.id) ? { shared: true } : {}),
     })),
   };
 }
@@ -132,6 +143,7 @@ export async function listTasks(
     my_day,
     include_done = false,
     limit = 100,
+    query,
   }: {
     list?: string;
     due_by?: string;
@@ -139,8 +151,12 @@ export async function listTasks(
     my_day?: boolean;
     include_done?: boolean;
     limit?: number;
+    query?: string;
   },
-) {
+): Promise<{
+  total: number;
+  tasks: (ReturnType<typeof row> & { snippet?: string })[];
+}> {
   const { index, tasks } = await readAll(fs, vault);
   const today = localDate();
   const lists = list ? [pickList(index, list)] : orderedLists(index);
@@ -159,6 +175,32 @@ export async function listTasks(
   rows.sort((a, b) =>
     (a.task.due ?? "9999").localeCompare(b.task.due ?? "9999"),
   ); // stable: the lists' own order is kept within a day
+  const needle = query?.trim();
+  if (needle) {
+    // The app's own task search (title, note and steps; in:list), best match first
+    const hits = searchTasks(
+      rows.map((r) => ({
+        listId: r.list.id,
+        listName: r.list.name,
+        task: r.task,
+      })),
+      needle,
+      Math.max(rows.length, 1),
+    );
+    return {
+      total: hits.length,
+      tasks: hits.slice(0, limit).map((h) => ({
+        ...row(
+          h.entry.task,
+          { id: h.entry.listId, name: h.entry.listName },
+          today,
+        ),
+        ...(h.snippet
+          ? { snippet: h.snippet.before + h.snippet.match + h.snippet.after }
+          : {}),
+      })),
+    };
+  }
   return {
     total: rows.length,
     tasks: rows.slice(0, limit).map((r) => row(r.task, r.list, today)),
@@ -217,6 +259,8 @@ export async function updateTaskIn(
     my_day,
     list,
     add_steps = [],
+    edit_steps = [],
+    remove_steps = [],
   }: {
     id: string;
     title?: string;
@@ -226,9 +270,19 @@ export async function updateTaskIn(
     my_day?: boolean;
     list?: string;
     add_steps?: string[];
+    edit_steps?: { id: string; title: string }[];
+    remove_steps?: string[];
   },
 ) {
   const found = await findTask(vault, id);
+  // The step ids are checked before anything is written
+  for (const s of [...edit_steps.map((e) => e.id), ...remove_steps])
+    if (!found.task.steps.some((x) => x.id === s))
+      throw new Error(
+        `The task has no step "${s}". Step ids are in list_tasks.`,
+      );
+  if (edit_steps.some((e) => !cleanTitle(e.title)))
+    throw new Error("A step needs a title.");
   const today = localDate();
   const at = now();
   const to = list ? pickList(found.index, list) : found.list;
@@ -242,6 +296,9 @@ export async function updateTaskIn(
   const steps = add_steps.filter((s) => s.trim());
   const change = (tasks: Task[]) => {
     let next = updateTask(tasks, id, patch, at);
+    for (const e of edit_steps)
+      next = updateStep(next, id, e.id, { title: e.title }, at);
+    for (const s of remove_steps) next = removeStep(next, id, s, at);
     for (const s of steps)
       next = addStep(next, id, { id: nanoid(), title: s, done: false }, at);
     return next;
@@ -329,7 +386,17 @@ export async function renameTaskGroup(
 /** Renames a list and/or puts it into a group (null takes it out of its group). Its tasks stay where they are. */
 export async function updateTaskList(
   vault: string,
-  { list, name, group }: { list: string; name?: string; group?: string | null },
+  {
+    list,
+    name,
+    group,
+    color,
+  }: {
+    list: string;
+    name?: string;
+    group?: string | null;
+    color?: ColorKey | null;
+  },
 ) {
   const index = await readIndex(fs, vault);
   const target = pickList(index, list);
@@ -347,12 +414,95 @@ export async function updateTaskList(
   const groupId =
     group === undefined || group === null ? group : pickGroup(index, group).id;
   const after = await changeIndex(fs, vault, (i) =>
-    updateList(i, target.id, { name: clean, groupId }),
+    updateList(i, target.id, { name: clean, groupId, color }),
   );
   const saved = after.lists.find((l) => l.id === target.id) ?? target;
   return {
     id: saved.id,
     name: saved.name,
     group: after.groups.find((g) => g.id === saved.groupId)?.name ?? null,
+    color: saved.color ?? null,
   };
+}
+
+// ── Order ──────────────────────────────────────────────────
+// Each puts the ones named first, in that order; the others follow as they were (mcp/ranking.ts).
+
+/** Tasks first in a list. */
+export async function orderTasks(
+  vault: string,
+  { list, ids }: { list?: string; ids: string[] },
+) {
+  const { index, tasks } = await readAll(fs, vault);
+  const target = pickList(index, list);
+  const siblings = tasks[target.id] ?? [];
+  checkIds(
+    ids,
+    siblings.map((t) => t.id),
+    `the tasks of "${target.name}"`,
+  );
+  const named = new Set(ids);
+  const ranks = rankFirst(
+    ids,
+    siblings.filter((t) => !named.has(t.id)).map((t) => t.order),
+  );
+  await changeTasks(fs, vault, target.id, (t) => withRanks(t, ranks));
+  return { list: target.name, first: ids };
+}
+
+/** Lists first among the lists of one group (or of those outside any group). The default list has its own row and no rank. */
+export async function orderTaskLists(
+  vault: string,
+  { group, ids }: { group?: string; ids: string[] },
+) {
+  const index = await readIndex(fs, vault);
+  const place = group?.trim() ? pickGroup(index, group) : null;
+  const siblings = sortedLists(index, place?.id ?? null);
+  const picked = ids.map((w) => {
+    const l = pickList(index, w);
+    if (l.id === DEFAULT_LIST_ID)
+      throw new Error(
+        `The default list (${l.name}) has its own row and cannot be ordered.`,
+      );
+    return l.id;
+  });
+  checkIds(
+    picked,
+    siblings.map((l) => l.id),
+    place ? `the lists of "${place.name}"` : "the lists outside any group",
+  );
+  const named = new Set(picked);
+  const ranks = rankFirst(
+    picked,
+    siblings.filter((l) => !named.has(l.id)).map((l) => l.order),
+  );
+  await changeIndex(fs, vault, (i) => ({
+    ...i,
+    lists: withRanks(i.lists, ranks),
+  }));
+  return { group: place?.name ?? null, first: picked };
+}
+
+/** Groups first among the groups. */
+export async function orderTaskGroups(
+  vault: string,
+  { ids }: { ids: string[] },
+) {
+  const index = await readIndex(fs, vault);
+  const picked = ids.map((w) => pickGroup(index, w).id);
+  checkIds(
+    picked,
+    index.groups.map((g) => g.id),
+    "the groups",
+  );
+  const named = new Set(picked);
+  const ranks = rankFirst(
+    picked,
+    index.groups.filter((g) => !named.has(g.id)).map((g) => g.order),
+  );
+  await changeIndex(fs, vault, (i) => ({
+    ...i,
+    groups: withRanks(i.groups, ranks),
+  }));
+  return { first: picked };
 }

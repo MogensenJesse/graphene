@@ -3,14 +3,19 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nanoid } from "nanoid";
+import { writeAtomic } from "../src/lib/atomicWrite";
+import { relinkAttachments } from "../src/lib/attachments";
 import { isSafeFolderPath } from "../src/lib/folderName";
+import { moveProblem, reId } from "../src/lib/folderOps";
 import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/itemPaths";
-import { joinPath } from "../src/lib/paths";
+import { dirOf, fileName, joinPath } from "../src/lib/paths";
 import { searchItems } from "../src/lib/search";
 import { cleanTitle } from "../src/lib/taskStore";
 import { compareNames, itemKind } from "../src/lib/utils";
-import type { Item } from "../src/types";
-import { type Note, scanVault, writeNote } from "./vault";
+import type { Folder, Item } from "../src/types";
+import { checkIds, rankFirst } from "./ranking";
+import { insideShare, sharedPlaces } from "./shareTools";
+import { type Note, nodeFs, scanVault, writeNote } from "./vault";
 
 const summary = (item: Item) => ({
   id: item.id,
@@ -20,7 +25,7 @@ const summary = (item: Item) => ({
   updated: item.updatedAt,
 });
 
-async function findNote(vault: string, id: string): Promise<Note> {
+export async function findNote(vault: string, id: string): Promise<Note> {
   const note = (await scanVault(vault)).notes.find((n) => n.item.id === id);
   if (!note)
     throw new Error(`No note with id "${id}". Use search_notes to find one.`);
@@ -45,13 +50,17 @@ export function folderPath(input: string | undefined): string | null {
 
 export async function listFolders(vault: string) {
   const { notes, folders } = await scanVault(vault);
+  const shared = (await sharedPlaces(vault)).folders;
   const count = (path: string | null) =>
     notes.filter((n) => n.item.folderId === path).length;
   return {
     notesWithoutFolder: count(null),
-    folders: folders
-      .sort(compareNames)
-      .map((path) => ({ path, notes: count(path) })),
+    folders: folders.sort(compareNames).map((path) => ({
+      path,
+      notes: count(path),
+      // Other people can read and write these notes: private text does not belong in them
+      ...(insideShare(path, shared) ? { shared: true } : {}),
+    })),
   };
 }
 
@@ -119,8 +128,16 @@ export async function createFolder(vault: string, { path }: { path: string }) {
   return { path: folder };
 }
 
-/** A folder's rank follows it to its new path, and so do those of the folders inside it. */
-async function moveFolderRanks(vault: string, from: string, to: string) {
+/**
+ * A folder's rank follows it to its new path, and so do those of the folders inside it. `dropOwn`: the folder has no place in its new
+ * parent's order yet (the app drops it too); what is under it keeps its ranks.
+ */
+async function moveFolderRanks(
+  vault: string,
+  from: string,
+  to: string,
+  dropOwn = false,
+) {
   const file = joinPath(vault, FOLDER_ORDER_FILE);
   let ranks: unknown;
   try {
@@ -129,12 +146,14 @@ async function moveFolderRanks(vault: string, from: string, to: string) {
     return; // no order, or not readable: the app treats that as no order too
   }
   if (ranks === null || typeof ranks !== "object") return;
-  const moved = Object.entries(ranks).map(([key, rank]) => [
-    key === from || key.startsWith(`${from}/`)
-      ? to + key.slice(from.length)
-      : key,
-    rank,
-  ]);
+  const moved = Object.entries(ranks)
+    .filter(([key]) => !(dropOwn && key === from))
+    .map(([key, rank]) => [
+      key === from || key.startsWith(`${from}/`)
+        ? to + key.slice(from.length)
+        : key,
+      rank,
+    ]);
   await writeFile(file, JSON.stringify(Object.fromEntries(moved), null, 2));
 }
 
@@ -175,7 +194,15 @@ export async function moveNote(
   { id, folder }: { id: string; folder?: string | null },
 ) {
   const { item, path } = await findNote(vault, id);
-  const moved: Item = { ...item, folderId: folderPath(folder ?? undefined) };
+  const folderId = folderPath(folder ?? undefined);
+  const stays = folderId === item.folderId;
+  const moved: Item = {
+    ...item,
+    folderId,
+    // As in the app: an image link counts the "../" up to the vault root, and a rank belonged to the old folder
+    body: relinkAttachments(item.body, item.folderId, folderId),
+    ...(stays ? {} : { order: undefined }),
+  };
   const target = itemFilePath(vault, moved);
   // Rewrite in place first (the frontmatter remembers the folder), then rename: never a second copy, and a folder that
   // differs only in case is the same file on Windows, which a write-new-then-delete-old would have erased
@@ -235,4 +262,167 @@ export async function editNote(
   const updatedAt = changed ? new Date().toISOString() : item.updatedAt;
   if (changed) await writeNote(vault, path, { ...item, body, updatedAt });
   return { id, title: item.title, replaced: found, updated: updatedAt };
+}
+
+/** Gives a note a new title. The file is named after its title (itemFilePath), so it is renamed too. */
+export async function renameNote(
+  vault: string,
+  { id, title }: { id: string; title: string },
+) {
+  const { item, path } = await findNote(vault, id);
+  const clean = cleanTitle(title);
+  if (!clean) throw new Error("A note needs a title.");
+  if (clean === item.title) return summary(item);
+  const renamed: Item = {
+    ...item,
+    title: clean,
+    updatedAt: new Date().toISOString(),
+  };
+  const target = itemFilePath(vault, renamed);
+  // In place first, then the rename of the file: never a second copy (see moveNote)
+  await writeNote(vault, path, renamed);
+  if (target !== path) await rename(path, target);
+  return summary(renamed);
+}
+
+/**
+ * Moves a folder, with everything in it, into another folder (empty or null: the top level), as Move to does in the app. The notes
+ * inside keep their ranks but the folder loses its own (it has no place in the new parent's order yet), and their image links get the
+ * "../" count of the new depth. ponytail: the folderId line of the notes inside keeps the old path until they are next saved, as in
+ * renameFolder; the app reads the folder from the path.
+ */
+export async function moveFolder(
+  vault: string,
+  { path, into }: { path: string; into?: string | null },
+) {
+  const from = folderPath(path);
+  const { notes, folders } = await scanVault(vault);
+  const current = folders.find((f) => from !== null && sameName(f, from));
+  if (!from || !current)
+    throw new Error(`There is no folder "${path}". Use list_folders.`);
+  const wanted = folderPath(into ?? undefined);
+  const parent =
+    wanted === null ? null : (folders.find((f) => sameName(f, wanted)) ?? null);
+  if (wanted !== null && parent === null)
+    throw new Error(
+      `There is no folder "${into}" to move it into. Use list_folders, or create_folder first.`,
+    );
+  const asFolder = (id: string): Folder => ({
+    id,
+    name: fileName(id),
+    parentId: dirOf(id),
+    createdAt: "",
+  });
+  const problem = moveProblem(folders.map(asFolder), current, parent);
+  if (problem) throw new Error(`"${current}" cannot move there: ${problem}`);
+  const to =
+    parent === null ? fileName(current) : `${parent}/${fileName(current)}`;
+  const oldRoot = joinPath(vault, current);
+  await rename(oldRoot, joinPath(vault, to));
+  await moveFolderRanks(vault, current, to, true);
+  for (const n of notes) {
+    const where = n.item.folderId;
+    if (where === null) continue;
+    const now = reId(where, current, to);
+    if (now === where) continue; // not inside the folder
+    const body = relinkAttachments(n.item.body, where, now);
+    if (body !== n.item.body)
+      await writeNote(
+        vault,
+        joinPath(vault, to) + n.path.slice(oldRoot.length),
+        {
+          ...n.item,
+          folderId: now,
+          body,
+        },
+      );
+  }
+  return { path: to };
+}
+
+/** A folder named the way list_folders gives it, as the vault spells it (any case), or an error. */
+function knownFolder(folders: string[], given: string): string {
+  const path = folderPath(given);
+  const found =
+    path === null ? undefined : folders.find((f) => sameName(f, path));
+  if (!found)
+    throw new Error(`There is no folder "${given}". Use list_folders.`);
+  return found;
+}
+
+/**
+ * Puts notes first in a folder, in the order given; the others follow as they were (mcp/ranking). Only the notes named are
+ * written, and only when their rank changes. The order shows when the folder is set to "Order by hand" in the app.
+ */
+export async function orderNotes(
+  vault: string,
+  { folder, ids }: { folder?: string; ids: string[] },
+) {
+  const { notes, folders } = await scanVault(vault);
+  const place = folder?.trim() ? knownFolder(folders, folder) : null;
+  const siblings = notes.filter((n) => n.item.folderId === place);
+  checkIds(
+    ids,
+    siblings.map((n) => n.item.id),
+    place === null ? "the notes outside any folder" : `the notes of "${place}"`,
+  );
+  const named = new Set(ids);
+  const ranks = rankFirst(
+    ids,
+    siblings.filter((n) => !named.has(n.item.id)).map((n) => n.item.order),
+  );
+  let changed = 0;
+  for (const n of siblings) {
+    const rank = ranks[n.item.id];
+    if (rank === undefined || n.item.order === rank) continue;
+    await writeNote(vault, n.path, { ...n.item, order: rank });
+    changed++;
+  }
+  return { folder: place, first: ids, changed };
+}
+
+/** The ranks of the folders (.folder-order.json), whole; what is not a number is left out, as the app reads it. */
+async function readFolderRanks(file: string): Promise<Record<string, number>> {
+  try {
+    const raw: unknown = JSON.parse(await readFile(file, "utf8"));
+    if (raw === null || typeof raw !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(raw).filter(
+        (e): e is [string, number] =>
+          typeof e[1] === "number" && Number.isFinite(e[1]),
+      ),
+    );
+  } catch {
+    return {}; // no order, or not readable: the app treats that as no order too
+  }
+}
+
+/** Puts folders first among their siblings (the folders of `parent`, or the top level), as orderNotes does for notes. */
+export async function orderFolders(
+  vault: string,
+  { parent, ids }: { parent?: string; ids: string[] },
+) {
+  const { folders } = await scanVault(vault);
+  const under = parent?.trim() ? knownFolder(folders, parent) : null;
+  const siblings = folders.filter((f) => dirOf(f) === under);
+  const named = ids.map((id) => knownFolder(folders, id));
+  checkIds(
+    named,
+    siblings,
+    under === null ? "the top-level folders" : `the folders of "${under}"`,
+  );
+  const file = joinPath(vault, FOLDER_ORDER_FILE);
+  const ranks = await readFolderRanks(file);
+  const fresh = rankFirst(
+    named,
+    siblings.filter((f) => !named.includes(f)).map((f) => ranks[f]),
+  );
+  const changed = Object.entries(fresh).filter(([f, r]) => ranks[f] !== r);
+  if (changed.length)
+    await writeAtomic(
+      nodeFs,
+      file,
+      JSON.stringify({ ...ranks, ...Object.fromEntries(changed) }, null, 2),
+    );
+  return { parent: under, first: named, changed: changed.length };
 }
