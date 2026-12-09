@@ -2,7 +2,7 @@
 // would silently become an empty new folder and the save would land in it. So every path that is about to make a folder in a
 // vault (a note, a folder, a picture, the task store) first asks `requireRoot`, which rejects when the vault folder is not
 // there. A scan that listed the folder (loadVault, rescanVault) marks it as seen, so the usual save costs no extra call; a
-// failed scan or a failed write forgets it, so the next write looks again. Subfolders below a vault that is there are made as before.
+// failed scan or a failed write forgets it, so the next write looks again. Subfolders below a vault that is there are made as usual.
 import { exists } from "@tauri-apps/plugin-fs";
 import { joinPath } from "./paths";
 

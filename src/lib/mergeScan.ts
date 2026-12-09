@@ -21,7 +21,7 @@ export const sameItem = (a: Item, b: Item) =>
  * object, so nothing re-renders for them, and the very same array comes back when nothing differs.
  * `keep` holds the notes whose text in memory is the user's and is not on disk as it is: the one open
  * in a dirty editor, and those whose newest write failed. They are left alone, even when gone or
- * changed on disk (the next autosave or Retry wins, as it always did).
+ * changed on disk (the next autosave or Retry wins).
  */
 export function mergeItems(
   prev: Item[],

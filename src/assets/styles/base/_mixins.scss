@@ -100,7 +100,7 @@
 }
 
 // The row under the pointer, or the one the keyboard is on. It is a light wash of the text colour, so it shows on any
-// panel in both themes; the old pickers mixed a sliver of the panel's own colour into it, which showed nothing.
+// panel in both themes (a sliver of the panel's own colour would show nothing).
 @mixin menu-item-lit {
   color: var(--color-text-primary);
   background: var(--color-background-active);

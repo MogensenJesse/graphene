@@ -521,7 +521,7 @@ function Sidebar({
       ? { kind: "item", id: selectedId }
       : null;
 
-  // A key on the tree: where it goes is lib/treeNav's. A note is opened (the selection follows the keys, as it always did), a
+  // A key on the tree: where it goes is lib/treeNav's. A note is opened (the selection follows the keys), a
   // folder is only highlighted, or opened or closed
   const moveInTree = (move: TreeMove) => {
     const rows = visibleRows(folders, byFolder, FOLDER_COMPARE[sortBy], (id) =>

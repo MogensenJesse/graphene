@@ -1,6 +1,6 @@
 // What a drag shows on screen, kept outside React state so that a drag frame renders nothing.
-// The pointer moves about 60 times a second, and each of those used to re-render the whole sidebar (or the whole app, for a task).
-// Now two things are kept apart:
+// The pointer moves about 60 times a second, and a render of the whole sidebar (or the whole app, for a task) on each would
+// stutter, so two things are kept apart:
 //   - the view (what is dragged, and which drop target the pointer is over) changes a few times per drag; components read the
 //     part they draw through `useDragValue` (hooks/useDragToFolder), which re-renders them only when that part changes;
 //   - the pointer goes to whoever follows it (the ghost), straight onto its element, never through React.

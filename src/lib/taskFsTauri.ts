@@ -29,8 +29,8 @@ const taskWriteFs: AtomicFs = {
 };
 
 // One IPC call per step in the normal case (a call is a round trip through the webview): a file is read, not asked about
-// first, and the folder is made only when a write finds it missing. Every plugin call is one IPC call; a change of a list is
-// 3 (read, write the temp file, rename it), where it used to be 5, and reading a file that is there is 1, where it was 2.
+// first, and the folder is made only when a write finds it missing. A change of a list is 3 calls (read, write the temp file,
+// rename it), and reading a file that is there is 1.
 export const tauriTaskFs: TaskFs = {
   async read(path) {
     try {

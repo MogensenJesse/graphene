@@ -129,11 +129,10 @@ pub async fn read_notes(
 }
 
 /// Lists the notes directly in `<vault>/.trash`, metadata only, in one call (the Trash view reads their texts with `read_notes`). The
-/// rules are `scan_vault`'s, for the trash's one folder: the path must be an allowed vault folder, only `.md` files directly in `.trash`
-/// count (a folder that was deleted into it, a loose file of another kind and a link are not notes), a file with no id is skipped, and
-/// two files with one id give one note (the last file, at the place of the first). `folder_id` is the folder the note was in when it was
-/// trashed, from its frontmatter (its path says `.trash`), and `path` is `.trash/<name>`. A vault with no `.trash` has an empty trash;
-/// a vault folder or a trash folder that cannot be read is an error. Order: by lower-case name (then by name).
+/// rules are `scan_vault`'s for this one folder, except that only `.md` files directly in `.trash` count (no deleted folders, loose files
+/// or links), `folder_id` is the folder the note was in when it was trashed (its frontmatter: its path says `.trash`), and `path` is
+/// `.trash/<name>`. A vault with no `.trash` has an empty trash; an unreadable vault or trash folder is an error. Order: by lower-case
+/// name (then by name).
 #[tauri::command]
 pub async fn scan_trash(app: tauri::AppHandle, path: String) -> Result<Vec<ScannedNote>, String> {
     scan_allowed(app, path, scan_trash_dir).await

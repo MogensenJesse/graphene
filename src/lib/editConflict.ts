@@ -12,7 +12,7 @@ import { sameItem } from "./mergeScan";
  * `mine` is the note in memory: what Graphene last saved or read (the editor copies it when it opens, and every autosave updates
  * it), so a file that differs from it was written by someone else. A rescan that overlaps one of our own writes is thrown away
  * before this, so our own save is never taken for theirs. Nothing is asked when the note's last write failed (`unsaved`: memory
- * is ahead of the disk and the retry is the answer), when the file is gone (the next save makes it again, as before), or when the
+ * is ahead of the disk and the retry is the answer), when the file is gone (the next save makes it again), or when the
  * editor is not dirty (then the editor just reopens on the file's text).
  */
 export function outsideChange(open: {

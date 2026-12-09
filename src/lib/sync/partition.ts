@@ -1,13 +1,11 @@
-// What happens to a vault's notes, folders and task lists when part of it is shared; partition.test.ts runs the real engine and store
-// over it.
+// What happens to a vault's notes, folders and task lists when part of it is shared; partition.test.ts runs the real engine and store over it.
 //
 // A share is not a new engine, it is a second *view of the same disk*. The engine and the vault store only talk to the disk through
 // `VaultIo`, so a view that hides some of it and shows the rest under other paths is enough to run one sync per scope (the one
 // exception is the store's wipe guard: see the FINDING test):
 //   - `personalIo`: the vault without the mounted folders' contents and the shared task lists. The mounted folder itself stays (empty to
-//     this view), so it keeps its place and name among the person's folders and is a folder on every device.
-//   - `shareFolderIo`: only what is in one mounted folder, with paths relative to it (the folder is the share's top, null), so two
-//     members can have it under different names.
+//     this view), so it keeps its place and name among the person's folders on every device.
+//   - `shareFolderIo`: only what is in one mounted folder, with paths relative to it, so two members can have it under different names.
 //   - `shareListIo`: only one task list's file.
 // Where a note belongs is decided by where it is: moving a file from one view to the other is, for the engine, a delete in one scope
 // and a new doc in the other.

@@ -250,12 +250,7 @@ function MainApp({
   const tasksApi = useTasks(vaultPath);
   const taskDrag = useTaskDrag(tasksApi);
 
-  // The one flush App calls before the window closes, the vault changes or the updater installs. The open editor
-  // registers its own save in editorFlush; a task field commits when it loses the focus, so it is made to; then it
-  // waits for the writes of notes and tasks (each reports its own failure). `leaving` (the window closes or the
-  // updater installs) also tries once more the notes whose write failed earlier: one that fails again shows its
-  // toast again (a failed task write is not run again, its old change could land over a newer one: its toast is shown
-  // again). It resolves false while a note or a task write is still not saved.
+  // The open editor registers its own save here; `flushPendingSave` (below) runs it.
   const editorFlush = useRef<(() => void) | null>(null);
   const tasksSettled = tasksApi.settled;
   const tasksUnsaved = tasksApi.unsaved;
@@ -376,7 +371,7 @@ function MainApp({
     setMode("detail");
   });
 
-  // Selecting a folder no longer closes the open item
+  // Selecting a folder leaves the open item open
   const handleSelectFolder = useStable((id: string | null) => {
     setSelectedFolderId(id);
   });
@@ -1213,10 +1208,11 @@ function App() {
   );
   const flushNow = useCallback(() => flushRef.current?.(), []);
 
-  // Save a pending edit before the window goes away (close, or the updater's installer) or the open vault changes: the
-  // editor, a task field being typed in, and the writes still running. A write that hangs must never make the window
-  // impossible to close, so the wait is capped. Resolves false when a note or a task could not be saved (a flush that is
-  // cut off by the cap or that throws counts as done: the window must close).
+  // Saves a pending edit before the window closes, the updater installs or the open vault changes: the editor, a task field being
+  // typed in (it commits when it loses the focus, so it is made to) and the writes still running, each of which reports its own
+  // failure. `leaving` (close, updater) also retries the notes whose write failed: one that fails again shows its toast again; a
+  // failed task write is not retried, its old change could land over a newer one. Resolves false while a note or a task is not saved.
+  // The wait is capped, and a flush that is cut off or throws counts as done: a write that hangs must never keep the window open.
   const flushPendingSave = useCallback(async () => {
     let cap: ReturnType<typeof setTimeout> | undefined;
     const saved = await Promise.race([
