@@ -230,6 +230,106 @@ export function createVaultStore(
       : normalizePayload(name === INDEX_ID ? "taskindex" : "tasklist", text);
   }
 
+  /**
+   * A folder list from another device: the directories here are made, renamed, merged and removed to match it. Null when the payload
+   * is not a list.
+   */
+  async function applyFolderList(payload: string): Promise<string | null> {
+    let wanted: FolderEntry[];
+    try {
+      wanted = parseFolders(payload).filter((f) => safeFolder(f.id) === f.id);
+    } catch {
+      return null;
+    }
+    const all = await notes();
+    const ids = idMap();
+    // The folders asked for, by id and path; an entry with no name is no folder
+    const named = pathsOf(wanted);
+    const want: { fid: string; path: string; order?: number }[] = [];
+    for (const e of wanted) {
+      const order = e.order !== undefined ? { order: e.order } : {};
+      const path = named.get(e.id);
+      if (path !== undefined) want.push({ fid: e.id, path, ...order });
+    }
+    want.sort((a, b) => byDepth(a.path, b.path));
+
+    let live = new Set(folders.map((f) => f.id));
+    const create: string[] = [];
+    const merged: string[] = [];
+    for (const w of want) {
+      const was = ids[w.fid];
+      if (was === w.path) continue;
+      if (was !== undefined && live.has(was)) {
+        if (live.has(w.path)) {
+          // Another folder is at the name it was given: they are one folder now. The notes of this one go into that one, and
+          // this directory goes when nothing is left in it (the folders under it have entries of their own)
+          const moving = [...all.values()].filter(
+            (n) => !n.trashed && dirOf(n.path) === was,
+          );
+          const texts = await io.readNotes(moving);
+          for (const n of moving) {
+            const text = texts.get(n.id);
+            if (text === undefined) continue;
+            const item = {
+              ...parseNoteFile(text),
+              id: n.id,
+              folderId: w.path,
+            };
+            all.set(n.id, await io.saveNote(item, false, n));
+          }
+          ids[w.fid] = w.path;
+          merged.push(was);
+          continue;
+        }
+        // Renamed or moved on another device: the directory follows, with everything in it
+        await io.renameFolder(was, w.path);
+        const under = (p: string) => p === was || p.startsWith(`${was}/`);
+        const after = (p: string) => w.path + p.slice(was.length);
+        for (const [fid, p] of Object.entries(ids))
+          if (under(p)) ids[fid] = after(p);
+        live = new Set([...live].map((p) => (under(p) ? after(p) : p)));
+      } else {
+        if (!live.has(w.path)) {
+          create.push(w.path);
+          live.add(w.path);
+        }
+        ids[w.fid] = w.path;
+      }
+    }
+
+    // A folder the list no longer has goes only when nothing is left in it
+    const kept = new Set(want.map((w) => w.fid));
+    const wantedPath = (p: string) => want.some((w) => w.path === p);
+    const hasNotes = (p: string) =>
+      [...all.values()].some((n) => {
+        const d = n.trashed ? null : dirOf(n.path);
+        return d !== null && (d === p || d.startsWith(`${p}/`));
+      });
+    const inUse = (p: string) =>
+      hasNotes(p) || want.some((w) => w.path.startsWith(`${p}/`));
+    const remove: string[] = [];
+    for (const [fid, p] of Object.entries(ids)) {
+      if (kept.has(fid) || !live.has(p) || wantedPath(p) || inUse(p)) continue;
+      remove.push(p);
+      delete ids[fid];
+    }
+
+    for (const p of merged)
+      if (!inUse(p) && !remove.includes(p)) remove.push(p);
+
+    const ranks = want.map((w) => ({
+      id: w.path,
+      ...(w.order !== undefined ? { order: w.order } : {}),
+    }));
+    await io.saveFolders({ create, remove, ranks });
+    // What the disk is now: the new directories get their ids, and the notes that waited for a folder go into it
+    await scan();
+    await settleLimbo();
+    // It comes back as it was received, less what this device cannot make: a folder it keeps that the list dropped (it holds
+    // notes) is then a change of this device's, and goes back up
+    return foldersJson(wanted.filter((e) => named.has(e.id)));
+  }
+
   return {
     async changes(state, hash) {
       if (state !== st) {
@@ -389,104 +489,8 @@ export function createVaultStore(
             throw err;
           }
         }
-        case "folders": {
-          let wanted: FolderEntry[];
-          try {
-            wanted = parseFolders(doc.payload).filter(
-              (f) => safeFolder(f.id) === f.id,
-            );
-          } catch {
-            return skip("not JSON");
-          }
-          const all = await notes();
-          const ids = idMap();
-          // The folders asked for, by id and path; an entry with no name is no folder
-          const named = pathsOf(wanted);
-          const want: { fid: string; path: string; order?: number }[] = [];
-          for (const e of wanted) {
-            const order = e.order !== undefined ? { order: e.order } : {};
-            const path = named.get(e.id);
-            if (path !== undefined) want.push({ fid: e.id, path, ...order });
-          }
-          want.sort((a, b) => byDepth(a.path, b.path));
-
-          let live = new Set(folders.map((f) => f.id));
-          const create: string[] = [];
-          const merged: string[] = [];
-          for (const w of want) {
-            const was = ids[w.fid];
-            if (was === w.path) continue;
-            if (was !== undefined && live.has(was)) {
-              if (live.has(w.path)) {
-                // Another folder is at the name it was given: they are one folder now. The notes of this one go into that one, and
-                // this directory goes when nothing is left in it (the folders under it have entries of their own)
-                const moving = [...all.values()].filter(
-                  (n) => !n.trashed && dirOf(n.path) === was,
-                );
-                const texts = await io.readNotes(moving);
-                for (const n of moving) {
-                  const text = texts.get(n.id);
-                  if (text === undefined) continue;
-                  const item = {
-                    ...parseNoteFile(text),
-                    id: n.id,
-                    folderId: w.path,
-                  };
-                  all.set(n.id, await io.saveNote(item, false, n));
-                }
-                ids[w.fid] = w.path;
-                merged.push(was);
-                continue;
-              }
-              // Renamed or moved on another device: the directory follows, with everything in it
-              await io.renameFolder(was, w.path);
-              const under = (p: string) => p === was || p.startsWith(`${was}/`);
-              const after = (p: string) => w.path + p.slice(was.length);
-              for (const [fid, p] of Object.entries(ids))
-                if (under(p)) ids[fid] = after(p);
-              live = new Set([...live].map((p) => (under(p) ? after(p) : p)));
-            } else {
-              if (!live.has(w.path)) {
-                create.push(w.path);
-                live.add(w.path);
-              }
-              ids[w.fid] = w.path;
-            }
-          }
-
-          // A folder the list no longer has goes only when nothing is left in it
-          const kept = new Set(want.map((w) => w.fid));
-          const wantedPath = (p: string) => want.some((w) => w.path === p);
-          const hasNotes = (p: string) =>
-            [...all.values()].some((n) => {
-              const d = n.trashed ? null : dirOf(n.path);
-              return d !== null && (d === p || d.startsWith(`${p}/`));
-            });
-          const inUse = (p: string) =>
-            hasNotes(p) || want.some((w) => w.path.startsWith(`${p}/`));
-          const remove: string[] = [];
-          for (const [fid, p] of Object.entries(ids)) {
-            if (kept.has(fid) || !live.has(p) || wantedPath(p) || inUse(p))
-              continue;
-            remove.push(p);
-            delete ids[fid];
-          }
-
-          for (const p of merged)
-            if (!inUse(p) && !remove.includes(p)) remove.push(p);
-
-          const ranks = want.map((w) => ({
-            id: w.path,
-            ...(w.order !== undefined ? { order: w.order } : {}),
-          }));
-          await io.saveFolders({ create, remove, ranks });
-          // What the disk is now: the new directories get their ids, and the notes that waited for a folder go into it
-          await scan();
-          await settleLimbo();
-          // It comes back as it was received, less what this device cannot make: a folder it keeps that the list dropped (it holds
-          // notes) is then a change of this device's, and goes back up
-          return foldersJson(wanted.filter((e) => named.has(e.id)));
-        }
+        case "folders":
+          return (await applyFolderList(doc.payload)) ?? skip("not JSON");
       }
     },
 
