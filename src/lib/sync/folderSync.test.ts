@@ -7,10 +7,10 @@ import { test } from "vitest";
 import { itemFileName } from "../itemPaths";
 import { mulberry32 } from "../testRng";
 import { syncVault } from "./engine";
-import { FakeIo } from "./fakeIo";
-import { FakeServer } from "./fakeServer";
 import { isFid } from "./folderIds";
 import { noteJson, parseFolders, parseNotePayload } from "./payload";
+import { FakeIo } from "./testing/fakeIo";
+import { FakeServer } from "./testing/fakeServer";
 import type { SyncState } from "./types";
 import { createVaultStore, loadSyncState } from "./vaultStore";
 

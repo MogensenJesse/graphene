@@ -23,7 +23,7 @@ export interface ShareRecord {
   state: SyncState;
 }
 
-/** The disk side of the records, next to `VaultIo`: the Tauri one is in vaultIoTauri.ts, the fake one in fakeIo.ts. */
+/** The disk side of the records, next to `VaultIo`: the Tauri one is in vaultIoTauri.ts, the fake one in testing/fakeIo.ts. */
 export interface ShareDisk {
   /** The scope ids that have a record. */
   list(): Promise<string[]>;

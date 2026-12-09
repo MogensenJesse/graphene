@@ -1,6 +1,6 @@
 import type { ItemKind } from "../../types";
-import type { MenuEntry } from "./ContextMenu";
-import { CodeIcon, NoteIcon } from "./Icon";
+import type { MenuEntry } from "../ui/ContextMenu";
+import { CodeIcon, NoteIcon } from "../ui/Icon";
 
 /** The two things "new" can start: what each is called, drawn with and started by. */
 export const NEW_KINDS = [

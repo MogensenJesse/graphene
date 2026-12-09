@@ -13,8 +13,6 @@ import { serializeItem } from "../src/lib/fileFormat";
 import { itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
 import type { Item } from "../src/types";
-import { createServer } from "./server";
-import { withScratchDir } from "./testVault";
 import {
   appendToNote,
   createFolder,
@@ -26,7 +24,9 @@ import {
   readNote,
   renameFolder,
   searchNotes,
-} from "./tools";
+} from "./noteTools";
+import { createServer } from "./server";
+import { withScratchDir } from "./testVault";
 
 const at = "2026-01-02T00:00:00.000Z";
 const note = (

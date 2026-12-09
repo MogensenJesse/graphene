@@ -7,7 +7,7 @@ import {
   NOTE_COMPONENTS,
   type TaskActions,
   TaskActionsContext,
-} from "./TaskList";
+} from "./MarkdownTasks";
 
 interface MarkdownBodyProps {
   noteId: string;

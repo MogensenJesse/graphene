@@ -1,13 +1,13 @@
 // A vault in memory behind VaultIo, for the tests. Not part of the app.
 import assert from "node:assert/strict";
-import { parseNoteFile, serializeItem } from "../fileFormat";
-import { folderChain } from "../folderOps";
-import { itemFileName } from "../itemPaths";
-import { dirOf } from "../paths";
-import type { TaskFs } from "../taskFiles";
-import type { itemToPayload } from "./payload";
-import type { ShareDisk } from "./shares";
-import type { NoteFile, VaultIo } from "./vaultStore";
+import { parseNoteFile, serializeItem } from "../../fileFormat";
+import { folderChain } from "../../folderOps";
+import { itemFileName } from "../../itemPaths";
+import { dirOf } from "../../paths";
+import type { TaskFs } from "../../taskFiles";
+import type { itemToPayload } from "../payload";
+import type { ShareDisk } from "../shares";
+import type { NoteFile, VaultIo } from "../vaultStore";
 
 export class FakeIo implements VaultIo {
   files = new Map<string, { text: string; mtimeMs: number }>();

@@ -2,9 +2,9 @@
 // time per vault, a notice when the sync wrote into the vault, and a folder that is waiting to download a server vault.
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
-import { FakeIo } from "./fakeIo";
-import { FakeServer } from "./fakeServer";
 import { clearSyncLog, recentSyncs } from "./syncLog";
+import { FakeIo } from "./testing/fakeIo";
+import { FakeServer } from "./testing/fakeServer";
 
 const h = vi.hoisted(() => ({
   signedIn: true,

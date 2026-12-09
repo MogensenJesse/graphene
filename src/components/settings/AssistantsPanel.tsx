@@ -1,13 +1,16 @@
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useClipboard } from "../../hooks/useClipboard";
-import { mcpExtensionPath, mcpScriptPath } from "../../lib/mcpBundle";
-import { CLIENTS, type ClientId, connectSnippet } from "../../lib/mcpClients";
 import {
+  CLIENTS,
+  type ClientId,
+  connectSnippet,
   extensionAddedAt,
   extensionIsOld,
+  mcpExtensionPath,
+  mcpScriptPath,
   rememberExtensionAdded,
-} from "../../lib/mcpExtension";
+} from "../../lib/mcpSetup";
 import Button from "../ui/Button";
 import Select from "../ui/Select";
 

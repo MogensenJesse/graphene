@@ -15,8 +15,6 @@ import {
 } from "../taskStore";
 import { mulberry32 } from "../testRng";
 import { syncVault } from "./engine";
-import { addDirs, edit, type FakeIo, move, PartIo, pathOf } from "./fakeIo";
-import { FakeServer } from "./fakeServer";
 import {
   checkMount,
   type FolderMount,
@@ -34,6 +32,15 @@ import {
   within,
 } from "./partition";
 import { noteJson, parseFolders, parseNotePayload } from "./payload";
+import {
+  addDirs,
+  edit,
+  type FakeIo,
+  move,
+  PartIo,
+  pathOf,
+} from "./testing/fakeIo";
+import { FakeServer } from "./testing/fakeServer";
 import type { Remote, SyncState } from "./types";
 import { createVaultStore, VaultLooksWiped } from "./vaultStore";
 

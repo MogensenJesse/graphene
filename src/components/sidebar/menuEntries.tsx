@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { IS_ANDROID } from "../../lib/platform";
 import { flattenFolders } from "../../lib/utils";
 import type { Folder } from "../../types";
-import type { MenuEntry } from "./ContextMenu";
+import type { MenuEntry } from "../ui/ContextMenu";
 import {
   ClipboardIcon,
   ExternalLinkIcon,
   FolderIcon,
   NoFolderIcon,
-} from "./Icon";
+} from "../ui/Icon";
 
 interface FolderChoice {
   folders: Folder[];

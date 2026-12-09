@@ -1,7 +1,18 @@
-// The MCP tools over the handlers in tools.ts. Built apart from the process entry (main.ts) so tests can talk to it.
+// The MCP tools over the handlers in noteTools.ts. Built apart from the process entry (main.ts) so tests can talk to it.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../package.json";
+import {
+  appendToNote,
+  createFolder,
+  createNote,
+  editNote,
+  listFolders,
+  moveNote,
+  readNote,
+  renameFolder,
+  searchNotes,
+} from "./noteTools";
 import {
   addTaskTo,
   completeTaskIn,
@@ -13,17 +24,6 @@ import {
   updateTaskIn,
   updateTaskList,
 } from "./taskTools";
-import {
-  appendToNote,
-  createFolder,
-  createNote,
-  editNote,
-  listFolders,
-  moveNote,
-  readNote,
-  renameFolder,
-  searchNotes,
-} from "./tools";
 import { singleVault, type VaultRef, type VaultSource } from "./vault";
 
 const text = (value: unknown) => ({

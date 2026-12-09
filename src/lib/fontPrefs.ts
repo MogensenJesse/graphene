@@ -1,5 +1,7 @@
 // The reading and editing fonts and the text size. They are kept in localStorage and applied as CSS variables on <html>
 // (--font-note, --font-editor, --font-code, --text-scale; see base/_variables.scss), so they take effect before the first render.
+// Also: whether a typed font is installed, and the list of the installed ones.
+import { invoke } from "@tauri-apps/api/core";
 import { readPref, writePref } from "./prefs";
 
 export type FontKind = "note" | "code";
@@ -130,3 +132,28 @@ export function setTextSize(size: string): void {
   writePref(SIZE_KEY, size);
   applyFontPrefs();
 }
+
+const SAMPLE = "mmmmmmmmmmlli1WwQ@#";
+const BASES = ["monospace", "serif", "sans-serif"];
+
+/**
+ * Whether a font is installed. A missing font silently falls back, so a typo in Settings would look like
+ * nothing happened. A sample is measured in the font against each generic family; an installed font changes the width.
+ */
+export function fontInstalled(name: string): boolean {
+  const clean = cleanFontName(name);
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!clean || !ctx) return true; // cannot tell: say nothing rather than a false alarm
+  const width = (family: string) => {
+    ctx.font = `64px ${family}`;
+    return ctx.measureText(SAMPLE).width;
+  };
+  return BASES.some((base) => width(`"${clean}", ${base}`) !== width(base));
+}
+
+/**
+ * The families of the fonts installed on this computer, each once, in alphabetical order (the `list_fonts` command in
+ * src-tauri/src/fonts.rs). Reading them takes a moment, so ask when a list is about to be needed, not at start.
+ */
+export const listFonts = (): Promise<string[]> =>
+  invoke<string[]>("list_fonts");

@@ -39,10 +39,10 @@ import {
 } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
-import { folderChoiceEntries, revealEntries } from "../ui/menuEntries";
-import { newItemEntries } from "../ui/newKinds";
 import Tooltip from "../ui/Tooltip";
 import ItemRow from "./ItemRow";
+import { folderChoiceEntries, revealEntries } from "./menuEntries";
+import { newItemEntries } from "./newKinds";
 
 // A row is memoised: what it is given is plain values, arrays that keep their identity while their notes do (see lib/rowItems) and
 // functions that keep theirs, so a batch of note texts, or a frame of a drag, renders none of them

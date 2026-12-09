@@ -77,12 +77,12 @@ import {
 } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
-import { folderChoiceEntries, revealEntries } from "../ui/menuEntries";
-import { NEW_KINDS, newItemEntries } from "../ui/newKinds";
 import Segmented from "../ui/Segmented";
 import Tooltip from "../ui/Tooltip";
 import FolderRow from "./FolderRow";
 import ItemRow from "./ItemRow";
+import { folderChoiceEntries, revealEntries } from "./menuEntries";
+import { NEW_KINDS, newItemEntries } from "./newKinds";
 import SearchNavItem from "./SearchNavItem";
 import SidebarHeader from "./SidebarHeader";
 import { trashLabel } from "./trashLabel";

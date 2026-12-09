@@ -1,9 +1,9 @@
 // Reading an old version of a note from the server and fetching its pictures, over the fake server.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { FakeServer } from "./fakeServer";
 import { fetchPictures, loadVersion } from "./history";
 import { noteJson } from "./payload";
+import { FakeServer } from "./testing/fakeServer";
 
 const note = (title: string, body: string) =>
   noteJson({ title, folderId: null, body, createdAt: "", updatedAt: "" });

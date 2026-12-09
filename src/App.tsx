@@ -27,7 +27,12 @@ import {
   type ShareTarget,
 } from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
+import {
+  folderChoiceEntries,
+  revealEntries,
+} from "./components/sidebar/menuEntries";
 import NewFab from "./components/sidebar/NewFab";
+import { newItemEntries } from "./components/sidebar/newKinds";
 import Sidebar, { type SidebarTab } from "./components/sidebar/Sidebar";
 import TaskLists from "./components/sidebar/TaskLists";
 import { commitTaskFields } from "./components/tasks/TaskDetail";
@@ -48,11 +53,6 @@ import {
   SearchIcon,
   TrashIcon,
 } from "./components/ui/Icon";
-import {
-  folderChoiceEntries,
-  revealEntries,
-} from "./components/ui/menuEntries";
-import { newItemEntries } from "./components/ui/newKinds";
 import SidebarToggle from "./components/ui/SidebarToggle";
 import UndoBars from "./components/ui/UndoBars";
 import WindowControls from "./components/ui/WindowControls";
@@ -84,6 +84,7 @@ import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import { loadVault } from "./lib/itemFiles";
 import { leaveGate } from "./lib/leaveGate";
+import { toggleTaskAt } from "./lib/markdownFormat";
 import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
@@ -94,7 +95,6 @@ import { restoreNotice } from "./lib/restoreNotice";
 import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/syncMessages";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
-import { toggleTaskAt } from "./lib/tasks";
 import { showWindow } from "./lib/windowShow";
 import type { Item, ItemKind } from "./types";
 

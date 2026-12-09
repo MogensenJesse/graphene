@@ -8,9 +8,9 @@ import { itemFileName } from "../itemPaths";
 import { changeIndex, changeTasks, readIndex, readTasks } from "../taskFiles";
 import { addList, makeTask } from "../taskStore";
 import { mulberry32 } from "../testRng";
-import { addDirs, edit, FakeIo, move, PartIo } from "./fakeIo";
-import { FakeServer } from "./fakeServer";
 import { parseNotePayload } from "./payload";
+import { addDirs, edit, FakeIo, move, PartIo } from "./testing/fakeIo";
+import { FakeServer } from "./testing/fakeServer";
 
 const h = vi.hoisted(() => ({
   user: "ann",

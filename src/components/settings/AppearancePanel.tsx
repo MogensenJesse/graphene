@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useCodeWrap } from "../../hooks/useCodeWrap";
 import { type CodeWrap, setCodeWrap } from "../../lib/codeWrap";
-import { fontInstalled } from "../../lib/fontCheck";
-import { listFonts } from "../../lib/fontList";
 import {
   FONT_CHOICES,
   type FontKind,
   type FontPref,
   fontCss,
+  fontInstalled,
+  listFonts,
   readFontPref,
   readTextSize,
   setFontPref,

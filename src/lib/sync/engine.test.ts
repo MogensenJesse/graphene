@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mulberry32 } from "../testRng";
 import { type SyncDeps, SyncIncomplete, sha256, syncVault } from "./engine";
-import { FakeServer } from "./fakeServer";
 import { ApiError } from "./neonApi";
 import {
   imagesOf,
@@ -13,6 +12,7 @@ import {
   parseNotePayload,
   trashedPayload,
 } from "./payload";
+import { FakeServer } from "./testing/fakeServer";
 import type {
   Change,
   DocKind,

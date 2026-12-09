@@ -1,9 +1,9 @@
 import { memo } from "react";
 import type { ItemKind } from "../../types";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
+import { NEW_KINDS } from "../sidebar/newKinds";
 import { GearIcon, PlusIcon, SearchIcon } from "./Icon";
 import IconButton from "./IconButton";
-import { NEW_KINDS } from "./newKinds";
 import Tooltip from "./Tooltip";
 
 interface HeaderActionsProps {
