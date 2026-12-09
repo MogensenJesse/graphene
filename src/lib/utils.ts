@@ -32,6 +32,10 @@ const nameCollator = new Intl.Collator(undefined, {
   sensitivity: "base",
 });
 
+/** Order by UTF-16 code unit: the same on every device and in every locale, for a sort that devices must agree on (unlike `compareNames`). */
+export const byCodeUnit = (a: string, b: string): number =>
+  a < b ? -1 : a > b ? 1 : 0;
+
 /** Natural-order name comparison ("note 2" before "note 10"), ignoring case. */
 export function compareNames(a: string, b: string): number {
   return nameCollator.compare(a, b);

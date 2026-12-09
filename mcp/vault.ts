@@ -85,7 +85,7 @@ export async function scanVault(
   return { notes: [...notes.values()], folders };
 }
 
-const nodeFs: AtomicFs = {
+export const nodeFs: AtomicFs = {
   writeText: (path, text) => writeFile(path, text),
   rename,
   remove: (path) => rm(path, { force: true }),

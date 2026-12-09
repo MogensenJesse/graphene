@@ -11,6 +11,7 @@
 // directory of that name and pushes the same id back (ugly, not lost), and a path a person gave a folder is never taken for one.
 import { MAX_FOLDER_DEPTH, validateFolderName } from "../folderName";
 import { dirOf, fileName } from "../paths";
+import { byCodeUnit } from "../utils";
 import type { FolderEntry } from "./payload";
 
 /** The ids of the folders here and the paths they stood at: the paths of the last sync, brought up to date by `reconcile`. */
@@ -58,7 +59,7 @@ function freshFid(path: string, map: FolderMap): string {
 const depthOf = (path: string): number => path.split("/").length;
 
 export const byDepth = (a: string, b: string): number =>
-  depthOf(a) - depthOf(b) || (a < b ? -1 : a > b ? 1 : 0);
+  depthOf(a) - depthOf(b) || byCodeUnit(a, b);
 
 /** The id that stands for each path: with two (a folder made twice, apart), the smaller. */
 export function ownersOf(map: FolderMap): Map<string, string> {
@@ -118,7 +119,7 @@ export function reconcile(
           seen.set(n.folder, (seen.get(n.folder) ?? 0) + 1);
       }
       const best = [...seen].sort(
-        ([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0),
+        ([a, x], [b, y]) => y - x || byCodeUnit(a, b),
       )[0];
       if (best && best[1] * 2 > total) to = best[0];
     }

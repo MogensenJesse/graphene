@@ -7,20 +7,15 @@
 // Loading: loadVault lists the vault through the Rust scan (lib/vaultScan) WITHOUT note texts (`unloaded`; hooks/useBodies reads them).
 // An unloaded note is never written: writeItem rejects it, so no path can replace a file with an empty note. rescanVault reads only
 // the files that changed. The trash is loaded by loadTrash when the Trash view opens.
-import {
-  exists,
-  mkdir,
-  remove,
-  rename,
-  writeTextFile,
-} from "@tauri-apps/plugin-fs";
+import { exists, mkdir, remove, rename } from "@tauri-apps/plugin-fs";
 import type { Folder, Item } from "../types";
-import { type AtomicFs, writeAtomic } from "./atomicWrite";
+import { writeAtomic } from "./atomicWrite";
 import { serializeItem } from "./fileFormat";
 import { itemFileName, itemFilePath } from "./itemPaths";
 import { changedNotes } from "./mergeScan";
 import { joinPath } from "./paths";
 import { perfMark } from "./perf";
+import { tauriFs } from "./tauriFs";
 import { requireRoot, rootLost, rootSeen } from "./vaultRoot";
 import {
   type FileStamp,
@@ -32,9 +27,6 @@ import {
   stampOf,
 } from "./vaultScan";
 import { tracked } from "./writeTracking";
-
-// A note is replaced whole through a temp file (see lib/atomicWrite), whatever writes it
-export const tauriFs: AtomicFs = { writeText: writeTextFile, rename, remove };
 
 // The folders a save has made sure of, so the next save into one skips the `mkdir` call (a trip to Rust on every autosave).
 // Absolute paths, so two vaults never share an entry. A folder renamed or deleted here drops its entry and those under it,

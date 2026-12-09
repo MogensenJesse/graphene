@@ -10,10 +10,9 @@ import {
   remove,
   rename,
   writeFile,
-  writeTextFile,
 } from "@tauri-apps/plugin-fs";
 import type { Folder, Item } from "../../types";
-import { type AtomicFs, writeAtomic } from "../atomicWrite";
+import { writeAtomic } from "../atomicWrite";
 import { ATTACH_DIR } from "../attachments";
 import { serializeItem } from "../fileFormat";
 import {
@@ -26,6 +25,7 @@ import { loadVault, removeNoteFile, saveItem } from "../itemFiles";
 import { itemFileName, itemFilePath } from "../itemPaths";
 import { fileName, joinPath, relativePath } from "../paths";
 import { tauriTaskFs } from "../taskFsTauri";
+import { tauriFs } from "../tauriFs";
 import { loadTrash, saveTrashedItem } from "../trash";
 import { requireRoot } from "../vaultRoot";
 import { readBodies } from "../vaultScan";
@@ -53,7 +53,6 @@ const SHARES_DIR = "shares"; // under STATE_DIR: one file per share (shares.ts)
 const TRASH = ".trash"; // where lib/trash keeps trashed notes
 const IMAGE_NAME = /^[\w-]{1,64}\.\w{1,8}$/;
 
-const tauriFs: AtomicFs = { writeText: writeTextFile, rename, remove };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const asFolder = (f: { id: string; order?: number }): Folder => ({

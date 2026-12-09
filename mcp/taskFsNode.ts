@@ -1,8 +1,9 @@
 // The MCP server's side of src/lib/taskFiles: node's file system.
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { writeAtomic } from "../src/lib/atomicWrite";
 import type { TaskFs } from "../src/lib/taskFiles";
-import { vaultMissingError } from "./vault";
+import { nodeFs, vaultMissingError } from "./vault";
 
 /**
  * Makes the `.tasks` folder, and only that: `mkdir` without `recursive` fails when the vault folder above it is not there, which is
@@ -30,9 +31,7 @@ export const nodeTaskFs: TaskFs = {
   },
   async write(path, text) {
     await makeTasksDir(dirname(path));
-    const tmp = `${path}.tmp`;
-    await writeFile(tmp, text);
-    await rename(tmp, path);
+    await writeAtomic(nodeFs, path, text);
   },
   async remove(path) {
     await rm(path, { force: true });

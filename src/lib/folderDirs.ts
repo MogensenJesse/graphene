@@ -3,9 +3,10 @@
 import { exists, mkdir, remove, rename } from "@tauri-apps/plugin-fs";
 import type { Folder } from "../types";
 import { writeAtomic } from "./atomicWrite";
-import { forgetDirs, tauriFs } from "./itemFiles";
+import { forgetDirs } from "./itemFiles";
 import { FOLDER_ORDER_FILE, folderAbsPath } from "./itemPaths";
 import { dirOf, joinPath } from "./paths";
+import { tauriFs } from "./tauriFs";
 import { moveToTrash } from "./trash";
 import { requireRoot } from "./vaultRoot";
 import { tracked } from "./writeTracking";

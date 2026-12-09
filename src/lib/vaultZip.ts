@@ -5,6 +5,7 @@
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { joinPath } from "./paths";
 import { localDate } from "./taskStore";
+import { byCodeUnit } from "./utils";
 
 export interface ZipSource {
   /** What is in a folder: names only. A link is "other": the scan does not follow links, so neither does the zip. */
@@ -57,7 +58,7 @@ export async function zipVault(
   let files = 0;
   const walk = async (rel: string) => {
     const entries = await src.list(rel ? joinPath(root, rel) : root);
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    entries.sort((a, b) => byCodeUnit(a.name, b.name));
     for (const { name, kind } of entries) {
       const at = rel ? `${rel}/${name}` : name;
       if (kind === "other" || skipped(at, name)) continue;

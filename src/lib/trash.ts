@@ -12,9 +12,10 @@ import type { Item } from "../types";
 import { writeAtomic } from "./atomicWrite";
 import { ATTACH_DIR, unusedImages } from "./attachments";
 import { serializeItem } from "./fileFormat";
-import { tauriFs, writeItem } from "./itemFiles";
+import { writeItem } from "./itemFiles";
 import { folderAbsPath, itemFileName, itemFilePath } from "./itemPaths";
 import { fileName, joinPath } from "./paths";
+import { tauriFs } from "./tauriFs";
 import { requireRoot } from "./vaultRoot";
 import {
   type FileStamp,

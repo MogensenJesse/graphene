@@ -12,6 +12,7 @@ import {
   serializeIndex,
   serializeTasks,
 } from "../taskStore";
+import { byCodeUnit } from "../utils";
 import type { DocKind } from "./types";
 
 export interface NotePayload {
@@ -119,7 +120,7 @@ export const foldersJson = (folders: FolderEntry[]): string =>
   JSON.stringify({
     v: folders.some((f) => f.name !== undefined) ? 2 : 1,
     folders: [...folders]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .sort((a, b) => byCodeUnit(a.id, b.id))
       .map((f) => ({
         id: f.id,
         ...(f.name !== undefined

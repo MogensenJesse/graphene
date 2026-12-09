@@ -94,7 +94,7 @@ test("a write is two calls when the folder is there: the temp file, then the ren
   await tauriTaskFs.write(`${dir}/a.json`, "x");
   assert.deepEqual(plugin.log, ["write", "rename"]);
   assert.equal(plugin.files.get(`${dir}/a.json`), "x");
-  assert.equal(plugin.files.has(`${dir}/a.json.tmp`), false);
+  assert.equal(plugin.files.has(`${dir}/.a.json.tmp`), false);
 });
 
 test("the first write in a vault makes the folder, after looking that the vault's own folder is there", async () => {
@@ -115,7 +115,8 @@ test("a write never makes a vault folder that is gone, and nothing is written", 
     tauriTaskFs.write("C:/gone/.tasks/a.json", "x"),
     /vault folder is not there/,
   );
-  assert.deepEqual(plugin.log, ["write", "exists"]); // no mkdir, no second write
+  // no mkdir, no second write; only the clean-up of the temp file that writeAtomic always tries after a failure
+  assert.deepEqual(plugin.log, ["write", "exists", "remove"]);
   assert.equal(plugin.dirs.size, 0);
   assert.equal(plugin.files.size, 0);
 });

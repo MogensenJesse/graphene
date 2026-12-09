@@ -4,11 +4,29 @@ import {
   mkdir,
   readTextFile,
   remove,
-  rename,
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
+import { type AtomicFs, writeAtomic } from "./atomicWrite";
 import type { TaskFs } from "./taskFiles";
+import { tauriFs } from "./tauriFs";
 import { requireRoot } from "./vaultRoot";
+
+// The temp file of a task file is written like any other (lib/atomicWrite), but the folder may not be there yet (the first change in a
+// vault): make it and write again; any other failure fails again. The vault's own folder is never made here: `recursive` would turn a
+// vault that is gone into an empty new one
+const taskWriteFs: AtomicFs = {
+  ...tauriFs,
+  async writeText(path, text) {
+    try {
+      await writeTextFile(path, text);
+    } catch {
+      const folder = path.slice(0, path.lastIndexOf("/"));
+      await requireRoot(folder.slice(0, folder.lastIndexOf("/")));
+      await mkdir(folder, { recursive: true });
+      await writeTextFile(path, text);
+    }
+  },
+};
 
 // One IPC call per step in the normal case (a call is a round trip through the webview): a file is read, not asked about
 // first, and the folder is made only when a write finds it missing. Every plugin call is one IPC call; a change of a list is
@@ -25,18 +43,7 @@ export const tauriTaskFs: TaskFs = {
     }
   },
   async write(path, text) {
-    const tmp = `${path}.tmp`;
-    try {
-      await writeTextFile(tmp, text);
-    } catch {
-      // The folder may not be there yet (the first change in a vault): make it and write again; any other failure fails again.
-      // The vault's own folder is never made here: `recursive` would turn a vault that is gone into an empty new one
-      const folder = path.slice(0, path.lastIndexOf("/"));
-      await requireRoot(folder.slice(0, folder.lastIndexOf("/")));
-      await mkdir(folder, { recursive: true });
-      await writeTextFile(tmp, text);
-    }
-    await rename(tmp, path);
+    await writeAtomic(taskWriteFs, path, text);
   },
   async remove(path) {
     try {
