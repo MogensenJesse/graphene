@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { perfMark } from "../lib/perf";
@@ -144,12 +145,21 @@ export function useVaults(
         setFirstRun(!bad && read.vaults.length === 0);
         perfMark("config-ready");
         setReady(true);
+        // Say in config.json which Graphene wrote it, so an MCP server from an older install can tell it is behind (mcp/server.ts). Not
+        // after a fallback: that would save the vault opened instead as the open one, which only a change by the person does.
+        if (!bad && !fell && !IS_ANDROID)
+          getVersion().then((version) => {
+            const now = configRef.current;
+            if (cancelled || !version || now.extra.appVersion === version)
+              return;
+            commit({ ...now, extra: { ...now.extra, appVersion: version } });
+          }, console.error);
       },
     );
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [commit]);
 
   // A drive that came back, or a folder deleted meanwhile, shows when the window gets focus
   useEffect(() => {

@@ -61,8 +61,24 @@ test("the old config, with one vaultPath, is one vault", async () => {
     assert.deepEqual(await vaultSource([], env)(), {
       vaults: [{ name: "Notes", path: "E:/Notes" }],
       active: "Notes",
+      appVersion: null,
     });
   });
+});
+
+test("config.json says which Graphene wrote it, when it does", async () => {
+  await withConfig(
+    { appVersion: "3.1.0", vaults: [{ path: "D:/a", name: "A" }] },
+    async (env) => {
+      assert.equal((await vaultSource([], env)()).appVersion, "3.1.0");
+    },
+  );
+  await withConfig(
+    { appVersion: 3, vaults: [{ path: "D:/a" }] },
+    async (env) => {
+      assert.equal((await vaultSource([], env)()).appVersion, null);
+    },
+  );
 });
 
 test("the config lists the vaults open to assistants and says which one is open", async () => {
@@ -83,6 +99,7 @@ test("the config lists the vaults open to assistants and says which one is open"
           { name: "Beta", path: "D:/b" },
         ],
         active: "Beta",
+        appVersion: null,
       });
     },
   );
@@ -159,6 +176,7 @@ test("no vault open to assistants is an empty list, not an error", async () => {
       assert.deepEqual(await vaultSource([], env)(), {
         vaults: [],
         active: null,
+        appVersion: null,
       });
     },
   );

@@ -4,6 +4,7 @@ use tauri_plugin_fs::FsExt;
 pub mod auth;
 pub mod boot;
 pub mod fonts;
+pub mod mcp_install;
 pub mod session_store;
 pub mod vault_scan;
 
@@ -103,6 +104,9 @@ pub fn run() {
             auth::auth_sign_out,
             boot::boot_config,
             fonts::list_fonts,
+            mcp_install::mcp_check,
+            mcp_install::mcp_client_install,
+            mcp_install::mcp_client_status,
             vault_scan::scan_vault,
             vault_scan::read_notes,
             vault_scan::scan_trash

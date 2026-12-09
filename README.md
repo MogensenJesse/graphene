@@ -83,7 +83,10 @@ A small [MCP](https://modelcontextprotocol.io) server lets assistants such as Cl
 
 Open **Settings > AI assistants** to connect one:
 - **Claude app:** "Add to Claude" installs the bundled extension (`graphene.mcpb`, also attached to every [release](https://github.com/MogensenJesse/graphene/releases/latest)). No Node.js needed. The Claude app does not update it, so add it again after updating Graphene
-- **Claude Code, Cursor, ChatGPT desktop and Codex, VS Code (Copilot), Gemini CLI:** the dialog shows the command or JSON for each. They need Node.js 18 or newer
+- **VS Code and Cursor:** "Add to VS Code" and "Add to Cursor" open the program's own install screen, where you confirm
+- **Claude Code, and Codex (which the ChatGPT desktop app shares):** "Add to" runs that program's own `mcp add` command, so it must be on your PATH
+- **Gemini CLI and others:** the dialog shows the command or JSON to copy
+- Everything but the Claude app needs Node.js 20 or newer. **Test connection** starts the server and says what it found
 - ChatGPT and Claude in a web browser cannot reach programs on your computer
 
 What an assistant may do with your notes is set in its own permissions.
@@ -119,7 +122,8 @@ What an assistant may do with your notes is set in its own permissions.
 - It never deletes a note, a task, a list or a folder; the only thing it can take away is a step of a task. It cannot start, change or end a share (that needs your signed-in account, and invites other people): `list_shares` only reads. The tools that only read are marked read-only, so assistants can treat them differently from the ones that write
 - It can use all your vaults. A vault is shared unless you switch off **Share with AI assistants** for it in Settings > Vaults. Every tool takes an optional `vault` name (from `list_vaults`): reading defaults to the vault open in Graphene, and with more than one vault shared, an assistant has to name the vault it writes to. Changes you make in Graphene apply without restarting the assistant
 - `--vault <folder>` (or `GRAPHENE_VAULT`, or the folder in the Claude extension) limits it to that one folder
-- If a note is open in Graphene with unsaved typing, Graphene's next autosave wins over what an assistant wrote there
+- If a note is open in Graphene with unsaved typing and an assistant changes it, Graphene keeps your typing and asks whether to keep it or load the assistant's version. An assistant never writes over a note or task file that changed while it worked: it reads it again once, and says so when that fails
+- With sync on, what an assistant writes is synced like your own edits: within about a minute while Graphene is open on that vault, otherwise the next time you open it. `list_vaults` tells an assistant which vaults are synced
 - The text of your notes is handed to the assistant, so only connect ones you trust
 
 To set it up from the source instead (here for Claude Code):
@@ -129,7 +133,7 @@ npm run build:mcp
 claude mcp add --scope user graphene -- node <path to dist-mcp/graphene-mcp.mjs>
 ```
 
-`npm run pack:mcpb` builds the Claude extension, `dist-mcp/graphene.mcpb`.
+`npm run pack:mcpb` builds the Claude extension, `dist-mcp/graphene.mcpb`. `node dist-mcp/graphene-mcp.mjs --check` says which vaults it would serve; see [mcp/README.md](mcp/README.md).
 
 ## Stack
 

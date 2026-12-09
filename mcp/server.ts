@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../package.json";
 import { COLOR_KEYS } from "../src/lib/taskStore";
+import { compareVersions } from "../src/lib/version";
 import {
   appendToNote,
   createFolder,
@@ -19,7 +20,7 @@ import {
   searchNotes,
 } from "./noteTools";
 import { addPicture, readPicture } from "./pictureTools";
-import { listShares } from "./shareTools";
+import { isSynced, listShares } from "./shareTools";
 import {
   addTaskTo,
   completeTaskIn,
@@ -34,7 +35,13 @@ import {
   updateTaskIn,
   updateTaskList,
 } from "./taskTools";
-import { singleVault, type VaultRef, type VaultSource } from "./vault";
+import {
+  NONE_SHARED,
+  retryChanged,
+  singleVault,
+  type VaultRef,
+  type VaultSource,
+} from "./vault";
 
 const text = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
@@ -66,10 +73,7 @@ async function pick(
   write: boolean,
 ): Promise<VaultRef> {
   const { vaults, active } = await source();
-  if (vaults.length === 0)
-    throw new Error(
-      'No vault is shared with AI assistants. In Graphene, open Settings, Vaults, and turn on "Share with AI assistants".',
-    );
+  if (vaults.length === 0) throw new Error(NONE_SHARED);
   const names = vaults.map((v) => v.name).join(", ");
   const name = wanted?.trim();
   if (name) {
@@ -97,6 +101,18 @@ const reply = (vault: string, result: unknown) =>
       : { vault, ...(result as object) },
   );
 
+/**
+ * What to tell the user when the Graphene that wrote config.json is newer than this server: an extension the Claude app never
+ * updates, or an assistant that has been running since before an update (the script is replaced in place, the process is not).
+ */
+function staleNotice(app: string | null | undefined): string | null {
+  if (!app || compareVersions(app, pkg.version) <= 0) return null;
+  return (
+    `Graphene ${app} is installed but this connection runs ${pkg.version}, so some tools or fixes may be missing. ` +
+    "Tell the user: restart the assistant, and if that does not help, add Graphene to it again in Graphene's Settings, AI assistants."
+  );
+}
+
 /** `source` is a folder (tests, a pinned vault) or a function that says which vaults there are right now. */
 export function createServer(source: string | VaultSource) {
   const vaultSource = typeof source === "string" ? singleVault(source) : source;
@@ -108,7 +124,8 @@ export function createServer(source: string | VaultSource) {
     run: (path: string) => Promise<unknown>,
   ) => {
     const vault = await pick(vaultSource, wanted, write);
-    return reply(vault.name, await run(vault.path));
+    // A note or task file the app changed between this call's read and its write is not written over: the call runs once more
+    return reply(vault.name, await retryChanged(() => run(vault.path)));
   };
 
   const server = new McpServer(
@@ -128,7 +145,10 @@ export function createServer(source: string | VaultSource) {
         "nothing can be deleted through these tools except the steps of a task. " +
         "The user may keep several vaults (separate sets of notes): list_vaults names them, and every tool takes an " +
         "optional vault name. Reads default to the vault open in Graphene; when more than one is open to you, the tools that " +
-        "write need a vault name. Do not copy or move notes between vaults unless asked.",
+        "write need a vault name. Do not copy or move notes between vaults unless asked. " +
+        "A vault with synced: true is kept in step with the user's other devices by Graphene itself: what you write reaches them " +
+        "shortly after, while Graphene is open on that vault, and otherwise the next time it is opened. " +
+        "If list_vaults has a notice, pass it on to the user.",
     },
   );
 
@@ -136,17 +156,22 @@ export function createServer(source: string | VaultSource) {
     "list_vaults",
     {
       description:
-        "The vaults the user has opened to you, by name, and which one is open in Graphene. Pass a name as the vault " +
-        "argument of the other tools.",
+        "The vaults the user has opened to you, by name, which one is open in Graphene, and whether each is synced to " +
+        "the user's other devices. Pass a name as the vault argument of the other tools.",
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const { vaults, active } = await vaultSource();
+      const { vaults, active, appVersion } = await vaultSource();
+      const notice = staleNotice(appVersion);
       return text({
-        vaults: vaults.map((v) => ({
-          name: v.name,
-          active: v.name === active,
-        })),
+        vaults: await Promise.all(
+          vaults.map(async (v) => ({
+            name: v.name,
+            active: v.name === active,
+            synced: await isSynced(v.path),
+          })),
+        ),
+        ...(notice ? { notice } : {}),
       });
     },
   );

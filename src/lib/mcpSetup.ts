@@ -2,6 +2,7 @@
 // to show for each client, and when the Claude app's copy of the extension is out of date.
 import { resolveResource } from "@tauri-apps/api/path";
 import { readPref, writePref } from "./prefs";
+import { toBase64 } from "./sync/base64";
 import { compareVersions } from "./version";
 
 // ── The files the installer puts next to the app ─────────────────────────────────────────────────────────────────────────────────
@@ -43,17 +44,17 @@ export const CLIENTS: Client[] = [
   {
     id: "cursor",
     label: "Cursor",
-    hint: "Add this to the file below (merge it with any servers already there), then restart Cursor.",
+    hint: "Confirm in Cursor, or merge this into the file below and restart Cursor.",
   },
   {
     id: "codex",
     label: "ChatGPT desktop / Codex",
-    hint: "Run this in a terminal. The ChatGPT desktop app uses Codex's list of servers; or add it there under Settings, MCP servers, Add server, STDIO (command: node).",
+    hint: "Run this in a terminal, or use the file entry below. ChatGPT desktop shares Codex's servers.",
   },
   {
     id: "vscode",
     label: "VS Code (Copilot)",
-    hint: "Add this to the file below (merge it with any servers already there), then reload VS Code.",
+    hint: "Confirm in VS Code, or merge this in via MCP: Open User Configuration (command palette).",
   },
   {
     id: "gemini",
@@ -63,7 +64,7 @@ export const CLIENTS: Client[] = [
   {
     id: "other",
     label: "Other",
-    hint: "Most clients that run a local MCP server take this JSON. Look in your client's docs for where it goes.",
+    hint: "Most clients take this JSON; check yours for where it goes.",
   },
 ];
 
@@ -72,37 +73,125 @@ export interface Snippet {
   text: string;
   /** Set when `text` is JSON and the client reads it from a known file. */
   file?: string;
+  /** The same thing as an entry for a config file, when the client has both ways */
+  alt?: { text: string; file: string };
 }
+
+/** One button that hands the client its own install screen */
+export interface InstallLink {
+  label: string;
+  url: string;
+}
+
+const SERVER_NAME = "graphene";
 
 // ponytail: a path holding ", $ or ` is not escaped for a shell; install paths do not, and the JSON forms do escape.
 const quote = (path: string) => `"${path}"`;
 
-const json = (script: string, file?: string): Snippet => ({
+// `node` is the program that runs the script: "node" for whatever the client finds, or the full path of the one Graphene found
+const nodeServer = (script: string, node: string) => ({
+  command: node,
+  args: [script],
+});
+
+const json = (script: string, node: string, file?: string): Snippet => ({
   text: JSON.stringify(
-    { mcpServers: { graphene: { command: "node", args: [script] } } },
+    { mcpServers: { [SERVER_NAME]: nodeServer(script, node) } },
     null,
     2,
   ),
   file,
 });
 
-/** The command or JSON that registers the server at `scriptPath`. */
-export function connectSnippet(client: ClientId, scriptPath: string): Snippet {
-  // `--` ends the client's own options, so what follows is the command to run
-  const run = `node ${quote(scriptPath)}`;
+// VS Code keeps its servers under `servers` and wants the transport named, unlike the `mcpServers` of the others
+const vscodeServer = (script: string, node: string) => ({
+  type: "stdio",
+  ...nodeServer(script, node),
+});
+
+// A JSON string is a valid TOML basic string, so the path's backslashes come out escaped
+const codexToml = (script: string, node: string) =>
+  `[mcp_servers.${SERVER_NAME}]\ncommand = ${JSON.stringify(node)}\nargs = [${JSON.stringify(script)}]`;
+
+/** The command or JSON that registers the server at `scriptPath`, run by `node` (a program name, or the path of one). */
+export function connectSnippet(
+  client: ClientId,
+  scriptPath: string,
+  node = "node",
+): Snippet {
+  // `--` ends the client's own options, so what follows is the command to run (it is not run by the shell, so a quoted path is fine)
+  const run = `${node === "node" ? node : quote(node)} ${quote(scriptPath)}`;
   switch (client) {
     case "claude-code":
       return { text: `claude mcp add --scope user graphene -- ${run}` };
     case "codex":
-      return { text: `codex mcp add graphene -- ${run}` };
+      return {
+        text: `codex mcp add graphene -- ${run}`,
+        alt: {
+          text: codexToml(scriptPath, node),
+          file: "~/.codex/config.toml",
+        },
+      };
     case "gemini":
       return { text: `gemini mcp add --scope user graphene -- ${run}` };
     case "cursor":
-      return json(scriptPath, "~/.cursor/mcp.json");
+      return json(scriptPath, node, "~/.cursor/mcp.json");
     case "vscode":
-      return json(scriptPath, "~/.copilot/mcp-config.json");
+      return {
+        text: JSON.stringify(
+          { servers: { [SERVER_NAME]: vscodeServer(scriptPath, node) } },
+          null,
+          2,
+        ),
+      };
     case "other":
-      return json(scriptPath);
+      return json(scriptPath, node);
+  }
+}
+
+/**
+ * The buttons that open a client's own install screen, where the person confirms. Only VS Code and Cursor have such a link;
+ * the others are registered by their command.
+ */
+export function installLinks(
+  client: ClientId,
+  scriptPath: string,
+  node = "node",
+): InstallLink[] {
+  switch (client) {
+    case "vscode": {
+      const config = encodeURIComponent(
+        JSON.stringify({
+          name: SERVER_NAME,
+          ...vscodeServer(scriptPath, node),
+        }),
+      );
+      return [
+        { label: "Add to VS Code", url: `vscode:mcp/install?${config}` },
+        {
+          label: "VS Code Insiders",
+          url: `vscode-insiders:mcp/install?${config}`,
+        },
+      ];
+    }
+    case "cursor": {
+      // the server's own settings, as base64 of UTF-8 JSON, so a path with accents survives
+      const config = encodeURIComponent(
+        toBase64(
+          new TextEncoder().encode(
+            JSON.stringify(nodeServer(scriptPath, node)),
+          ),
+        ),
+      );
+      return [
+        {
+          label: "Add to Cursor",
+          url: `cursor://anysphere.cursor-deeplink/mcp/install?name=${SERVER_NAME}&config=${config}`,
+        },
+      ];
+    }
+    default:
+      return [];
   }
 }
 

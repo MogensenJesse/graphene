@@ -61,6 +61,14 @@
       "allow": [{ "path": "$RESOURCE/**" }]
     },
     {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "vscode:mcp/install?*" },
+        { "url": "vscode-insiders:mcp/install?*" },
+        { "url": "cursor://anysphere.cursor-deeplink/mcp/install?*" }
+      ]
+    },
+    {
       "identifier": "http:default",
       "allow": [
         { "url": "https://ep-spring-fog-bgyq4f3j.apirest.c-9.eu-central-1.aws.neon.tech/*" },

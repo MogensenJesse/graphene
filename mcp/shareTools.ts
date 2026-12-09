@@ -9,6 +9,7 @@ import {
   type ShareDisk,
   type ShareRecord,
 } from "../src/lib/sync/shares";
+import { parseSyncState } from "../src/lib/sync/vaultStore";
 import { readIndex } from "../src/lib/taskFiles";
 import { nodeTaskFs } from "./taskFsNode";
 
@@ -39,6 +40,22 @@ async function records(vault: string): Promise<ShareRecord[]> {
     makeFolder: refuse,
   };
   return loadShares(disk);
+}
+
+/**
+ * Whether Graphene keeps this vault in step with the user's other devices: the app has written a sync state for it
+ * (`.graphene/sync.json`). It does so while it is open on the vault; nothing syncs while it is closed.
+ */
+export async function isSynced(vault: string): Promise<boolean> {
+  try {
+    return (
+      parseSyncState(
+        await readFile(joinPath(vault, ".graphene", "sync.json"), "utf8"),
+      ) !== null
+    );
+  } catch {
+    return false; // no state file: not synced, or not on this device
+  }
 }
 
 /** The folders (their paths) and the to-do lists (their ids) of the vault that other people share. */

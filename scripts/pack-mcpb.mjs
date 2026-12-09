@@ -14,6 +14,16 @@ const STAGE = `${OUT}/mcpb`;
 const SERVER = "graphene-mcp.mjs";
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 
+// What the server needs: plain node. 20 is the oldest still maintained, and what the smoke test (scripts/smoke-mcp.mjs) is run on.
+const NODE_RANGE = ">=20.0.0";
+
+// The tools come from the server itself, so the manifest cannot go out of date with it
+const tools = JSON.parse(
+  execFileSync(process.execPath, [`${OUT}/${SERVER}`, "--tools"], {
+    encoding: "utf8",
+  }),
+);
+
 /** The placeholder the Claude app swaps for what the person chose in the install screen. */
 const setting = (key) => `\${user_config.${key}}`;
 
@@ -24,9 +34,20 @@ const manifest = {
   version,
   description:
     "Lets Claude search, read and add to the notes in your Graphene vaults.",
+  long_description:
+    "Graphene keeps your notes as plain markdown files in a folder on your computer. With this extension Claude can search and read them, add to them, organise them in folders, keep your to-do lists and look at the pictures in your notes. It works on the same folder Graphene does, with Graphene open or closed, and it never deletes a note. It needs Graphene on this computer (it reads which vaults you share with assistants from it), or a notes folder set below.",
   author: { name: "MogensenJesse" },
   repository: { type: "git", url: "https://github.com/MogensenJesse/graphene" },
+  homepage: "https://graphene.jessemogensen.be",
+  support: "https://github.com/MogensenJesse/graphene/issues",
+  license: "Apache-2.0",
+  keywords: ["notes", "markdown", "tasks", "to-do", "second brain"],
   icon: "icon.png",
+  compatibility: {
+    platforms: ["win32", "darwin"],
+    runtimes: { node: NODE_RANGE },
+  },
+  tools,
   server: {
     type: "node",
     entry_point: `server/${SERVER}`,
@@ -64,6 +85,17 @@ execFileSync(
     "node_modules/@anthropic-ai/mcpb/dist/cli/cli.js",
     "pack",
     STAGE,
+    `${OUT}/graphene.mcpb`,
+  ],
+  { stdio: "inherit" },
+);
+
+// What was packed: size, files, and that it is not signed
+execFileSync(
+  process.execPath,
+  [
+    "node_modules/@anthropic-ai/mcpb/dist/cli/cli.js",
+    "info",
     `${OUT}/graphene.mcpb`,
   ],
   { stdio: "inherit" },

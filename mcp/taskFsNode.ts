@@ -1,9 +1,15 @@
 // The MCP server's side of src/lib/taskFiles: node's file system.
 import { mkdir, readFile, rm } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { writeAtomic } from "../src/lib/atomicWrite";
 import type { TaskFs } from "../src/lib/taskFiles";
-import { nodeFs, vaultMissingError } from "./vault";
+import {
+  ChangedError,
+  nodeFs,
+  type Stamp,
+  stampOf,
+  vaultMissingError,
+} from "./vault";
 
 /**
  * Makes the `.tasks` folder, and only that: `mkdir` without `recursive` fails when the vault folder above it is not there, which is
@@ -20,8 +26,14 @@ async function makeTasksDir(dir: string): Promise<void> {
   }
 }
 
+// What each task file looked like when it was last read (null: it was not there). A write over a file that looks different
+// is refused, since the app or a sync wrote it in between (ChangedError); `call` in server.ts then runs the tool again.
+// A write with no read before it, such as a backup copy, is not checked.
+const readStamps = new Map<string, Stamp | null>();
+
 export const nodeTaskFs: TaskFs = {
   async read(path) {
+    readStamps.set(path, await stampOf(path).catch(() => null)); // before the read: a change after it only makes a write refuse
     try {
       return await readFile(path, "utf8");
     } catch (e) {
@@ -31,6 +43,12 @@ export const nodeTaskFs: TaskFs = {
   },
   async write(path, text) {
     await makeTasksDir(dirname(path));
+    if (readStamps.has(path)) {
+      const before = readStamps.get(path);
+      readStamps.delete(path);
+      if ((await stampOf(path).catch(() => null)) !== before)
+        throw new ChangedError(`The task file "${basename(path)}"`);
+    }
     await writeAtomic(nodeFs, path, text);
   },
   async remove(path) {

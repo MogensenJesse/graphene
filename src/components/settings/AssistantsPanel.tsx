@@ -1,10 +1,8 @@
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
-import { useClipboard } from "../../hooks/useClipboard";
 import {
   CLIENTS,
   type ClientId,
-  connectSnippet,
   extensionAddedAt,
   extensionIsOld,
   mcpExtensionPath,
@@ -13,6 +11,7 @@ import {
 } from "../../lib/mcpSetup";
 import Button from "../ui/Button";
 import Select from "../ui/Select";
+import ClientSetup from "./ClientSetup";
 
 type Tab = "claude" | ClientId;
 const TABS: { value: Tab; label: string }[] = [
@@ -30,14 +29,13 @@ interface AssistantsPanelProps {
   version: string;
 }
 
-// "AI assistants": how to register Graphene's MCP server (mcp/) with the Claude app and with other AI clients.
+// "AI assistants": how to register Graphene's MCP server (mcp/) with the Claude app and with other AI clients (ClientSetup).
 // What an assistant may do with the notes is set in the assistant's own permissions, not here.
 function AssistantsPanel({ version }: AssistantsPanelProps) {
   const [tab, setTab] = useState<Tab>("claude");
   const [addedAt, setAddedAt] = useState(extensionAddedAt);
   const [files, setFiles] = useState<Files | "error" | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
-  const { copy, copied } = useClipboard();
 
   useEffect(() => {
     Promise.all([mcpScriptPath(), mcpExtensionPath()])
@@ -50,8 +48,6 @@ function AssistantsPanel({ version }: AssistantsPanelProps) {
 
   const ready = files && files !== "error" ? files : null;
   const client = CLIENTS.find((c) => c.id === tab);
-  const snippet =
-    client && ready ? connectSnippet(client.id, ready.script) : null;
 
   // Both buttons hand the person the current extension file
   const markAdded = () => {
@@ -85,15 +81,17 @@ function AssistantsPanel({ version }: AssistantsPanelProps) {
             className="settings__select settings__control"
             value={tab}
             options={TABS}
-            onChange={setTab}
+            onChange={(next) => {
+              setTab(next);
+              setOpenFailed(false);
+            }}
           />
         </section>
       </div>
 
       {files === "error" && (
         <p className="settings__error" role="alert">
-          The assistant files were not found next to the app. Reinstalling
-          Graphene brings them back.
+          The assistant files are missing. Reinstall Graphene.
         </p>
       )}
 
@@ -101,16 +99,13 @@ function AssistantsPanel({ version }: AssistantsPanelProps) {
         <>
           {extensionIsOld(addedAt, version) && (
             <p className="settings__notice">
-              Graphene has been updated since you added it to Claude (you added
-              it at v{addedAt}). The Claude app does not update it on its own,
-              so add it again to get the new version.
+              Graphene was updated since you added it to Claude (v{addedAt}).
+              Claude does not update it: add it again.
             </p>
           )}
           <p className="settings__text">
-            Claude shows an install screen with one setting, the notes folder.
-            Leave it empty to use the vaults shared in Settings, Vaults (all are
-            shared unless you turn it off). A folder there limits Claude to that
-            one.
+            Claude asks for a notes folder. Leave it empty to use the vaults you
+            share in Settings, Vaults.
           </p>
           <div className="settings__row">
             <Button variant="primary" disabled={!ready} onClick={addToClaude}>
@@ -129,41 +124,23 @@ function AssistantsPanel({ version }: AssistantsPanelProps) {
           </div>
           <p className="settings__muted">
             {openFailed
-              ? "Claude did not open it. Use Show in Explorer, then double-click graphene.mcpb, or drag it into Claude's Settings, Extensions."
-              : "If nothing opens, use Show in Explorer, then double-click graphene.mcpb."}
+              ? "Claude did not open it. Use Show in Explorer, then double-click graphene.mcpb."
+              : "Nothing opens? Use Show in Explorer, then double-click graphene.mcpb."}
           </p>
         </>
       ) : (
         client && (
-          <>
-            <p className="settings__text">{client.hint}</p>
-            {snippet?.file && (
-              <p className="settings__muted">
-                File: <code>{snippet.file}</code>
-              </p>
-            )}
-            {snippet && (
-              <>
-                <pre className="settings__code">{snippet.text}</pre>
-                <div className="settings__row">
-                  <Button variant="primary" onClick={() => copy(snippet.text)}>
-                    {copied ? "Copied" : "Copy"}
-                  </Button>
-                </div>
-              </>
-            )}
-            <p className="settings__muted">
-              Needs Node.js 18 or newer. If the client cannot find it, give the
-              full path to node in place of "node".
-            </p>
-          </>
+          <ClientSetup
+            key={client.id}
+            client={client}
+            script={ready?.script ?? null}
+          />
         )
       )}
 
       <p className="settings__muted">
-        Assistants you connect can read and change all your notes. Set what they
-        may do in the assistant's own permissions. ChatGPT and Claude in a web
-        browser cannot reach programs on your computer.
+        Assistants can read and change all your notes; set what they may do in
+        their own permissions. ChatGPT and Claude in a browser cannot connect.
       </p>
     </>
   );

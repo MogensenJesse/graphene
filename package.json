@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "build:mcp": "vite build --config mcp/vite.config.ts",
     "pack:mcpb": "node scripts/pack-mcpb.mjs",
+    "test:mcp-bundle": "node scripts/smoke-mcp.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "bench": "vitest bench --run --reporter=verbose",

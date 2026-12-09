@@ -99,8 +99,8 @@ test("list_vaults names the vaults open to assistants and marks the one open in 
     const answer = await call(client, "list_vaults");
     assert.deepEqual(answer.ok, {
       vaults: [
-        { name: "Home", active: false },
-        { name: "Work", active: true },
+        { name: "Home", active: false, synced: false },
+        { name: "Work", active: true, synced: false },
       ],
     });
     assert.ok(!JSON.stringify(answer).includes("-folder")); // no paths
@@ -211,7 +211,7 @@ test("changes made in the app apply to the next call", () =>
       ],
     });
     assert.deepEqual((await call(client, "list_vaults")).ok, {
-      vaults: [{ name: "Personal", active: true }],
+      vaults: [{ name: "Personal", active: true, synced: false }],
     });
     assert.match(
       (await call(client, "search_notes", { vault: "Work" })).error ?? "",

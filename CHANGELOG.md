@@ -4,12 +4,16 @@
 
 ### New
 - **Assistants:** can retitle notes, move folders, edit and remove task steps, colour lists, search tasks, put notes, folders, tasks and lists first in their order, look at and add pictures, and see which folders and lists are shared (read only)
+- **Assistants:** **Add to** buttons for VS Code, Cursor, Claude Code and Codex (which ChatGPT desktop shares), and a **Test connection** button
+- **Assistants:** know which vaults sync, and say so when their connection is older than Graphene
 
 ### Changed
 - **Sync:** a change made on another device shows up within a minute while you are using the app, and at once when you come back to a window you left open
+- **Assistants:** need Node.js 20 or newer (the Claude app brings its own); the commands use the Node found on your PC
 
 ### Fixes
 - **Assistants:** moving a note keeps its picture links right and drops its old rank, as in the app
+- **Assistants:** a note or task file you or sync changed while an assistant worked on it is no longer written over; a big vault no longer makes an assistant wait to start; VS Code's setup uses the right file format
 
 ## v2.0.0
 

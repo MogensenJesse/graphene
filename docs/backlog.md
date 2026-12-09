@@ -42,6 +42,17 @@ Item ids (K1, A2, ...) are kept so `AGENTS.md` and the audits can still point he
   apart (found 2026-12-07). The download itself gets a free name, "Notes 2" (since v2.0.0). `list_scopes` would have to give the date it
   was made and the number of notes (a migration; the next free number is 011); a vault renamed on one device keeps its old name on the server and on
   every other device.
+- **M1. A hosted MCP server for synced vaults** [L]: ChatGPT and Claude in a browser or on a phone can only use a remote MCP server (HTTPS with
+  OAuth), so with sync they could reach a vault if one ran for it. Researched 2026-12-09, nothing built. Neon Auth (managed Better Auth, beta, on the free
+  plan, off on this project) can be the OAuth server: the access token is a JWT only when the client sends `resource`, the scopes are fixed (openid,
+  profile, email, offline_access, so there is no read-only scope), and the login and consent pages are ours to host. The MCP server itself would be a
+  stateless Streamable HTTP endpoint (`api/mcp.js` in the website on Vercel, or a Neon Function). Three blockers. (1) The OAuth token probably has no
+  `role` claim, which the Data API needs (one live token would tell), so the server would hold a database credential and a low-privilege role with
+  wrapper functions (migration 011), where today no server holds one. (2) There is no read or search function (`pull` is the only way to list notes), and
+  the free plan's 5 GB egress and 100 CU-hours would suspend sync for everyone if an agent loops. (3) The privacy policy says "we do not read your notes"
+  and "no cookies", and a shared folder would hand other people's text to the user's AI. Smallest version: read only (list, search, read) first.
+- **M2. A Gemini CLI button** [S]: Settings > AI assistants has Add to buttons for the other command-line clients; Gemini's docs page says the CLI was
+  replaced by Antigravity CLI on 2026-06-18, so check which command exists now before running one for the person.
 - **A4. Quick capture and widgets** (deferred).
 
 ## Decided against

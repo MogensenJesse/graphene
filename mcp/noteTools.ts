@@ -1,6 +1,6 @@
 // What the MCP server can do with a vault. Plain async functions, so the tests (and anything else) can call them without
 // the protocol. Note format, kinds and search all come from the app's own pure modules in src/lib.
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nanoid } from "nanoid";
 import { writeAtomic } from "../src/lib/atomicWrite";
@@ -15,7 +15,15 @@ import { compareNames, itemKind } from "../src/lib/utils";
 import type { Folder, Item } from "../src/types";
 import { checkIds, rankFirst } from "./ranking";
 import { insideShare, sharedPlaces } from "./shareTools";
-import { type Note, nodeFs, scanVault, writeNote } from "./vault";
+import {
+  nodeFs,
+  readNoteById,
+  renameFile,
+  type StampedNote,
+  scanVault,
+  updateNoteAt,
+  writeNote,
+} from "./vault";
 
 const summary = (item: Item) => ({
   id: item.id,
@@ -25,8 +33,12 @@ const summary = (item: Item) => ({
   updated: item.updatedAt,
 });
 
-export async function findNote(vault: string, id: string): Promise<Note> {
-  const note = (await scanVault(vault)).notes.find((n) => n.item.id === id);
+/** The note with this id, read now, with the stamp a write checks (vault.ts: ChangedError). */
+export async function findNote(
+  vault: string,
+  id: string,
+): Promise<StampedNote> {
+  const note = await readNoteById(vault, id);
   if (!note)
     throw new Error(`No note with id "${id}". Use search_notes to find one.`);
   return note;
@@ -183,7 +195,7 @@ export async function renameFolder(
   // A change of case only (Prompts to prompts) is the same folder on Windows: allowed; any other clash is not
   if (!sameName(to, current) && folders.some((f) => sameName(f, to)))
     throw new Error(`There is a folder called "${to}" already.`);
-  await rename(joinPath(vault, current), joinPath(vault, to));
+  await renameFile(joinPath(vault, current), joinPath(vault, to));
   await moveFolderRanks(vault, current, to);
   return { path: to };
 }
@@ -193,7 +205,7 @@ export async function moveNote(
   vault: string,
   { id, folder }: { id: string; folder?: string | null },
 ) {
-  const { item, path } = await findNote(vault, id);
+  const { item, path, stamp } = await findNote(vault, id);
   const folderId = folderPath(folder ?? undefined);
   const stays = folderId === item.folderId;
   const moved: Item = {
@@ -206,10 +218,10 @@ export async function moveNote(
   const target = itemFilePath(vault, moved);
   // Rewrite in place first (the frontmatter remembers the folder), then rename: never a second copy, and a folder that
   // differs only in case is the same file on Windows, which a write-new-then-delete-old would have erased
-  await writeNote(vault, path, moved);
+  await writeNote(vault, path, moved, stamp);
   if (target !== path) {
     await mkdir(dirname(target), { recursive: true });
-    await rename(path, target);
+    await renameFile(path, target);
   }
   return summary(moved);
 }
@@ -218,14 +230,14 @@ export async function appendToNote(
   vault: string,
   { id, text }: { id: string; text: string },
 ) {
-  const { item, path } = await findNote(vault, id);
+  const { item, path, stamp } = await findNote(vault, id);
   const gap = item.body === "" || item.body.endsWith("\n") ? "" : "\n";
   const updated = {
     ...item,
     body: item.body + gap + text,
     updatedAt: new Date().toISOString(),
   };
-  await writeNote(vault, path, updated);
+  await writeNote(vault, path, updated, stamp);
   return { id, title: item.title, updated: updated.updatedAt };
 }
 
@@ -239,7 +251,7 @@ export async function editNote(
     replace_all = false,
   }: { id: string; old_text: string; new_text: string; replace_all?: boolean },
 ) {
-  const { item, path } = await findNote(vault, id);
+  const { item, path, stamp } = await findNote(vault, id);
   // Notes are read with "\n" line ends (parseNoteFile), so text a model copied with "\r\n" has to match too
   const find = old_text.replace(/\r\n/g, "\n");
   if (!find)
@@ -260,7 +272,8 @@ export async function editNote(
   const body = parts.join(new_text.replace(/\r\n/g, "\n"));
   const changed = body !== item.body;
   const updatedAt = changed ? new Date().toISOString() : item.updatedAt;
-  if (changed) await writeNote(vault, path, { ...item, body, updatedAt });
+  if (changed)
+    await writeNote(vault, path, { ...item, body, updatedAt }, stamp);
   return { id, title: item.title, replaced: found, updated: updatedAt };
 }
 
@@ -269,7 +282,7 @@ export async function renameNote(
   vault: string,
   { id, title }: { id: string; title: string },
 ) {
-  const { item, path } = await findNote(vault, id);
+  const { item, path, stamp } = await findNote(vault, id);
   const clean = cleanTitle(title);
   if (!clean) throw new Error("A note needs a title.");
   if (clean === item.title) return summary(item);
@@ -280,8 +293,8 @@ export async function renameNote(
   };
   const target = itemFilePath(vault, renamed);
   // In place first, then the rename of the file: never a second copy (see moveNote)
-  await writeNote(vault, path, renamed);
-  if (target !== path) await rename(path, target);
+  await writeNote(vault, path, renamed, stamp);
+  if (target !== path) await renameFile(path, target);
   return summary(renamed);
 }
 
@@ -318,24 +331,24 @@ export async function moveFolder(
   const to =
     parent === null ? fileName(current) : `${parent}/${fileName(current)}`;
   const oldRoot = joinPath(vault, current);
-  await rename(oldRoot, joinPath(vault, to));
+  await renameFile(oldRoot, joinPath(vault, to));
   await moveFolderRanks(vault, current, to, true);
   for (const n of notes) {
     const where = n.item.folderId;
     if (where === null) continue;
     const now = reId(where, current, to);
     if (now === where) continue; // not inside the folder
-    const body = relinkAttachments(n.item.body, where, now);
-    if (body !== n.item.body)
-      await writeNote(
-        vault,
-        joinPath(vault, to) + n.path.slice(oldRoot.length),
-        {
-          ...n.item,
-          folderId: now,
-          body,
-        },
-      );
+    if (relinkAttachments(n.item.body, where, now) === n.item.body) continue;
+    // Read again where it is now (it came along with its folder), so what was typed in it meanwhile is kept
+    await updateNoteAt(
+      vault,
+      joinPath(vault, to) + n.path.slice(oldRoot.length),
+      ({ item }) => ({
+        ...item,
+        folderId: now,
+        body: relinkAttachments(item.body, where, now),
+      }),
+    );
   }
   return { path: to };
 }
@@ -375,7 +388,7 @@ export async function orderNotes(
   for (const n of siblings) {
     const rank = ranks[n.item.id];
     if (rank === undefined || n.item.order === rank) continue;
-    await writeNote(vault, n.path, { ...n.item, order: rank });
+    await updateNoteAt(vault, n.path, ({ item }) => ({ ...item, order: rank }));
     changed++;
   }
   return { folder: place, first: ids, changed };
