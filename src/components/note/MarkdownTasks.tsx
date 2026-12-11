@@ -48,7 +48,7 @@ function TaskItem({
     );
   }
   return (
-    <li className={className} {...rest}>
+    <li className={className} data-offset={offset} {...rest}>
       <TaskOffsetContext.Provider
         value={{ offset, text: wordsOf(node).replace(/\s+/g, " ").trim() }}
       >

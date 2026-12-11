@@ -86,7 +86,7 @@ import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import { loadVault } from "./lib/itemFiles";
 import { leaveGate } from "./lib/leaveGate";
-import { toggleTaskAt } from "./lib/markdownFormat";
+import { doneLast, toggleTaskAt } from "./lib/markdownFormat";
 import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
@@ -755,6 +755,13 @@ function MainApp({
     if (body) updateItem(id, { body });
   });
 
+  // Puts the checklist that has an item at `offset` in order (ticked items last); the offset is checked against the current text like a tick's
+  const handleSortChecklist = useStable((id: string, offset: number) => {
+    const item = itemsRef.current.find((i) => i.id === id);
+    const body = item && doneLast(item.body, offset);
+    if (body) updateItem(id, { body });
+  });
+
   // Open an item straight in the editor (sidebar menu). The editor may already be open on
   // something else, so bump the key to remount it on this item.
   const handleEditItem = useStable((id: string) => {
@@ -958,6 +965,7 @@ function MainApp({
           onRename={handleRename}
           onMove={moveItem}
           onToggleTask={handleToggleTask}
+          onSortChecklist={handleSortChecklist}
           findSignal={findSignal}
           searchMark={searchMark?.id === selectedItem.id ? searchMark : null}
           deleteKeyEnabled

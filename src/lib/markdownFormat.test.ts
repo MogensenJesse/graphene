@@ -3,6 +3,7 @@ import { test } from "vitest";
 import {
   activeFormats,
   continueList,
+  doneLast,
   formatText,
   shiftListIndent,
   toggleTaskAt,
@@ -254,6 +255,38 @@ test("shiftListIndent moves every selected line", () => {
   // a caret or a selection inside one plain line keeps the ordinary Tab
   assert.equal(shiftListIndent("abc\ndef", 1, 3, false), null);
   assert.equal(shiftListIndent("abc\ndef", 1, 1, false, true), null);
+});
+
+test("doneLast puts the ticked items of a checklist below the open ones", () => {
+  const list = "- [x] a\n- [ ] b\n- [x] c\n- [ ] d";
+  assert.equal(doneLast(list, 0), "- [ ] b\n- [ ] d\n- [x] a\n- [x] c");
+  // from any item of the list, and the text around it stays
+  const lead = "intro\n\n";
+  assert.equal(
+    doneLast(`${lead + list}\n\nafter`, lead.length + 10),
+    `${lead}- [ ] b\n- [ ] d\n- [x] a\n- [x] c\n\nafter`,
+  );
+  // a sub-list moves with its item, and a sub-list is put in order on its own
+  const nested = "- [x] a\n  - [ ] a1\n  - [x] a2\n- [ ] b";
+  assert.equal(doneLast(nested, 0), "- [ ] b\n- [x] a\n  - [ ] a1\n  - [x] a2");
+  assert.equal(doneLast(nested, nested.indexOf("[ ] a1") - 2), null); // in order already
+  assert.equal(
+    doneLast("- [ ] a\n  - [x] a1\n  - [ ] a2", 10),
+    "- [ ] a\n  - [ ] a2\n  - [x] a1",
+  );
+  // in order already, or a run that a blank line or another kind of line cuts short
+  assert.equal(doneLast("- [ ] a\n- [x] b", 0), null);
+  assert.equal(doneLast("- [x] a\n\n- [ ] b", 0), null);
+  assert.equal(doneLast("- [x] a\n- plain\n- [ ] b", 0), null);
+  // each line keeps its own ending, with or without one at the very end; a capital X and a number count
+  assert.equal(doneLast("- [x] a\r\n- [ ] b", 0), "- [ ] b\r\n- [x] a");
+  assert.equal(doneLast("- [x] a\n- [ ] b\n", 0), "- [ ] b\n- [x] a\n");
+  assert.equal(doneLast("1. [X] a\n2. [ ] b", 0), "2. [ ] b\n1. [X] a");
+  // not a task line, out of range, inside a code fence
+  assert.equal(doneLast("hello\n- [x] a\n- [ ] b", 0), null);
+  assert.equal(doneLast("- [x] a", 99), null);
+  const fence = "`".repeat(3);
+  assert.equal(doneLast(`${fence}\n- [x] a\n- [ ] b\n${fence}`, 8), null);
 });
 
 test("the task button and ul format toggle between each other", () => {

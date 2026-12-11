@@ -6,6 +6,7 @@
 - **Editor:** **Tab** and **Shift+Tab** move every selected line: list items by a level, other lines by two spaces
 - **Sharing:** the invitation field lists the people you invited before, so one click fills in their address
 - **Search:** a note opened from a result has the words you searched for painted until you click or type
+- **Checklists:** right-click an item and pick **Move done items to the bottom** to put its list in order, in the reading view and in the editor
 
 ## v2.1.1
 

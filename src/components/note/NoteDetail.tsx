@@ -6,6 +6,7 @@ import {
   useFindState,
   useSearchMark,
 } from "../../hooks/useFind";
+import { doneLast } from "../../lib/markdownFormat";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
 import type { Folder, Item } from "../../types";
@@ -17,6 +18,7 @@ import {
   ClipboardIcon,
   EditIcon,
   ExternalLinkIcon,
+  ListChecksIcon,
 } from "../ui/Icon";
 import FindBar from "./FindBar";
 import ItemActions from "./ItemActions";
@@ -39,6 +41,8 @@ interface NoteDetailProps {
   onMove: (id: string, folderId: string | null) => void;
   // Tick or untick the checkbox whose marker starts at `offset` in the note's text
   onToggleTask: (id: string, offset: number) => void;
+  // Move the ticked items of the checklist that has an item starting at `offset` below the open ones
+  onSortChecklist: (id: string, offset: number) => void;
   // Goes up on each Ctrl+F; the find bar opens when it changes
   findSignal: number;
   // The word a search result was found by, painted in the text until the next click or key press
@@ -57,6 +61,7 @@ function NoteDetail({
   onRename,
   onMove,
   onToggleTask,
+  onSortChecklist,
   findSignal,
   searchMark,
   deleteKeyEnabled,
@@ -99,6 +104,12 @@ function NoteDetail({
     const code = target
       ?.closest(".code-block pre")
       ?.textContent?.replace(/\n$/, "");
+    // On an item of a checklist: its list can be put in order (the page tells where the item starts in the text)
+    const offset = target
+      ?.closest("li.task-list-item")
+      ?.getAttribute("data-offset");
+    const itemAt = offset ? Number(offset) : Number.NaN;
+    const sortable = itemAt >= 0 && doneLast(note.body, itemAt) !== null;
     const here: MenuEntry[] = [
       ...(selection
         ? [{ label: "Copy", keys: "Ctrl+C", onSelect: () => copy(selection) }]
@@ -111,6 +122,15 @@ function NoteDetail({
               onSelect: () => openLink(href),
             },
             { label: "Copy link", onSelect: () => copy(href) },
+          ]
+        : []),
+      ...(sortable
+        ? [
+            {
+              label: "Move done items to the bottom",
+              icon: <ListChecksIcon size={14} />,
+              onSelect: () => onSortChecklist(note.id, itemAt),
+            },
           ]
         : []),
       ...(code

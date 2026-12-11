@@ -22,6 +22,7 @@ import { leaveAction, mapCaret, mergeEdit } from "../../lib/editConflict";
 import {
   activeFormats,
   continueList,
+  doneLast,
   shiftListIndent,
 } from "../../lib/markdownFormat";
 import { perfRender } from "../../lib/perf";
@@ -31,7 +32,7 @@ import Button from "../ui/Button";
 import ColumnResizer from "../ui/ColumnResizer";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
-import { CheckIcon, ClipboardIcon } from "../ui/Icon";
+import { CheckIcon, ClipboardIcon, ListChecksIcon } from "../ui/Icon";
 import MoreButton from "../ui/MoreButton";
 import Tooltip from "../ui/Tooltip";
 import CodeGutter from "./CodeGutter";
@@ -390,6 +391,17 @@ function NoteEditor({
     ...moreEntries,
   ];
 
+  // Right-click on a task line: the checklist it is in, ticked items last, as one edit that Ctrl+Z undoes
+  const sortChecklist = () => {
+    const el = textareaRef.current;
+    const at = el?.selectionStart ?? 0;
+    const next = el && doneLast(el.value, at);
+    if (el && next) {
+      const caret = Math.min(at, next.length);
+      replaceText(el, { value: next, ss: caret, se: caret });
+    }
+  };
+
   const handleBodyKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Ctrl+Z and Ctrl+Y are native; spell out Ctrl+Shift+Z in case the webview does not map it
     if (
@@ -552,12 +564,25 @@ function NoteEditor({
               onSelect={(e) => trackSelection(e.currentTarget)}
               onKeyDown={handleBodyKeyDown}
               onPaste={handlePaste}
-              onContextMenu={(e) =>
-                openText(
-                  e,
-                  block ? [] : ["separator", formatMenuEntry(applyFormat)],
-                )
-              }
+              onContextMenu={(e) => {
+                const extra: MenuEntry[] = [];
+                if (!block) {
+                  extra.push("separator");
+                  if (
+                    doneLast(
+                      e.currentTarget.value,
+                      e.currentTarget.selectionStart,
+                    ) !== null
+                  )
+                    extra.push({
+                      label: "Move done items to the bottom",
+                      icon: <ListChecksIcon size={14} />,
+                      onSelect: sortChecklist,
+                    });
+                  extra.push(formatMenuEntry(applyFormat));
+                }
+                openText(e, extra);
+              }}
             />
             {numbers && (
               <CodeGutter

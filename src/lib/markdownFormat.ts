@@ -1,3 +1,5 @@
+import { findFenceAt } from "./codeBlocks";
+
 export type FormatType =
   | "h1"
   | "h2"
@@ -428,4 +430,65 @@ export function toggleTaskAt(body: string, offset: number): string | null {
   if (!m) return null;
   const at = offset + m[0].length - 2; // the character between the brackets
   return body.slice(0, at) + (m[1] === " " ? "x" : " ") + body.slice(at + 1);
+}
+
+// A task line: its indent, and whether its box is ticked
+const TASK_LINE = /^([ \t]*)(?:[*+-]|\d{1,9}[.)])[ \t]+\[([ xX])\]/;
+
+/**
+ * The checklist that the task line at `at` is in, with its ticked items moved below the open ones: the whole new text, or
+ * null when that changes nothing (or `at` is not on a task line, or is inside a code fence). The checklist is the run of task
+ * lines at the indent of that line, each with the deeper lines under it, so a sub-list moves with its item and a sub-list
+ * is ordered on its own; a blank line or any other line at that indent ends the run. Items keep their order among the open
+ * ones and among the ticked ones, and every line keeps its own line ending. Numbers are not renumbered.
+ */
+export function doneLast(value: string, at: number): string | null {
+  if (at < 0 || at >= value.length || findFenceAt(value, at)) return null;
+  const lines = value.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const starts: number[] = [];
+  let pos = 0;
+  for (const line of lines) {
+    starts.push(pos);
+    pos += line.length;
+  }
+  let k = 0;
+  while (k + 1 < lines.length && starts[k + 1] <= at) k++;
+  const here = TASK_LINE.exec(lines[k]);
+  if (!here) return null;
+  const level = here[1].length;
+  const sibling = (line: string) => TASK_LINE.exec(line)?.[1].length === level;
+  const inside = (line: string) =>
+    line.trim() !== "" && (/^[ \t]*/.exec(line)?.[0].length ?? 0) > level;
+
+  let s = k;
+  while (s > 0 && (sibling(lines[s - 1]) || inside(lines[s - 1]))) s--;
+  while (!sibling(lines[s])) s++; // deeper lines that begin the run belong to an item that is not in it
+  let e = k;
+  while (
+    e + 1 < lines.length &&
+    (sibling(lines[e + 1]) || inside(lines[e + 1]))
+  )
+    e++;
+
+  const items: { text: string; done: boolean }[] = [];
+  for (let i = s; i <= e; i++) {
+    const m = sibling(lines[i]) ? TASK_LINE.exec(lines[i]) : null;
+    if (m) items.push({ text: lines[i], done: m[2] !== " " });
+    else items[items.length - 1].text += lines[i];
+  }
+  const ordered = [
+    ...items.filter((item) => !item.done),
+    ...items.filter((item) => item.done),
+  ];
+  if (ordered.every((item, i) => item === items[i])) return null;
+
+  // The last line of the text has no line ending: the item that was last needs one where it goes, and the new last one gives its up
+  const noEnding = !lines[e].endsWith("\n");
+  if (noEnding)
+    items[items.length - 1].text += lines[s].endsWith("\r\n") ? "\r\n" : "\n";
+  let text = ordered.map((item) => item.text).join("");
+  if (noEnding) text = text.replace(/\r?\n$/, "");
+  return (
+    value.slice(0, starts[s]) + text + value.slice(starts[e] + lines[e].length)
+  );
 }
