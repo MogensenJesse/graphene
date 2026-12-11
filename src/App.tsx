@@ -61,6 +61,7 @@ import { BackCovered } from "./hooks/useBack";
 import { useDeleteUndo } from "./hooks/useDeleteUndo";
 import { useEditConflict } from "./hooks/useEditConflict";
 import { useFileDrop } from "./hooks/useFileDrop";
+import type { SearchMark } from "./hooks/useFind";
 import { useFirstSignIn } from "./hooks/useFirstSignIn";
 import { useFolderActions } from "./hooks/useFolderActions";
 import { useFolderCascades } from "./hooks/useFolderCascades";
@@ -246,6 +247,10 @@ function MainApp({
   );
   // Goes up on each Ctrl+F; the open note or editor shows its find bar when it changes
   const [findSignal, setFindSignal] = useState(0);
+  // The word a search result was found by, for the note it opened: NoteDetail paints it
+  const [searchMark, setSearchMark] = useState<
+    (SearchMark & { id: string }) | null
+  >(null);
   const [mode, setMode] = useState<Mode>("new");
 
   // The to-do half of the app: its own sidebar tab, lists and tasks, apart from the notes
@@ -954,6 +959,7 @@ function MainApp({
           onMove={moveItem}
           onToggleTask={handleToggleTask}
           findSignal={findSignal}
+          searchMark={searchMark?.id === selectedItem.id ? searchMark : null}
           deleteKeyEnabled
           moreEntries={moreEntries}
         />
@@ -1175,8 +1181,9 @@ function MainApp({
               tasks={taskEntries}
               lists={listEntries}
               indexing={indexing}
-              onOpen={(id) => {
+              onOpen={(id, text) => {
                 setSearchOpen(false);
+                setSearchMark(text ? { id, text } : null);
                 handlePick(id); // a phone: the note is a screen above the list
               }}
               onOpenTask={(listId, taskId) => {

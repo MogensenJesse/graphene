@@ -5,6 +5,7 @@
 ### New
 - **Editor:** **Tab** and **Shift+Tab** move every selected line: list items by a level, other lines by two spaces
 - **Sharing:** the invitation field lists the people you invited before, so one click fills in their address
+- **Search:** a note opened from a result has the words you searched for painted until you click or type
 
 ## v2.1.1
 

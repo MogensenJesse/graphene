@@ -84,6 +84,8 @@ export interface Hit {
   titleMarks: number[];
   /** Where the text matched, with its surroundings. */
   snippet: Snippet | null;
+  /** The word to paint in the text when the note is opened: the first plain word found in the text (lower case). Null when none is: the match was in the title only. */
+  mark: string | null;
 }
 
 const SNIPPET_CONTEXT = 40;
@@ -242,14 +244,15 @@ function beats(
   return score !== other.score ? score > other.score : updated > other.updated;
 }
 
-/** The title letters to highlight and the part of the text that matched, for one kept result. */
+/** The title letters to highlight, the part of the text that matched and the word to paint there, for one kept result. */
 function highlights(
   terms: Term[],
   doc: Doc | null,
   rawBody: string,
-): { titleMarks: number[]; snippet: Snippet | null } {
+): { titleMarks: number[]; snippet: Snippet | null; mark: string | null } {
   const words = terms.filter((t) => t.key === null && !t.neg);
-  if (!doc || words.length === 0) return { titleMarks: [], snippet: null };
+  if (!doc || words.length === 0)
+    return { titleMarks: [], snippet: null, mark: null };
   const marks = new Set<number>();
   for (const { value } of words) {
     const at = doc.title.indexOf(value);
@@ -260,14 +263,16 @@ function highlights(
     }
   }
   let snippet: Snippet | null = null;
+  let mark: string | null = null;
   for (const { value } of words) {
     const at = doc.body.indexOf(value);
     if (at !== -1) {
       snippet = snippetAt(rawBody, at, value.length);
+      mark = value;
       break;
     }
   }
-  return { titleMarks: [...marks].sort((a, b) => a - b), snippet };
+  return { titleMarks: [...marks].sort((a, b) => a - b), snippet, mark };
 }
 
 const itemDoc = (item: Item): Doc => ({

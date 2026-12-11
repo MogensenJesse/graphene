@@ -45,3 +45,13 @@
   background-color: var(--color-mark-current);
   color: var(--color-background-secondary);
 }
+
+// The word a search result was found by, painted when its note opens (hooks/useFind, useSearchMark)
+::highlight(search-hit) {
+  background-color: var(--color-mark);
+}
+
+::highlight(search-hit-current) {
+  background-color: var(--color-mark-current);
+  color: var(--color-background-secondary);
+}

@@ -45,7 +45,8 @@ interface SearchPaletteProps {
   lists: ListEntry[];
   /** The texts of the notes are still being read: title matches are complete, text matches fill in as they arrive. */
   indexing?: boolean;
-  onOpen: (id: string) => void;
+  /** `mark` is the word to paint in the note's text (null when the match was only in the title). */
+  onOpen: (id: string, mark: string | null) => void;
   onOpenTask: (listId: string, taskId: string) => void;
   onOpenList: (listId: string) => void;
   onClose: () => void;
@@ -159,7 +160,7 @@ function SearchPalette({
 
   const open = (r: Result) =>
     r.kind === "note"
-      ? onOpen(r.id)
+      ? onOpen(r.id, r.hit.mark)
       : r.kind === "task"
         ? onOpenTask(r.hit.entry.listId, r.id)
         : onOpenList(r.id);

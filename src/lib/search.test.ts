@@ -252,7 +252,7 @@ test("an empty query lists the newest first, takes only the limit, and leaves eq
   assert.deepEqual(ids(50), ["b", "e", "f", "a", "c", "d"]);
   // the same notes, the same hits as before: no score, no letters to mark, no snippet
   assert.deepEqual(searchItems(items, "   ", 1), [
-    { item: items[1], score: 0, titleMarks: [], snippet: null },
+    { item: items[1], score: 0, titleMarks: [], snippet: null, mark: null },
   ]);
   assert.deepEqual(searchItems([], ""), []);
 });
@@ -430,6 +430,31 @@ test("operator names ignore case", () => {
     { neg: false, key: "in", value: "work" },
     { neg: true, key: "title", value: "old" },
   ]);
+});
+
+test("a hit names the word to paint in the note when it is opened", () => {
+  const note = (id: string, title: string, body: string) => ({
+    id,
+    title,
+    body,
+    folderId: null,
+    createdAt: "",
+    updatedAt: "",
+  });
+  const items = [
+    note("1", "Plan", "we meet on Monday"),
+    note("2", "Monday", "nothing here"),
+    note("3", "Plan", "Budget talk on tuesday"),
+  ];
+  const mark = (query: string, id: string) =>
+    searchItems(items, query).find((h) => h.item.id === id)?.mark;
+  assert.equal(mark("monday", "1"), "monday"); // in the text: that word
+  assert.equal(mark("monday", "2"), null); // in the title only: nothing to paint
+  assert.equal(mark("plan tuesday", "3"), "tuesday"); // the word the text has, not the first one typed
+  assert.equal(mark('"on tuesday"', "3"), "on tuesday"); // a phrase
+  assert.equal(mark("pln", "1"), null); // scattered letters in the title
+  assert.equal(mark("type:note", "1"), null); // operators only
+  assert.equal(mark("", "1"), null); // no query
 });
 
 test("the palette says why a type found nothing", () => {

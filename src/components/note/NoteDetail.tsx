@@ -1,6 +1,11 @@
 import { lazy, memo, Suspense, useEffect, useRef } from "react";
 import { useClipboard } from "../../hooks/useClipboard";
-import { useDomFind, useFindState } from "../../hooks/useFind";
+import {
+  type SearchMark,
+  useDomFind,
+  useFindState,
+  useSearchMark,
+} from "../../hooks/useFind";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
 import type { Folder, Item } from "../../types";
@@ -36,6 +41,8 @@ interface NoteDetailProps {
   onToggleTask: (id: string, offset: number) => void;
   // Goes up on each Ctrl+F; the find bar opens when it changes
   findSignal: number;
+  // The word a search result was found by, painted in the text until the next click or key press
+  searchMark: SearchMark | null;
   // False while a folder is selected, so the Del key goes to the folder instead
   deleteKeyEnabled: boolean;
   // Duplicate, reveal and move to trash: the "…" button and the end of the right-click menu
@@ -51,6 +58,7 @@ function NoteDetail({
   onMove,
   onToggleTask,
   findSignal,
+  searchMark,
   deleteKeyEnabled,
   moreEntries,
 }: NoteDetailProps) {
@@ -60,6 +68,7 @@ function NoteDetail({
   const textRef = useRef<HTMLDivElement>(null);
   const find = useFindState(findSignal);
   const finder = useDomFind(textRef, find.open ? find.query : "", note.body);
+  useSearchMark(textRef, searchMark, !find.open);
   const { open } = useContextMenu();
   const { copy } = useClipboard();
 

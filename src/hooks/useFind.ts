@@ -56,7 +56,7 @@ function useCursor(count: number, query: string) {
 }
 
 /** One Range per occurrence of `query` inside a single text node. ponytail: a match split by formatting ("**bo**ld") is not found. */
-function findRanges(root: HTMLElement, query: string): Range[] {
+export function findRanges(root: HTMLElement, query: string): Range[] {
   const q = query.toLowerCase();
   const ranges: Range[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -113,6 +113,66 @@ export function useDomFind(
   }, [ranges, index]);
 
   return { count: ranges.length, index, next, prev };
+}
+
+/** A word to paint in a note that a search result opened. Each opening makes a new object: it is what tells one from the last. */
+export interface SearchMark {
+  text: string;
+}
+
+// The marks painted already: one is painted once, so coming back to the note (from the editor, or by a click in the sidebar)
+// does not paint it again
+const painted = new WeakSet<SearchMark>();
+
+/**
+ * Paints every place `mark.text` is in the rendered note under `rootRef` after a search result opened it, scrolls to the first
+ * one, and takes the paint off at the next click or key press, or when the note changes. `enabled` is false while the find bar
+ * is open: it paints the matches then. ponytail: a match split by formatting ("**bo**ld") is not found, as in the find bar.
+ */
+export function useSearchMark(
+  rootRef: RefObject<HTMLElement | null>,
+  mark: SearchMark | null,
+  enabled: boolean,
+): void {
+  useEffect(() => {
+    if (!mark || !enabled || painted.has(mark)) return;
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let clear: (() => void) | undefined;
+    const paint = (retry: boolean) => {
+      const root = rootRef.current;
+      const ranges = root ? findRanges(root, mark.text) : [];
+      if (ranges.length === 0) {
+        // The text may not be drawn yet (the markdown is loaded on demand): once more on the next frame
+        if (retry) frame = requestAnimationFrame(() => paint(false));
+        return;
+      }
+      painted.add(mark);
+      CSS.highlights.set("search-hit", new Highlight(...ranges));
+      CSS.highlights.set("search-hit-current", new Highlight(ranges[0]));
+      ranges[0].startContainer.parentElement?.scrollIntoView({
+        block: "center",
+      });
+      const off = () => {
+        CSS.highlights.delete("search-hit");
+        CSS.highlights.delete("search-hit-current");
+        document.removeEventListener("pointerdown", off, true);
+        document.removeEventListener("keydown", off, true);
+      };
+      clear = off;
+      // After this event: the key press that picked the result must not take the paint off again
+      timer = setTimeout(() => {
+        document.addEventListener("pointerdown", off, true);
+        document.addEventListener("keydown", off, true);
+      }, 0);
+    };
+    paint(true);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      clear?.();
+    };
+  }, [rootRef, mark, enabled]);
 }
 
 /** Scrolls a textarea so the text at `offset` is in view. A hidden copy of the text measures where that is. */
