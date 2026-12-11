@@ -241,7 +241,7 @@ function SharedWithYou({ vault }: { vault: string | null }) {
                 disabled={!vault}
                 onClick={() => setOpened(i.id)}
               >
-                Accept…
+                Accept
               </Button>
               <Button onClick={() => void decline(i)}>Decline</Button>
             </div>
@@ -268,7 +268,7 @@ function SharedWithYou({ vault }: { vault: string | null }) {
               />
             ) : (
               <div className="settings__row">
-                <Button onClick={() => setOpened(s.id)}>Set up here…</Button>
+                <Button onClick={() => setOpened(s.id)}>Set up here</Button>
               </div>
             )}
           </div>

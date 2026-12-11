@@ -198,7 +198,7 @@ function AccountPanel({
                 setDeleting(true);
               }}
             >
-              Delete account…
+              Delete account
             </Button>
           </div>
         )}

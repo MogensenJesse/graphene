@@ -138,7 +138,7 @@ export function VaultSync({
               setDeleting(true);
             }}
           >
-            Delete synced copy…
+            Delete synced copy
           </Button>
         </div>
       )}
@@ -238,7 +238,7 @@ export function AddSyncedVault({ vaults, onMessage, onClose }: AddSyncedProps) {
     <>
       <div className="settings__row">
         <Button disabled={busy} onClick={() => void look()}>
-          Add synced vault…
+          Add synced vault
         </Button>
       </div>
       {choices && choices.length > 0 && (
@@ -252,7 +252,7 @@ export function AddSyncedVault({ vaults, onMessage, onClose }: AddSyncedProps) {
                   disabled={busy}
                   onClick={() => void download(s)}
                 >
-                  {IS_ANDROID ? "Download" : "Download into a folder…"}
+                  {IS_ANDROID ? "Download" : "Download into a folder"}
                 </Button>
               </div>
             </li>

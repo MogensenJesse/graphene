@@ -5,6 +5,9 @@
 ### New
 - **Crash log:** Graphene writes errors it did not expect, freezes and runs that ended without closing to a file; **Settings, About, Show crash log** opens it, so you can send it with a bug report
 
+### Changed
+- **Labels:** buttons and menu entries in Settings and for vaults no longer end in "…"
+
 ## v2.1.0
 
 ### New

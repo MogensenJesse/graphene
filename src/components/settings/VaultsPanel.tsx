@@ -19,7 +19,7 @@ import { AddSyncedVault, VaultSync } from "./VaultSync";
 
 interface VaultsPanelProps {
   vaults: Vaults;
-  /** Something to tell the person on arrival (the header's "Add vault…" was refused) */
+  /** Something to tell the person on arrival (the header's "Add vault" was refused) */
   initialMessage: string | null;
   /** Closes Settings: a vault that was just opened is what the person wants to see */
   onClose: () => void;
@@ -208,7 +208,7 @@ function VaultsPanel({
                       >
                         {exporting === vault.path
                           ? "Saving…"
-                          : "Save as zip first…"}
+                          : "Save as zip first"}
                       </Button>
                     )
                   }
@@ -253,7 +253,7 @@ function VaultsPanel({
                       disabled={missing || exporting !== null}
                       onClick={() => exportZip(vault)}
                     >
-                      {exporting === vault.path ? "Saving…" : "Save as zip…"}
+                      {exporting === vault.path ? "Saving…" : "Save as zip"}
                     </Button>
                     {(!IS_ANDROID || vaults.vaults.length > 1) && (
                       <Button
@@ -313,7 +313,7 @@ function VaultsPanel({
                 : add
             }
           >
-            {IS_ANDROID ? "New vault…" : "Add vault…"}
+            {IS_ANDROID ? "New vault" : "Add vault"}
           </Button>
         )}
       </div>

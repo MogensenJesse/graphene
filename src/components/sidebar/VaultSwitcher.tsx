@@ -19,7 +19,7 @@ interface VaultSwitcherProps {
 }
 
 // The name of the open vault in the sidebar header; a click lists the vaults. On Android there is no folder to pick: new vaults are
-// made in Settings (a name is all they need), so the list ends with "Manage vaults…".
+// made in Settings (a name is all they need), so the list ends with "Manage vaults".
 function VaultSwitcher({ vaults, onOpenSettings }: VaultSwitcherProps) {
   const { openAt } = useContextMenu();
   const current = vaults.vaults.find((v) => v.path === vaults.active);
@@ -58,13 +58,13 @@ function VaultSwitcher({ vaults, onOpenSettings }: VaultSwitcherProps) {
         ? []
         : [
             {
-              label: "Add vault…",
+              label: "Add vault",
               icon: <FolderPlusIcon size={14} />,
               onSelect: addVault,
             },
           ]),
       {
-        label: "Manage vaults…",
+        label: "Manage vaults",
         icon: <GearIcon size={14} />,
         onSelect: () => onOpenSettings("vaults"),
       },
