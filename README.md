@@ -155,6 +155,8 @@ npm test
 
 `tauri dev` and `tauri build` first build the MCP server and the Claude extension, because the app ships them.
 
+`tauri dev` serves on port 1420, or on the next free port when another app holds it (the terminal says which). Set `GRAPHENE_DEV_PORT` to start the search elsewhere. `npx tauri dev` skips this and needs 1420 free.
+
 ## Build
 
 ```bash
