@@ -135,7 +135,7 @@ export interface SyncReport {
   pushed: number;
   /** Docs changed on both sides that were merged. */
   merged: number;
-  /** Notes made from a clash on the same lines. */
+  /** Notes made from a clash on the same words. */
   copies: number;
   /** Pictures left out because they are over what the server takes: the notes that use them still went up. */
   skippedImages: number;

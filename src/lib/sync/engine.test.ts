@@ -166,6 +166,40 @@ test("an edit travels both ways and nothing echoes back", async () => {
   assert.equal(server.seq, 2); // the pull of an own push wrote nothing new
 });
 
+test("different words of one paragraph merge on two devices, the same word leaves a conflict copy", async () => {
+  const server = new FakeServer();
+  const a = device(server);
+  const b = device(server);
+  a.v.put("n1", { body: "We meet on Monday at noon in room 4" });
+  await a.sync();
+  await b.sync();
+  a.v.edit("n1", (p) => ({
+    ...p,
+    body: "We meet on Tuesday at noon in room 4",
+  }));
+  b.v.edit("n1", (p) => ({ ...p, body: "We meet on Monday at one in room 4" }));
+  await a.sync();
+  const r = await b.sync();
+  assert.equal(r.merged, 1);
+  assert.equal(r.copies, 0);
+  assert.equal(b.v.note("n1").body, "We meet on Tuesday at one in room 4");
+  await a.sync();
+  assert.equal(a.v.note("n1").body, "We meet on Tuesday at one in room 4");
+  assert.equal(a.v.docs.size, 1); // no copy anywhere
+
+  // the same word, two ways
+  a.v.edit("n1", (p) => ({
+    ...p,
+    body: "We meet on Tuesday at one in room 5",
+  }));
+  b.v.edit("n1", (p) => ({
+    ...p,
+    body: "We meet on Tuesday at one in room 7",
+  }));
+  await a.sync();
+  assert.equal((await b.sync()).copies, 1);
+});
+
 test("edits to different lines of one note merge; the same line leaves a conflict copy", async () => {
   const server = new FakeServer();
   const a = device(server);

@@ -220,11 +220,11 @@ test("the listeners get the report of a sync that wrote into the vault, and a ke
   assert.deepEqual(pulled, [1]);
   assert.match(
     messages.conflictCopies(1),
-    /^A note was changed on two devices/,
+    /^A note had the same words changed on two devices/,
   );
   assert.match(
     messages.conflictCopies(3),
-    /^3 notes were changed on two devices/,
+    /^3 notes had the same words changed on two devices/,
   );
 });
 
