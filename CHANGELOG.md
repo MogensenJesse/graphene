@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Editor:** **Tab** and **Shift+Tab** move every selected line: list items by a level, other lines by two spaces
+
 ## v2.1.1
 
 ### New

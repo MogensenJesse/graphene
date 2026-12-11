@@ -435,14 +435,16 @@ function NoteEditor({
         return;
       }
     }
-    // Tab / Shift+Tab on a list line moves the whole line in or out: a sub-item
-    if (e.key === "Tab" && !(e.ctrlKey || e.metaKey || e.altKey) && !block) {
+    // Tab / Shift+Tab on a list line moves the whole line in or out: a sub-item. With several lines selected every line moves
+    // (in a code block by 2 spaces; there a caret or one line keeps the plain Tab)
+    if (e.key === "Tab" && !(e.ctrlKey || e.metaKey || e.altKey)) {
       const el = e.currentTarget;
       const edit = shiftListIndent(
         el.value,
         el.selectionStart,
         el.selectionEnd,
         e.shiftKey,
+        block !== null,
       );
       if (edit) {
         e.preventDefault();

@@ -11,7 +11,7 @@ A minimal desktop app for writing markdown notes and keeping reusable code snipp
 - **Images**: paste a picture or drop image files onto the open editor. They are copied into an `attachments` folder in your vault and linked as `![](../attachments/xyz.png)`. The name `attachments` is reserved at the vault root, and that folder is not shown in the sidebar
 
 ### Checkboxes in notes
-- Write `- [ ] item` in a note and click its checkbox in the reading view to tick it. **Enter** on such a line starts the next one, and **Tab** / **Shift+Tab** indent it
+- Write `- [ ] item` in a note and click its checkbox in the reading view to tick it. **Enter** on such a line starts the next one, and **Tab** / **Shift+Tab** indent it (or every selected line)
 
 ### Tasks
 A to-do app of its own, apart from your notes: switch between **Notes** and **Tasks** at the top of the sidebar (**Ctrl+Shift+T**).

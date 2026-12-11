@@ -200,7 +200,6 @@ test("shiftListIndent is the editor Tab on a list line", () => {
   assert.equal(r?.value, "- [ ] a\n  - [ ] b");
   assert.equal(r?.ss, 17);
   assert.equal(shiftListIndent("- [ ] a", 3, 3, true), null); // nothing to take out
-  assert.equal(shiftListIndent("- [ ] a\n- [ ] b", 3, 12, false), null); // several lines
 
   // a plain bullet nests by 2, and comes back out
   r = shiftListIndent("- a\n- b", 7, 7, false);
@@ -219,6 +218,42 @@ test("shiftListIndent is the editor Tab on a list line", () => {
   assert.equal(shiftListIndent("abc", 3, 3, false), null);
   assert.equal(shiftListIndent("- - -", 5, 5, false), null); // a rule
   assert.equal(shiftListIndent("1.", 2, 2, false), null); // no text after the marker
+});
+
+test("shiftListIndent moves every selected line", () => {
+  const v = "- a\n- b\n- c";
+  // b and c selected: both go in, the selection still covers the same words
+  let r = shiftListIndent(v, 4, 11, false);
+  assert.equal(r?.value, "- a\n  - b\n  - c");
+  assert.equal(r?.value.slice(r.ss, r.se), "- b\n  - c");
+  // and both come out again, to where they were
+  r = r && shiftListIndent(r.value, r.ss, r.se, true);
+  assert.deepEqual(r, { value: v, ss: 4, se: 11 });
+
+  // a selection that ends at the start of a line leaves that line alone
+  r = shiftListIndent(v, 0, 8, false);
+  assert.equal(r?.value, "  - a\n  - b\n- c");
+  assert.equal(r?.se, 12);
+  // a triple-click on one line takes the line with its newline
+  assert.equal(shiftListIndent("- a\n- b", 0, 4, false)?.value, "  - a\n- b");
+
+  // a list line moves by its level, any other line by two spaces, and a blank line stays blank
+  r = shiftListIndent("intro\n- a\n\n1. b", 0, 15, false);
+  assert.equal(r?.value, "  intro\n  - a\n\n   1. b");
+  // plain lines come out by up to two spaces
+  r = shiftListIndent("    x\n  y\nz", 0, 11, true);
+  assert.equal(r?.value, "  x\ny\nz");
+  assert.equal(shiftListIndent("a\nb", 0, 3, true), null); // nothing to take out
+  assert.equal(shiftListIndent("\n\n", 0, 2, false), null); // only blank lines
+
+  // inside a code block ("plain") a number is code too: two spaces
+  assert.equal(
+    shiftListIndent("1. a\n- b", 0, 8, false, true)?.value,
+    "  1. a\n  - b",
+  );
+  // a caret or a selection inside one plain line keeps the ordinary Tab
+  assert.equal(shiftListIndent("abc\ndef", 1, 3, false), null);
+  assert.equal(shiftListIndent("abc\ndef", 1, 1, false, true), null);
 });
 
 test("the task button and ul format toggle between each other", () => {

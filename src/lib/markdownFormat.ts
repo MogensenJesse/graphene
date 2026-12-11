@@ -260,34 +260,63 @@ export function continueList(
   };
 }
 
+// One line moved in or out: a list line by its level (2 spaces for a bullet, the marker's width plus one for a number, since
+// CommonMark nests under "1. a" only from 3 spaces), any other line by 2 spaces
+function shiftLine(
+  line: string,
+  outdent: boolean,
+  plain: boolean,
+  several: boolean,
+): { text: string; delta: number } {
+  const m = plain ? null : listItemAt(line);
+  // A caret or a selection inside one line moves only a list line: on any other the Tab key keeps its normal meaning
+  if (!m && (!several || !line.trim())) return { text: line, delta: 0 };
+  const step = m && /^\d/.test(m[2]) ? m[2].length + 1 : 2;
+  if (!outdent) return { text: " ".repeat(step) + line, delta: step };
+  const out = Math.min(step, /^[ \t]*/.exec(line)?.[0].length ?? 0);
+  return { text: line.slice(out), delta: -out };
+}
+
 /**
- * What Tab and Shift+Tab do on a list line (a bullet, a number, a task): the whole line moves in or out one level (a
- * sub-item), the caret keeps its place in the text. A level is 2 spaces for a bullet and the marker's width plus one
- * for a number, since CommonMark nests under `1. a` only from 3 spaces. Null when the selection is not within one
- * list line, so Tab keeps its normal meaning.
+ * What Tab and Shift+Tab do on the lines of the selection: the lines it touches, except the last one when the selection ends at
+ * that line's very start. A list line (a bullet, a number, a task) moves in or out one level, a sub-item; with several lines
+ * selected every other non-blank line moves by 2 spaces, and with "plain" (inside a code block, where "1." is code) every line
+ * does. The selection keeps covering the same text. Null when no line moved, and for a caret or a selection inside one line that
+ * is not a list line, so Tab keeps its normal meaning there.
  */
 export function shiftListIndent(
   value: string,
   ss: number,
   se: number,
   outdent: boolean,
+  plain = false,
 ): TextEdit | null {
-  const lineStart = ss === 0 ? 0 : value.lastIndexOf("\n", ss - 1) + 1;
-  const eol = value.indexOf("\n", ss);
-  const lineEnd = eol === -1 ? value.length : eol;
-  if (se > lineEnd) return null;
-  const line = value.slice(lineStart, lineEnd);
-  const m = listItemAt(line);
-  if (!m) return null;
-  const step = /^\d/.test(m[2]) ? m[2].length + 1 : 2;
-  const out = outdent ? Math.min(step, m[1].length) : 0;
-  if (outdent && out === 0) return null;
-  const rest = outdent ? value.slice(lineStart + out) : value.slice(lineStart);
-  const delta = outdent ? -out : step;
+  const { lineStart, lineEnd, lines } = lineRegion(value, ss, se);
+  // A whole line picked with a triple-click ends in its newline: that is a line selected, not some text inside one
+  const several = lines.length > 1 || (se > ss && value[se - 1] === "\n");
+  const moved = lines.map((line) => shiftLine(line, outdent, plain, several));
+  if (moved.every((m) => m.delta === 0)) return null;
+  const total = moved.reduce((n, m) => n + m.delta, 0);
+  // Where a position of the old text is in the new: it keeps its place in the words of its line, and what follows the lines moves with them
+  const map = (p: number): number => {
+    if (p > lineEnd) return p + total;
+    let from = lineStart;
+    let to = lineStart;
+    for (let i = 0; i < lines.length; i++) {
+      if (p <= from + lines[i].length)
+        return to + Math.max(0, p - from + moved[i].delta);
+      from += lines[i].length + 1;
+      to += moved[i].text.length + 1;
+    }
+    return p + total;
+  };
   return {
-    value: value.slice(0, lineStart) + (outdent ? "" : " ".repeat(step)) + rest,
-    ss: Math.max(lineStart, ss + delta),
-    se: Math.max(lineStart, se + delta),
+    value:
+      value.slice(0, lineStart) +
+      moved.map((m) => m.text).join("\n") +
+      value.slice(lineEnd),
+    ss: map(ss),
+    se: map(se),
   };
 }
 
