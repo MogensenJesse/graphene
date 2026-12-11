@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { modalOpen } from "../../lib/focusTrap";
+import type { ColorKey } from "../../lib/taskStore";
 import type { Folder } from "../../types";
+import ColorDot from "../ui/ColorDot";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import { TextCursorInputIcon } from "../ui/Icon";
@@ -17,6 +19,8 @@ interface ItemHeaderProps {
   folderId: string | null;
   onFolderChange: (id: string | null) => void;
   isDirty?: boolean;
+  /** The note's colour: a dot after its title */
+  color?: ColorKey | null;
   actions?: ReactNode;
   // Right-click menu of the bar, below its own "Rename"
   menuEntries?: MenuEntry[];
@@ -30,6 +34,7 @@ function ItemHeader({
   folderId,
   onFolderChange,
   isDirty = false,
+  color,
   actions,
   menuEntries = [],
 }: ItemHeaderProps) {
@@ -95,6 +100,7 @@ function ItemHeader({
           </Tooltip>
         )}
       </h2>
+      {color && <ColorDot color={color} />}
       {isDirty && (
         <Tooltip label="Unsaved changes">
           <span

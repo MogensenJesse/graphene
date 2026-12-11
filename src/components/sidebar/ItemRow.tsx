@@ -2,8 +2,10 @@ import { memo } from "react";
 import { perfRender } from "../../lib/perf";
 import { IS_TOUCH } from "../../lib/platform";
 import { pointBelow } from "../../lib/popoverBounds";
+import type { ColorKey } from "../../lib/taskStore";
 import { treeItemId } from "../../lib/treeNav";
 import type { ItemKind } from "../../types";
+import ColorDot from "../ui/ColorDot";
 import { EllipsisIcon, KindIcon } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
@@ -15,6 +17,8 @@ interface ItemRowProps {
   id: string;
   title: string;
   kind: ItemKind;
+  /** The colour dot before the title, when the note has one */
+  color: ColorKey | null;
   isSelected: boolean;
   isUnsaved: boolean;
   isRenaming: boolean;
@@ -33,6 +37,7 @@ function ItemRow({
   id,
   title,
   kind,
+  color,
   isSelected,
   isUnsaved,
   isRenaming,
@@ -72,6 +77,7 @@ function ItemRow({
       <span className="item-row__type-icon" aria-hidden="true">
         <KindIcon kind={kind} size={13} />
       </span>
+      {color && <ColorDot color={color} />}
       {isRenaming ? (
         <InlineInput
           initial={title}

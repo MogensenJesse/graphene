@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { compareNames } from "../../lib/utils";
 import type { Folder } from "../../types";
-import { folderChoiceEntries, revealEntries } from "./menuEntries";
+import { colorEntry, folderChoiceEntries, revealEntries } from "./menuEntries";
 
 const folder = (id: string, parentId: string | null = null): Folder => ({
   id,
@@ -70,6 +70,47 @@ describe("folderChoiceEntries", () => {
     for (const e of entries)
       if (typeof e === "object" && "onSelect" in e) e.onSelect();
     expect(picked).toEqual([null, "b"]);
+  });
+});
+
+describe("colorEntry", () => {
+  const rows = (current: Parameters<typeof colorEntry>[0]) => {
+    const entry = colorEntry(current, () => {});
+    if (typeof entry !== "object" || !("submenu" in entry)) throw new Error();
+    return entry.submenu.map((e) =>
+      typeof e === "object" && "onSelect" in e ? [e.label, e.checked] : e,
+    );
+  };
+
+  test("offers no colour and the six, with the one it has checked", () => {
+    expect(rows("blue")).toEqual([
+      ["No color", false],
+      ["Red", false],
+      ["Orange", false],
+      ["Yellow", false],
+      ["Green", false],
+      ["Blue", true],
+      ["Purple", false],
+    ]);
+    expect(rows(null)[0]).toEqual(["No color", true]);
+    expect(rows(undefined)[0]).toEqual(["No color", true]);
+  });
+
+  test("picking a row gives its colour, and no colour gives null", () => {
+    const picked: unknown[] = [];
+    const entry = colorEntry("red", (c) => picked.push(c));
+    if (typeof entry !== "object" || !("submenu" in entry)) throw new Error();
+    for (const row of entry.submenu)
+      if (typeof row === "object" && "onSelect" in row) row.onSelect();
+    expect(picked).toEqual([
+      null,
+      "red",
+      "orange",
+      "yellow",
+      "green",
+      "blue",
+      "purple",
+    ]);
   });
 });
 

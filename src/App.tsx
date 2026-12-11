@@ -28,6 +28,7 @@ import {
 } from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
 import {
+  colorEntry,
   folderChoiceEntries,
   revealEntries,
 } from "./components/sidebar/menuEntries";
@@ -84,6 +85,7 @@ import { useVaultRefresh } from "./hooks/useVaultRefresh";
 import { useVaults, type Vaults } from "./hooks/useVaults";
 import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
+import { noteColor, withColor } from "./lib/fileFormat";
 import { loadVault } from "./lib/itemFiles";
 import { leaveGate } from "./lib/leaveGate";
 import { doneLast, moveTaskItem, toggleTaskAt } from "./lib/markdownFormat";
@@ -97,7 +99,12 @@ import { restoreNotice } from "./lib/restoreNotice";
 import type { TaskFind } from "./lib/search";
 import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/syncMessages";
-import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
+import {
+  type ColorKey,
+  DEFAULT_LIST_ID,
+  orderedLists,
+  type Task,
+} from "./lib/taskStore";
 import { showWindow } from "./lib/windowShow";
 import type { Item, ItemKind } from "./types";
 
@@ -788,6 +795,12 @@ function MainApp({
     setMode("edit");
   });
 
+  // A note's colour is a line in its frontmatter (lib/fileFormat `noteColor`): changing it is an edit like any other, so it syncs
+  const handleColorItem = useStable((id: string, color: ColorKey | null) => {
+    const source = itemsRef.current.find((i) => i.id === id);
+    if (source) updateItem(id, { extra: withColor(source.extra, color) });
+  });
+
   const handleDuplicate = useStable((id: string) => {
     const copyOf = (source: Item) =>
       handleSelect(
@@ -835,6 +848,13 @@ function MainApp({
                 onPick: (id) => moveItem(selectedItem.id, id),
               }),
             },
+          ]
+        : []),
+      ...(selectedItem
+        ? [
+            colorEntry(noteColor(selectedItem), (color) =>
+              handleColorItem(selectedItem.id, color),
+            ),
           ]
         : []),
       {
@@ -887,6 +907,7 @@ function MainApp({
       syncedScope,
       openHistory,
       handleDuplicate,
+      handleColorItem,
       handleRevealItem,
       handleCopyItemPath,
       handleDelete,
@@ -1122,6 +1143,7 @@ function MainApp({
               onNew={handleNew}
               onEditItem={handleEditItem}
               onDuplicateItem={handleDuplicate}
+              onColorItem={handleColorItem}
               onDeleteItem={handleDelete}
               onRenameItem={handleRename}
               onRevealItem={handleRevealItem}

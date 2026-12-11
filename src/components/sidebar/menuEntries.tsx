@@ -1,8 +1,10 @@
 // Entries that more than one menu has, so each is written once.
 import type { ReactNode } from "react";
 import { IS_ANDROID } from "../../lib/platform";
+import { COLOR_KEYS, type ColorKey } from "../../lib/taskStore";
 import { flattenFolders } from "../../lib/utils";
 import type { Folder } from "../../types";
+import ColorDot from "../ui/ColorDot";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
   ClipboardIcon,
@@ -57,6 +59,39 @@ export function folderChoiceEntries({
         to(folder.id, folder.name, <FolderIcon size={14} />, depth),
       ),
   ];
+}
+
+const COLOR_LABEL: Record<ColorKey, string> = {
+  red: "Red",
+  orange: "Orange",
+  yellow: "Yellow",
+  green: "Green",
+  blue: "Blue",
+  purple: "Purple",
+};
+
+/** The "Color" submenu of a list or a note: no colour, then the six, the one it has now checked. */
+export function colorEntry(
+  current: ColorKey | null | undefined,
+  onPick: (color: ColorKey | null) => void,
+): MenuEntry {
+  return {
+    label: "Color",
+    icon: <ColorDot color={current} />,
+    submenu: [
+      {
+        label: "No color",
+        checked: !current,
+        onSelect: () => onPick(null),
+      },
+      ...COLOR_KEYS.map((key) => ({
+        label: COLOR_LABEL[key],
+        icon: <ColorDot color={key} />,
+        checked: current === key,
+        onSelect: () => onPick(key),
+      })),
+    ],
+  };
 }
 
 /** Show in Explorer and Copy path. Android keeps its notes in the app's own storage, which no file manager shows: no entries there. */

@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "vitest";
-import { isExtraLine, parseNoteFile, serializeItem } from "./fileFormat";
+import {
+  isExtraLine,
+  noteColor,
+  parseNoteFile,
+  serializeItem,
+  withColor,
+} from "./fileFormat";
 import { itemKind } from "./utils";
 
 const item = {
@@ -187,6 +193,46 @@ test("every fixture note parses to the expected values", () => {
       else assert.equal(parsed[key], want[key], want.path);
     }
   }
+});
+
+test("a note's colour is its color line: one of the six in any case, and anything else shows none", () => {
+  const colorOf = (...extra: string[]) => noteColor({ extra });
+  assert.equal(colorOf("color: red"), "red");
+  assert.equal(colorOf("tags: [a]", "Color:  Blue "), "blue");
+  assert.equal(colorOf("color: pink"), null);
+  assert.equal(colorOf("  color: red"), null); // nested under another key
+  assert.equal(colorOf("colors: red"), null);
+  assert.equal(noteColor({}), null);
+  assert.equal(colorOf("color: pink", "color: green"), "green"); // the first one it can show
+});
+
+test("withColor swaps the color line and keeps every other line as it is", () => {
+  assert.deepEqual(withColor(undefined, "red"), ["color: red"]);
+  assert.deepEqual(
+    withColor(["tags: [a]", "color: red", "  color: x"], "blue"),
+    ["tags: [a]", "  color: x", "color: blue"],
+  );
+  assert.deepEqual(withColor(["tags: [a]", "color: red"], null), ["tags: [a]"]);
+  // nothing left is no extra at all, as a file with none parses
+  assert.equal(withColor(["color: red"], null), undefined);
+  assert.equal(withColor(undefined, null), undefined);
+});
+
+test("a colour is written once, after the other lines, and read back from the file", () => {
+  const coloured = { ...item, extra: withColor(["tags: [a]"], "green") };
+  const text = serializeItem(coloured);
+  assert.match(text, /updatedAt: [^\n]+\ntags: \[a\]\ncolor: green\n---\n/);
+  const back = parseNoteFile(text.replace(/\n/g, "\r\n"));
+  assert.equal(noteColor(back), "green");
+  assert.deepEqual(back.extra, ["tags: [a]", "color: green"]);
+  // none is a file as it always was
+  const plain = {
+    ...item,
+    extra: withColor(coloured.extra, null)?.filter(
+      (l) => !l.startsWith("tags"),
+    ),
+  };
+  assert.equal(serializeItem(plain), serializeItem(item));
 });
 
 test("the fixture files that are no note have no id", () => {

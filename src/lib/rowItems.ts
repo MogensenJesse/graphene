@@ -2,15 +2,17 @@
 // A batch of note texts replaces every note it fills, though a row shows none of a text; without this each batch would render every
 // row again (8 long frames at 20k notes, 10 at 50k). With it the batch changes nothing the sidebar is given.
 import type { Folder, Item } from "../types";
+import { noteColor } from "./fileFormat";
 import { itemKind } from "./utils";
 
-/** Whether two copies of a note draw the same row and sort the same: title, folder, rank, edited date and kind. Its text does not count. */
+/** Whether two copies of a note draw the same row and sort the same: title, folder, rank, edited date, kind and colour. Its text does not count. */
 export const sameRow = (a: Item, b: Item): boolean =>
   a.title === b.title &&
   a.folderId === b.folderId &&
   a.order === b.order &&
   a.updatedAt === b.updatedAt &&
-  itemKind(a) === itemKind(b);
+  itemKind(a) === itemKind(b) &&
+  noteColor(a) === noteColor(b);
 
 /**
  * `next`, as the sidebar wants it: the very same array as `prev` when no note differs in what a row shows, and for each note that

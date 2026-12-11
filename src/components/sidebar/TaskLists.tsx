@@ -20,6 +20,7 @@ import {
   type TaskList,
 } from "../../lib/taskStore";
 import { shareOf, useShareMarks } from "../sharing/ShareContext";
+import ColorDot from "../ui/ColorDot";
 import ConfirmBar from "../ui/ConfirmBar";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
@@ -40,7 +41,6 @@ import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Tooltip from "../ui/Tooltip";
 import {
-  ColorDot,
   deleteListQuestion,
   deleteListWithUndo,
   listEntries,

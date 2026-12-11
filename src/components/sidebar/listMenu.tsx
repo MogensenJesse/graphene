@@ -3,8 +3,6 @@
 import type { TasksApi } from "../../hooks/useTasks";
 import { placeNear } from "../../lib/order";
 import {
-  COLOR_KEYS,
-  type ColorKey,
   DEFAULT_LIST_ID,
   openCount,
   sortedGroups,
@@ -23,19 +21,7 @@ import {
   TrashIcon,
   UsersIcon,
 } from "../ui/Icon";
-
-const COLOR_LABEL: Record<ColorKey, string> = {
-  red: "Red",
-  orange: "Orange",
-  yellow: "Yellow",
-  green: "Green",
-  blue: "Blue",
-  purple: "Purple",
-};
-
-export function ColorDot({ color }: { color?: ColorKey }) {
-  return <span className="task-dot" data-color={color} aria-hidden="true" />;
-}
+import { colorEntry } from "./menuEntries";
 
 /** Move up and Move down, for whoever cannot drag: one place over among the siblings, in the order shown. */
 export function shiftEntries(
@@ -92,23 +78,7 @@ export function listEntries(
           } satisfies MenuEntry,
         ]
       : []),
-    {
-      label: "Color",
-      icon: <ColorDot color={list.color} />,
-      submenu: [
-        {
-          label: "No color",
-          checked: !list.color,
-          onSelect: () => api.updateList(list.id, { color: null }),
-        },
-        ...COLOR_KEYS.map((key) => ({
-          label: COLOR_LABEL[key],
-          icon: <ColorDot color={key} />,
-          checked: list.color === key,
-          onSelect: () => api.updateList(list.id, { color: key }),
-        })),
-      ],
-    },
+    colorEntry(list.color, (color) => api.updateList(list.id, { color })),
     ...shiftEntries(
       sortedLists(api.index, list.groupId ?? null),
       list.id,

@@ -23,6 +23,7 @@ import type { Vaults } from "../../hooks/useVaults";
 import { VaultPathContext } from "../../lib/attachmentStore";
 import { firstCodeBlock } from "../../lib/codeBlocks";
 import type { DragStore } from "../../lib/dragStore";
+import { noteColor } from "../../lib/fileFormat";
 import { namesUnder, validateFolderName } from "../../lib/folderName";
 import { folderChain } from "../../lib/folderOps";
 import {
@@ -44,6 +45,7 @@ import {
   type SortedRows,
   sortRows,
 } from "../../lib/rowItems";
+import type { ColorKey } from "../../lib/taskStore";
 import {
   type TreeKey,
   type TreeMove,
@@ -81,7 +83,7 @@ import Segmented from "../ui/Segmented";
 import Tooltip from "../ui/Tooltip";
 import FolderRow from "./FolderRow";
 import ItemRow from "./ItemRow";
-import { folderChoiceEntries, revealEntries } from "./menuEntries";
+import { colorEntry, folderChoiceEntries, revealEntries } from "./menuEntries";
 import { NEW_KINDS, newItemEntries } from "./newKinds";
 import SearchNavItem from "./SearchNavItem";
 import SidebarHeader from "./SidebarHeader";
@@ -157,6 +159,8 @@ interface SidebarProps {
   onNew: (kind: ItemKind, folderId?: string | null) => void;
   onEditItem: (id: string) => void;
   onDuplicateItem: (id: string) => void;
+  // A note's colour (null: none), kept in its file
+  onColorItem: (id: string, color: ColorKey | null) => void;
   onDeleteItem: (id: string) => void;
   onRenameItem: (id: string, title: string) => void;
   onRevealItem: (item: Item) => void;
@@ -319,6 +323,7 @@ function Sidebar({
   onNew,
   onEditItem,
   onDuplicateItem,
+  onColorItem,
   onDeleteItem,
   onRenameItem,
   onRevealItem,
@@ -685,6 +690,7 @@ function Sidebar({
         disabled: item.id === editingItemId,
         onSelect: () => setRenamingItemId(item.id),
       },
+      colorEntry(noteColor(item), (color) => onColorItem(item.id, color)),
       {
         label: "Duplicate",
         icon: <CopyIcon size={14} />,
@@ -964,6 +970,7 @@ function Sidebar({
                     id={item.id}
                     title={item.title}
                     kind={itemKind(item)}
+                    color={noteColor(item)}
                     isSelected={selectedId === item.id}
                     isUnsaved={unsavedItemId === item.id}
                     isRenaming={renamingItemId === item.id}

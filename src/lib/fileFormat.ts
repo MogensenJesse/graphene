@@ -1,4 +1,5 @@
 import type { Item } from "../types";
+import { COLOR_KEYS, type ColorKey } from "./taskStore";
 
 // Items — YAML frontmatter + markdown body, always stored as .md
 
@@ -22,6 +23,33 @@ export function isExtraLine(line: string): boolean {
     return false;
   const colon = line.indexOf(":");
   return colon < 1 || !KNOWN_KEYS.has(line.slice(0, colon).trim());
+}
+
+// A note's colour is one frontmatter line, `color: red`. It is none of Graphene's own keys, so it travels in `Item.extra` like
+// any other line: the scan, the sync payload and the MCP server keep it, and an older build writes it back as it is.
+const COLOR_LINE = /^color\s*:\s*(.*?)\s*$/i;
+
+/** The colour a note's `color:` line names, when it is one of the six; any other value is not shown (and not touched). */
+export function noteColor(item: Pick<Item, "extra">): ColorKey | null {
+  for (const line of item.extra ?? []) {
+    const value = COLOR_LINE.exec(line)?.[1].toLowerCase();
+    const key = COLOR_KEYS.find((k) => k === value);
+    if (key) return key;
+  }
+  return null;
+}
+
+/**
+ * `extra` with its `color:` lines replaced by the one for `color` (none for null): the other lines stay as they are, and a nested
+ * line (`  color: x` under another key) is not a colour line. Undefined when nothing is left, as a parsed file has it.
+ */
+export function withColor(
+  extra: string[] | undefined,
+  color: ColorKey | null,
+): string[] | undefined {
+  const rest = (extra ?? []).filter((line) => !COLOR_LINE.test(line));
+  const lines = color ? [...rest, `color: ${color}`] : rest;
+  return lines.length ? lines : undefined;
 }
 
 /**

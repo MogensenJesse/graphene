@@ -8,6 +8,7 @@ import {
 import { useDragValue } from "../../hooks/useDragToFolder";
 import { VaultPathContext } from "../../lib/attachmentStore";
 import type { DragStore } from "../../lib/dragStore";
+import { noteColor } from "../../lib/fileFormat";
 import { namesUnder, validateFolderName } from "../../lib/folderName";
 import { isInside } from "../../lib/folderOps";
 import { perfRender } from "../../lib/perf";
@@ -447,6 +448,7 @@ function FolderRow({
                 id={item.id}
                 title={item.title}
                 kind={itemKind(item)}
+                color={noteColor(item)}
                 isSelected={selectedId === item.id}
                 isUnsaved={unsavedItemId === item.id}
                 isRenaming={renamingItemId === item.id}

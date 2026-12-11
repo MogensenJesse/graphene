@@ -7,6 +7,7 @@ import {
   useFindState,
   useSearchMark,
 } from "../../hooks/useFind";
+import { noteColor } from "../../lib/fileFormat";
 import { doneLast } from "../../lib/markdownFormat";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
@@ -225,6 +226,7 @@ function NoteDetail({
         folders={folders}
         folderId={note.folderId}
         onFolderChange={(folderId) => onMove(note.id, folderId)}
+        color={noteColor(note)}
         actions={
           <ItemActions
             itemId={note.id}

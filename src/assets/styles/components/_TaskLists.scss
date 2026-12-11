@@ -1,8 +1,8 @@
 // The Tasks tab of the sidebar. Groups reuse .folder-row (see _FolderRow.scss), the list rows are lighter.
 @use '../base/mixins' as mixins;
 
-// The colour dot of a list; no colour is a quiet grey
-.task-dot {
+// The colour dot of a list or a note (ui/ColorDot); no colour is a quiet grey
+.color-dot {
   flex-shrink: 0;
   width: 8px;
   height: 8px;

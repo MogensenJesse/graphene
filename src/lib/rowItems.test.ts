@@ -31,6 +31,9 @@ test("a note's text is not part of what a row shows, but its title, folder, rank
     sameRow(note("a"), note("a", { updatedAt: "2026-02-01T00:00:00.000Z" })),
     false,
   );
+  // a colour is drawn in the row; another line of the frontmatter is not
+  assert.equal(sameRow(note("a"), note("a", { extra: ["color: red"] })), false);
+  assert.equal(sameRow(note("a"), note("a", { extra: ["tags: [x]"] })), true);
   // typing a fence at the start turns a note into code: its icon changes
   assert.equal(sameRow(note("a"), note("a", { body: "```js\n```" })), false);
 });
