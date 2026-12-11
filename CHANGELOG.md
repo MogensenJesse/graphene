@@ -3,11 +3,11 @@
 ## Unreleased
 
 ### New
-- **Crash log:** Graphene writes errors it did not expect, freezes and runs that ended without closing to a file; **Settings, About, Show crash log** opens it, so you can send it with a bug report
-- **Search:** `type:list` finds task lists, which come before the notes and tasks that fit as well; a search that finds nothing says why when a `type:` is empty or misspelled, and `Type:Task` works with capitals
+- **Crash log:** unexpected errors, freezes and runs that ended without closing are written to a file; **Settings, About, Show crash log** opens it, so you can send it with a bug report
+- **Search:** `type:list` finds task lists, and a search that finds nothing says why when the `type:` is empty or misspelled
 
 ### Changed
-- **Shared notes:** two people who edit different words of the same paragraph keep both edits instead of getting a "(conflict copy)". A change that comes in while you type in the note is merged into your text, and **Keep mine** / **Load theirs** only appears when you both changed the same words
+- **Shared notes:** edits to different words of one paragraph both stay, and a change that arrives while you type is merged into your text. **Keep mine** / **Load theirs** only shows when you both changed the same words
 - **Labels:** buttons and menu entries in Settings and for vaults no longer end in "…"
 
 ### Fixes
