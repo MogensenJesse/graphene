@@ -58,6 +58,14 @@
     color: var(--color-text-tertiary);
   }
 
+  // The addresses invited before, under the invitation field
+  &__past {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
   // What leaves the share, under the lists and above the footer of the dialog
   &__foot {
     flex-shrink: 0;

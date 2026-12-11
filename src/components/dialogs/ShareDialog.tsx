@@ -1,7 +1,13 @@
 // "Share…" of a folder or a task list: what sharing means and how to start it; for a share, who is in it (the owner invites and
 // removes), what was deleted in it and can be had back, what happened in it lately, and the way out (leave, stop, or keep it as a
 // copy of one's own here). Everything the server says goes through `explain`, which has a sentence for each refusal.
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useBack } from "../../hooks/useBack";
 import { ago } from "../../lib/relativeTime";
 import { api } from "../../lib/sync/account";
@@ -11,6 +17,11 @@ import type {
   DeletedDoc,
   Members,
 } from "../../lib/sync/neonApi";
+import {
+  pastRecipients,
+  rememberedRecipients,
+  rememberRecipient,
+} from "../../lib/sync/recipients";
 import { syncVaultNow } from "../../lib/sync/service";
 import {
   detachShare,
@@ -127,10 +138,13 @@ type Tab = "people" | "trash" | "activity";
 function ManageShare({
   vaultPath,
   share,
+  shares,
   onGone,
 }: {
   vaultPath: string;
   share: ShareInfo;
+  /** Every share of this vault: the invitation field offers the people invited to the ones this account owns. */
+  shares: readonly ShareInfo[];
   /** The share is not this device's any more (left, stopped, kept as a copy): the dialog has nothing more to show. */
   onGone: () => void;
 }) {
@@ -172,7 +186,9 @@ function ManageShare({
             { value: "activity", label: "Activity" },
           ]}
         />
-        {tab === "people" && <People share={share} owner={owner} />}
+        {tab === "people" && (
+          <People share={share} shares={shares} owner={owner} />
+        )}
         {tab === "trash" && (
           <Deleted vaultPath={vaultPath} share={share} owner={owner} />
         )}
@@ -257,7 +273,15 @@ function ManageShare({
   );
 }
 
-function People({ share, owner }: { share: ShareInfo; owner: boolean }) {
+function People({
+  share,
+  shares,
+  owner,
+}: {
+  share: ShareInfo;
+  shares: readonly ShareInfo[];
+  owner: boolean;
+}) {
   const [members, setMembers] = useState<Members | null>(null);
   const [email, setEmail] = useState("");
   const [told, setTold] = useState<string | null>(null);
@@ -275,10 +299,42 @@ function People({ share, owner }: { share: ShareInfo; owner: boolean }) {
     void load();
   }, [load]);
 
+  // The people invited before: those of the shares this account owns (the server shows addresses only to an owner), fetched
+  // once, and the ones remembered on this device (see lib/sync/recipients)
+  const ownScopes = shares
+    .filter((s) => s.role === "owner")
+    .map((s) => s.scope)
+    .join(",");
+  const [others, setOthers] = useState<Members[]>([]);
+  useEffect(() => {
+    if (!owner || !ownScopes) return;
+    let cancelled = false;
+    void Promise.allSettled(
+      ownScopes.split(",").map((scope) => api().listMembers(scope)),
+    ).then((results) => {
+      if (!cancelled)
+        setOthers(
+          results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
+        );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [owner, ownScopes]);
+  const past = useMemo(() => {
+    if (!members) return [];
+    const inShare = [
+      ...members.members.map((m) => m.email ?? ""),
+      ...members.invites.map((i) => i.email),
+    ];
+    return pastRecipients(others, rememberedRecipients(), inShare);
+  }, [others, members]);
+
   const invite = () =>
     run(async () => {
       const address = email.trim();
       const { mailed } = await inviteByEmail(share.scope, address);
+      rememberRecipient(address);
       setEmail("");
       setTold(
         mailed
@@ -376,6 +432,22 @@ function People({ share, owner }: { share: ShareInfo; owner: boolean }) {
             Invite
           </Button>
         </form>
+      )}
+      {owner && past.length > 0 && (
+        <div className="share-dialog__past">
+          <span className="settings__muted">Shared with before:</span>
+          {past.map((address) => (
+            <Button
+              key={address}
+              variant="link"
+              size="sm"
+              disabled={busy}
+              onClick={() => setEmail(address)}
+            >
+              {address}
+            </Button>
+          ))}
+        </div>
       )}
       {told && <p className="settings__muted">{told}</p>}
       {error && (
@@ -549,7 +621,12 @@ function ShareDialog({ vaultPath, target, shares, onClose }: ShareDialogProps) {
         </h2>
       </header>
       {share ? (
-        <ManageShare vaultPath={vaultPath} share={share} onGone={onClose} />
+        <ManageShare
+          vaultPath={vaultPath}
+          share={share}
+          shares={shares}
+          onGone={onClose}
+        />
       ) : (
         <StartSharing vaultPath={vaultPath} target={target} />
       )}
