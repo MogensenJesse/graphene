@@ -6,7 +6,14 @@
 //   - the pointer goes to whoever follows it (the ghost), straight onto its element, never through React.
 
 // Notes and tasks (and to-do lists) land next to any peer or as a whole on a container; folders and groups only among their siblings
-export type DragKind = "item" | "folder" | "task" | "taskList" | "taskGroup";
+// A checklist item of a note in the read view lands only among the items of its own checklist (`parent` is where that starts)
+export type DragKind =
+  | "item"
+  | "folder"
+  | "task"
+  | "taskList"
+  | "taskGroup"
+  | "checkItem";
 
 /** What is dragged. A folder (or group) can only be put among its siblings: those whose parent id is `parent` ("" for the root). */
 export interface DragSource {

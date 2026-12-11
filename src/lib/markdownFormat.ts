@@ -435,15 +435,8 @@ export function toggleTaskAt(body: string, offset: number): string | null {
 // A task line: its indent, and whether its box is ticked
 const TASK_LINE = /^([ \t]*)(?:[*+-]|\d{1,9}[.)])[ \t]+\[([ xX])\]/;
 
-/**
- * The checklist that the task line at `at` is in, with its ticked items moved below the open ones: the whole new text, or
- * null when that changes nothing (or `at` is not on a task line, or is inside a code fence). The checklist is the run of task
- * lines at the indent of that line, each with the deeper lines under it, so a sub-list moves with its item and a sub-list
- * is ordered on its own; a blank line or any other line at that indent ends the run. Items keep their order among the open
- * ones and among the ticked ones, and every line keeps its own line ending. Numbers are not renumbered.
- */
-export function doneLast(value: string, at: number): string | null {
-  if (at < 0 || at >= value.length || findFenceAt(value, at)) return null;
+/** The text as lines that keep their own endings, and where each starts. */
+function splitLines(value: string): { lines: string[]; starts: number[] } {
   const lines = value.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const starts: number[] = [];
   let pos = 0;
@@ -451,8 +444,33 @@ export function doneLast(value: string, at: number): string | null {
     starts.push(pos);
     pos += line.length;
   }
-  let k = 0;
-  while (k + 1 < lines.length && starts[k + 1] <= at) k++;
+  return { lines, starts };
+}
+
+/** The index of the line that holds the character at `at`. */
+function lineAt(starts: number[], at: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid] <= at) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** One checklist: lines `s` to `e`, cut into items (a task line and the deeper lines under it), each with whether it is ticked. */
+interface TaskRun {
+  s: number;
+  e: number;
+  items: { first: number; last: number; done: boolean }[];
+}
+
+/**
+ * The checklist the task line `k` is in: the run of task lines at its indent, each with the deeper lines under it; a blank line or
+ * any other line at that indent (or less) ends the run. Null when line `k` is not a task.
+ */
+function taskRun(lines: string[], k: number): TaskRun | null {
   const here = TASK_LINE.exec(lines[k]);
   if (!here) return null;
   const level = here[1].length;
@@ -470,25 +488,103 @@ export function doneLast(value: string, at: number): string | null {
   )
     e++;
 
-  const items: { text: string; done: boolean }[] = [];
+  const items: TaskRun["items"] = [];
   for (let i = s; i <= e; i++) {
     const m = sibling(lines[i]) ? TASK_LINE.exec(lines[i]) : null;
-    if (m) items.push({ text: lines[i], done: m[2] !== " " });
-    else items[items.length - 1].text += lines[i];
+    if (m) items.push({ first: i, last: i, done: m[2] !== " " });
+    else items[items.length - 1].last = i;
   }
-  const ordered = [
-    ...items.filter((item) => !item.done),
-    ...items.filter((item) => item.done),
-  ];
-  if (ordered.every((item, i) => item === items[i])) return null;
+  return { s, e, items };
+}
 
+/** The text with the items of `run` in the order `order` (item numbers); every line keeps its own ending. */
+function reorder(
+  value: string,
+  { lines, starts }: { lines: string[]; starts: number[] },
+  run: TaskRun,
+  order: number[],
+): string {
+  const texts = run.items.map((it) =>
+    lines.slice(it.first, it.last + 1).join(""),
+  );
   // The last line of the text has no line ending: the item that was last needs one where it goes, and the new last one gives its up
-  const noEnding = !lines[e].endsWith("\n");
+  const noEnding = !lines[run.e].endsWith("\n");
   if (noEnding)
-    items[items.length - 1].text += lines[s].endsWith("\r\n") ? "\r\n" : "\n";
-  let text = ordered.map((item) => item.text).join("");
+    texts[texts.length - 1] += lines[run.s].endsWith("\r\n") ? "\r\n" : "\n";
+  let text = order.map((i) => texts[i]).join("");
   if (noEnding) text = text.replace(/\r?\n$/, "");
   return (
-    value.slice(0, starts[s]) + text + value.slice(starts[e] + lines[e].length)
+    value.slice(0, starts[run.s]) +
+    text +
+    value.slice(starts[run.e] + lines[run.e].length)
   );
+}
+
+/**
+ * The checklist that the task line at `at` is in, with its ticked items moved below the open ones: the whole new text, or
+ * null when that changes nothing (or `at` is not on a task line, or is inside a code fence). The checklist is the run of task
+ * lines at the indent of that line, each with the deeper lines under it, so a sub-list moves with its item and a sub-list
+ * is ordered on its own; a blank line or any other line at that indent ends the run. Items keep their order among the open
+ * ones and among the ticked ones, and every line keeps its own line ending. Numbers are not renumbered.
+ */
+export function doneLast(value: string, at: number): string | null {
+  if (at < 0 || at >= value.length || findFenceAt(value, at)) return null;
+  const parts = splitLines(value);
+  const run = taskRun(parts.lines, lineAt(parts.starts, at));
+  if (!run) return null;
+  const all = run.items.map((_, i) => i);
+  const order = [
+    ...all.filter((i) => !run.items[i].done),
+    ...all.filter((i) => run.items[i].done),
+  ];
+  if (order.every((n, i) => n === i)) return null;
+  return reorder(value, parts, run, order);
+}
+
+/**
+ * The item of a checklist whose line holds `from` moved before the item whose line holds `to` (after it when `after`), with
+ * the deeper lines under it. The two must be items of the same checklist (the run `doneLast` works on) and outside code fences.
+ * The whole new text, or null when they are not, or the item would stay where it is. Every line keeps its own line ending.
+ */
+export function moveTaskItem(
+  value: string,
+  from: number,
+  to: number,
+  after: boolean,
+): string | null {
+  const ok = (at: number) =>
+    at >= 0 && at < value.length && !findFenceAt(value, at);
+  if (!ok(from) || !ok(to)) return null;
+  const parts = splitLines(value);
+  const kFrom = lineAt(parts.starts, from);
+  const run = taskRun(parts.lines, kFrom);
+  if (!run) return null;
+  const a = run.items.findIndex((it) => it.first === kFrom);
+  const b = run.items.findIndex((it) => it.first === lineAt(parts.starts, to));
+  if (a < 0 || b < 0 || a === b) return null;
+  const order = run.items.map((_, i) => i).filter((i) => i !== a);
+  order.splice(order.indexOf(b) + (after ? 1 : 0), 0, a);
+  if (order.every((n, i) => n === i)) return null;
+  return reorder(value, parts, run, order);
+}
+
+/**
+ * For the rendered items of a note's checklists: where the checklist that holds the task line at `at` starts (the offset of its
+ * first line), so items that can trade places (`moveTaskItem`) share one number. Null when `at` is on no task. The text is cut
+ * into lines on the first call, and each checklist is worked out once.
+ */
+export function taskRunner(value: string): (at: number) => number | null {
+  let parts: ReturnType<typeof splitLines> | null = null;
+  const known = new Map<number, number | null>(); // by line
+  return (at) => {
+    parts ??= splitLines(value);
+    const k = lineAt(parts.starts, at);
+    if (!known.has(k)) {
+      const run = taskRun(parts.lines, k);
+      if (run)
+        for (const it of run.items) known.set(it.first, parts.starts[run.s]);
+      else known.set(k, null);
+    }
+    return known.get(k) ?? null;
+  };
 }

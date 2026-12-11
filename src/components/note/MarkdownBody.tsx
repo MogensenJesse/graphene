@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import { REHYPE_PLUGINS, REMARK_PLUGINS } from "../../lib/markdown";
+import { taskRunner } from "../../lib/markdownFormat";
 import {
   NOTE_COMPONENTS,
   type TaskActions,
@@ -14,12 +15,24 @@ interface MarkdownBodyProps {
   body: string;
   /** Tick or untick the checkbox whose marker starts at `offset` in the note's text */
   onToggleTask: (id: string, offset: number) => void;
+  /** The grip of a checklist item was pressed: starts its drag (see NoteDetail) */
+  onDragItem?: TaskActions["drag"];
 }
 
-function MarkdownBody({ noteId, body, onToggleTask }: MarkdownBodyProps) {
+function MarkdownBody({
+  noteId,
+  body,
+  onToggleTask,
+  onDragItem,
+}: MarkdownBodyProps) {
+  const runOf = useMemo(() => taskRunner(body), [body]);
   const taskActions = useMemo<TaskActions>(
-    () => ({ toggle: (offset) => onToggleTask(noteId, offset) }),
-    [noteId, onToggleTask],
+    () => ({
+      toggle: (offset) => onToggleTask(noteId, offset),
+      runOf,
+      drag: onDragItem,
+    }),
+    [noteId, onToggleTask, runOf, onDragItem],
   );
   return (
     <TaskActionsContext.Provider value={taskActions}>

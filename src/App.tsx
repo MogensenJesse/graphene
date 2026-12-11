@@ -86,7 +86,7 @@ import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import { loadVault } from "./lib/itemFiles";
 import { leaveGate } from "./lib/leaveGate";
-import { doneLast, toggleTaskAt } from "./lib/markdownFormat";
+import { doneLast, moveTaskItem, toggleTaskAt } from "./lib/markdownFormat";
 import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
@@ -767,6 +767,15 @@ function MainApp({
     if (body) updateItem(id, { body });
   });
 
+  // A checklist item dragged to a new place among its checklist's items: the offsets are checked against the current text, like a tick's
+  const handleMoveChecklistItem = useStable(
+    (id: string, from: number, to: number, after: boolean) => {
+      const item = itemsRef.current.find((i) => i.id === id);
+      const body = item && moveTaskItem(item.body, from, to, after);
+      if (body) updateItem(id, { body });
+    },
+  );
+
   // Open an item straight in the editor (sidebar menu). The editor may already be open on
   // something else, so bump the key to remount it on this item.
   const handleEditItem = useStable((id: string) => {
@@ -972,6 +981,7 @@ function MainApp({
           onMove={moveItem}
           onToggleTask={handleToggleTask}
           onSortChecklist={handleSortChecklist}
+          onMoveChecklistItem={handleMoveChecklistItem}
           findSignal={findSignal}
           searchMark={searchMark?.id === selectedItem.id ? searchMark : null}
           deleteKeyEnabled

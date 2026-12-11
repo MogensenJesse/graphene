@@ -5,7 +5,9 @@ import {
   continueList,
   doneLast,
   formatText,
+  moveTaskItem,
   shiftListIndent,
+  taskRunner,
   toggleTaskAt,
 } from "./markdownFormat";
 
@@ -287,6 +289,77 @@ test("doneLast puts the ticked items of a checklist below the open ones", () => 
   assert.equal(doneLast("- [x] a", 99), null);
   const fence = "`".repeat(3);
   assert.equal(doneLast(`${fence}\n- [x] a\n- [ ] b\n${fence}`, 8), null);
+});
+
+test("moveTaskItem moves an item, with its sub-items, among the items of its checklist", () => {
+  const list = "- [ ] a\n- [x] b\n- [ ] c\n- [ ] d";
+  const at = (s: string) => list.indexOf(s);
+  const move = (from: string, to: string, after: boolean) =>
+    moveTaskItem(list, at(from), at(to), after);
+  assert.equal(move("a", "c", false), "- [x] b\n- [ ] a\n- [ ] c\n- [ ] d");
+  assert.equal(move("a", "c", true), "- [x] b\n- [ ] c\n- [ ] a\n- [ ] d");
+  assert.equal(move("d", "a", false), "- [ ] d\n- [ ] a\n- [x] b\n- [ ] c");
+  assert.equal(move("a", "d", true), "- [x] b\n- [ ] c\n- [ ] d\n- [ ] a");
+  // where it already is: onto itself, right before the next one, right after the one before
+  assert.equal(move("b", "b", true), null);
+  assert.equal(move("b", "c", false), null);
+  assert.equal(move("b", "a", true), null);
+  // the text around the list stays
+  const around = `intro\n${list}\n\nafter`;
+  assert.equal(
+    moveTaskItem(around, around.indexOf("a"), around.indexOf("d"), true),
+    "intro\n- [x] b\n- [ ] c\n- [ ] d\n- [ ] a\n\nafter",
+  );
+
+  // an item takes its sub-items along, and a sub-list trades places on its own
+  const nested = "- [ ] a\n  - [ ] a1\n  - [ ] a2\n- [ ] b";
+  assert.equal(
+    moveTaskItem(nested, 0, nested.indexOf("b"), true),
+    "- [ ] b\n- [ ] a\n  - [ ] a1\n  - [ ] a2",
+  );
+  assert.equal(
+    moveTaskItem(nested, nested.indexOf("a2"), nested.indexOf("a1"), false),
+    "- [ ] a\n  - [ ] a2\n  - [ ] a1\n- [ ] b",
+  );
+  // two checklists are not one: a sub-item cannot go among its parent's siblings, nor over a blank line
+  assert.equal(
+    moveTaskItem(nested, nested.indexOf("a1"), nested.indexOf("b"), true),
+    null,
+  );
+  const cut = "- [ ] a\n\n- [ ] b";
+  assert.equal(moveTaskItem(cut, 0, cut.indexOf("b"), true), null);
+
+  // every line keeps its own ending, with or without one at the very end
+  assert.equal(
+    moveTaskItem("- [ ] a\r\n- [ ] b", 0, 11, true),
+    "- [ ] b\r\n- [ ] a",
+  );
+  assert.equal(
+    moveTaskItem("- [ ] a\n- [ ] b\n", 0, 9, true),
+    "- [ ] b\n- [ ] a\n",
+  );
+  // not a task, out of range, inside a code fence
+  assert.equal(moveTaskItem("hello\n- [ ] a\n- [ ] b", 0, 9, true), null);
+  assert.equal(moveTaskItem(list, 0, 999, true), null);
+  assert.equal(moveTaskItem(list, -1, 0, true), null);
+  const fence = "`".repeat(3);
+  assert.equal(
+    moveTaskItem(`${fence}\n- [ ] a\n- [ ] b\n${fence}`, 8, 16, true),
+    null,
+  );
+});
+
+test("taskRunner tells which items are one checklist", () => {
+  const text = "intro\n- [ ] a\n  - [ ] a1\n  - [ ] a2\n- [x] b\n\n- [ ] c\n";
+  const run = taskRunner(text);
+  const at = (s: string) => text.indexOf(s);
+  assert.equal(run(at("- [ ] a\n")), 6); // the first line after "intro"
+  assert.equal(run(at("b")), 6); // the same checklist
+  assert.equal(run(at("a1")), at("  - [ ] a1")); // a sub-list is its own
+  assert.equal(run(at("a2")), at("  - [ ] a1"));
+  assert.equal(run(at("c")), at("- [ ] c")); // a blank line cut it
+  assert.equal(run(0), null); // plain text
+  assert.equal(taskRunner("")(0), null);
 });
 
 test("the task button and ul format toggle between each other", () => {

@@ -17,8 +17,9 @@ import {
 } from "../lib/dragStore";
 import { useLatest } from "./useLatest";
 
-const siblingsOnly = (kind: DragKind) =>
-  kind === "folder" || kind === "taskGroup";
+// A folder or group is judged by its header; a checklist item by its own box. All three land only among their siblings
+const byHeader = (kind: DragKind) => kind === "folder" || kind === "taskGroup";
+const siblingsOnly = (kind: DragKind) => byHeader(kind) || kind === "checkItem";
 
 /** A row the dragged one would land next to: before it, or after it when `after`. */
 export interface NearRow {
@@ -71,7 +72,7 @@ function locate(
       el.dataset.sortKind === source.kind &&
       (!siblingsOnly(source.kind) || el.dataset.sortParent === source.parent)
     ) {
-      const row = siblingsOnly(source.kind) ? (el.firstElementChild ?? el) : el;
+      const row = byHeader(source.kind) ? (el.firstElementChild ?? el) : el;
       const r = row.getBoundingClientRect();
       near = { id, after: y > r.top + r.height / 2 };
       mark = el;

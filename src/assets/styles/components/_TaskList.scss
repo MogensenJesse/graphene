@@ -18,6 +18,33 @@ $done: 'li.task-list-item:has(> input:checked, > p > input:checked)';
     position: relative;
   }
 
+  // The grip that moves a checklist item (drag it among the items of its checklist): in the left margin, shown on hover, always on a touch
+  // screen. It carries no text, so selecting the note's words never takes it.
+  .task-grip {
+    position: absolute;
+    left: -26px;
+    top: 0.15em;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 1.6em;
+    color: var(--color-text-tertiary);
+    cursor: grab;
+    opacity: 0;
+    user-select: none;
+  }
+
+  li.task-list-item:hover > .task-grip,
+  .task-grip:focus-visible {
+    opacity: 1;
+  }
+
+  @media (pointer: coarse) {
+    .task-grip {
+      opacity: 0.55;
+    }
+  }
+
   #{$done} {
     color: var(--color-text-tertiary);
   }

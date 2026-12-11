@@ -7,6 +7,7 @@
 - **Sharing:** the invitation field lists the people you invited before, so one click fills in their address
 - **Search:** a note opened from a result has the words you searched for painted until you click or type
 - **Search:** a task opened from a result has the searched word selected in its title, note or step (on a computer)
+- **Checklists:** drag an item by the grip at its left to move it within its list, with its sub-items, in the reading view
 - **Checklists:** right-click an item and pick **Move done items to the bottom** to put its list in order, in the reading view and in the editor
 
 ## v2.1.1

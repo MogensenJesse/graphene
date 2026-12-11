@@ -1,5 +1,6 @@
-import { lazy, memo, Suspense, useEffect, useRef } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef } from "react";
 import { useClipboard } from "../../hooks/useClipboard";
+import { useDragToFolder } from "../../hooks/useDragToFolder";
 import {
   type SearchMark,
   useDomFind,
@@ -13,6 +14,7 @@ import type { Folder, Item } from "../../types";
 import ColumnResizer from "../ui/ColumnResizer";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
+import DragGhost from "../ui/DragGhost";
 import {
   ClipboardCopyIcon,
   ClipboardIcon,
@@ -23,6 +25,7 @@ import {
 import FindBar from "./FindBar";
 import ItemActions from "./ItemActions";
 import ItemHeader from "./ItemHeader";
+import type { TaskActions } from "./MarkdownTasks";
 import WordCount from "./WordCount";
 
 // The Markdown renderer is a script of its own, so it is not in the first one. Its import starts as soon as this module loads, while
@@ -43,6 +46,13 @@ interface NoteDetailProps {
   onToggleTask: (id: string, offset: number) => void;
   // Move the ticked items of the checklist that has an item starting at `offset` below the open ones
   onSortChecklist: (id: string, offset: number) => void;
+  // Move the checklist item that starts at `from` before the item that starts at `to` (after it when `after`)
+  onMoveChecklistItem: (
+    id: string,
+    from: number,
+    to: number,
+    after: boolean,
+  ) => void;
   // Goes up on each Ctrl+F; the find bar opens when it changes
   findSignal: number;
   // The word a search result was found by, painted in the text until the next click or key press
@@ -62,6 +72,7 @@ function NoteDetail({
   onMove,
   onToggleTask,
   onSortChecklist,
+  onMoveChecklistItem,
   findSignal,
   searchMark,
   deleteKeyEnabled,
@@ -78,6 +89,27 @@ function NoteDetail({
   const { copy } = useClipboard();
 
   const noteId = note.id;
+
+  // A checklist item is dragged by its grip, and lands among the items of its own checklist (the rows carry data-sort-*)
+  const { drag, startDrag } = useDragToFolder((source, _target, near) => {
+    if (source.kind === "checkItem" && near)
+      onMoveChecklistItem(
+        noteId,
+        Number(source.id),
+        Number(near.id),
+        near.after,
+      );
+  });
+  const dragItem = useCallback<NonNullable<TaskActions["drag"]>>(
+    (e, item) =>
+      startDrag(e, {
+        kind: "checkItem",
+        id: String(item.offset),
+        label: item.label,
+        parent: String(item.run),
+      }),
+    [startDrag],
+  );
 
   // What a right-click offers wherever it lands in the note
   const noteEntries: MenuEntry[] = [
@@ -219,6 +251,7 @@ function NoteDetail({
                 noteId={noteId}
                 body={note.body}
                 onToggleTask={onToggleTask}
+                onDragItem={dragItem}
               />
             </Suspense>
           </div>
@@ -230,6 +263,7 @@ function NoteDetail({
       <div className="note-detail__footer">
         <WordCount body={note.body} updatedAt={note.updatedAt} />
       </div>
+      <DragGhost drag={drag} />
     </div>
   );
 }

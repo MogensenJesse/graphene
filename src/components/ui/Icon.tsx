@@ -479,6 +479,20 @@ export function KindIcon({ kind, size }: IconProps & { kind: ItemKind }) {
   return <NoteIcon size={size} />;
 }
 
+// lucide: grip-vertical
+export function GripVerticalIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="9" cy="12" r="1" />
+      <circle cx="9" cy="5" r="1" />
+      <circle cx="9" cy="19" r="1" />
+      <circle cx="15" cy="12" r="1" />
+      <circle cx="15" cy="5" r="1" />
+      <circle cx="15" cy="19" r="1" />
+    </Svg>
+  );
+}
+
 // lucide: list-checks
 export function ListChecksIcon(props: IconProps) {
   return (
