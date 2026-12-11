@@ -167,3 +167,63 @@ test("a payload that is not a note is left to this device", () => {
   });
   assert.equal(parseNotePayload("not json"), null);
 });
+
+test("text: different words of one line merge, the same word is a clash", () => {
+  const base = "intro\nThe quick brown fox jumps over the lazy dog\noutro";
+  const line = (s: string) => `intro\n${s}\noutro`;
+  // two people edit different words of one paragraph: both edits stay
+  assert.equal(
+    mergeText(
+      base,
+      line("The quick red fox jumps over the lazy dog"),
+      line("The quick brown fox jumps over the sleepy dog"),
+    ),
+    line("The quick red fox jumps over the sleepy dog"),
+  );
+  // an insert at the start and one at the end
+  assert.equal(mergeText("a b c", "a X b c", "a b c Y"), "a X b c Y");
+  // spacing is merged as well
+  assert.equal(mergeText("a b c", "a  b c", "a b C"), "a  b C");
+  // the same word changed to two different things is still a clash, so is a line one side deleted and the other edited
+  assert.equal(
+    mergeText(
+      base,
+      line("The quick red fox jumps over the lazy dog"),
+      line("The quick green fox jumps over the lazy dog"),
+    ),
+    null,
+  );
+  assert.equal(mergeText("a\nb c\nd", "a\nd", "a\nb X\nd"), null);
+  // edits on neighbouring lines that clash by line (they overlap) still merge word by word
+  assert.equal(
+    mergeText(
+      "one\ntwo three\nfour",
+      "ONE\ntwo THREE\nfour",
+      "one\nTWO three\nFOUR",
+    ),
+    "ONE\nTWO THREE\nFOUR",
+  );
+  // a paragraph too long to diff word by word is a clash, as before
+  const long = Array.from({ length: 6000 }, (_, i) => `w${i}`).join(" ");
+  assert.equal(
+    mergeText(long, long.replace("w1 ", "X "), long.replace("w5000 ", "Y ")),
+    null,
+  );
+});
+
+test("a note whose paragraph both devices edited keeps both edits and makes no copy", () => {
+  const note = (body: string) => ({
+    title: "Plan",
+    folderId: null,
+    body,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const { merged, copy } = mergeNote(
+    note("We meet on Monday at noon"),
+    note("We meet on Tuesday at noon"),
+    note("We meet on Monday at one"),
+  );
+  assert.equal(merged.body, "We meet on Tuesday at one");
+  assert.equal(copy, null);
+});

@@ -18,7 +18,7 @@ import type { AddItemFields } from "../../hooks/useItems";
 import { replaceText, useMarkdownFormat } from "../../hooks/useMarkdownFormat";
 import { autosaveDelay } from "../../lib/autosave";
 import { findFenceAt, gutterNumbers, setFenceLang } from "../../lib/codeBlocks";
-import { leaveAction } from "../../lib/editConflict";
+import { leaveAction, mapCaret, mergeEdit } from "../../lib/editConflict";
 import {
   activeFormats,
   continueList,
@@ -87,11 +87,13 @@ interface NoteEditorProps {
   insertImagesRef: React.RefObject<((files: string[]) => void) | null>;
   // Duplicate, reveal and move to trash for the open item (off for a draft that is not saved yet)
   moreEntries: MenuEntry[];
-  // The file of this note was changed outside Graphene while there is typing here that is not saved (lib/editConflict): the bar asks,
-  // and nothing is saved until it is answered. Keep mine: the parent forgets their version and this saves the editor's text over the
-  // file. onTakeTheirs: the parent adopts their version and reopens the editor on it; with `copy` (a flush while the question is open)
-  // the editor's text is first saved as a copy note, so neither version is lost
-  conflict: boolean;
+  // The file of this note was changed outside Graphene (a sync, another program) while there is typing here that is not saved
+  // (lib/editConflict): `theirs` is its version. The editor first merges it with the typing (mergeEdit) and carries on; only when
+  // the two changed the same words, or the title or folder differently, the bar asks, and nothing is saved until it is answered.
+  // Keep mine: the parent forgets their version and this saves the editor's text over the file. onTakeTheirs: the parent adopts
+  // their version and reopens the editor on it; with `copy` (a flush while the question is open) the editor's text is first saved
+  // as a copy note, so neither version is lost
+  theirs: Item | null;
   onKeepMine: () => void;
   onTakeTheirs: (copy: AddItemFields | null) => void;
 }
@@ -110,11 +112,12 @@ function NoteEditor({
   findSignal,
   insertImagesRef,
   moreEntries,
-  conflict,
+  theirs,
   onKeepMine,
   onTakeTheirs,
 }: NoteEditorProps) {
   perfRender("NoteEditor");
+  const conflict = theirs !== null;
   const seedBody = newKind === "code" ? CODE_SEED : "";
   const [title, setTitle] = useState(initialItem?.title ?? "");
   const [body, setBody] = useState(initialItem?.body ?? seedBody);
@@ -278,6 +281,33 @@ function NoteEditor({
     onKeepMine();
     save();
   };
+
+  // Their version came in while there is typing here: when the two changed different things the result is both. It goes into
+  // the textarea as an edit, so Ctrl+Z still walks back to the typing alone, and the next autosave saves it over the file; the bar
+  // shows only when they cannot be merged. The editor's state is read through a ref: this runs when their version or the note in
+  // memory changes, not on every key
+  const typed = useRef({ title, body, folderId });
+  typed.current = { title, body, folderId };
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!theirs || !initialItem || !el) return;
+    const merged = mergeEdit(initialItem, typed.current, theirs);
+    if (!merged) return;
+    if (merged.body !== el.value) {
+      const focused = document.activeElement;
+      replaceText(el, {
+        value: merged.body,
+        ss: mapCaret(el.value, merged.body, el.selectionStart),
+        se: mapCaret(el.value, merged.body, el.selectionEnd),
+      });
+      if (focused instanceof HTMLElement && focused !== el) focused.focus();
+      // The browser did not take the edit: set the text the other way, which forgets the undo history but never the text
+      if (el.value !== merged.body) setBody(merged.body);
+    }
+    setTitle(merged.title);
+    setFolderId(merged.folderId);
+    onKeepMine(); // their version is the note from here on; the merged text is what the next save puts over it
+  }, [theirs, initialItem, onKeepMine]);
 
   // The Android Back key does what Done does: back to the read view. A new draft with no note to go back to has no Done, so Back
   // leaves the app from there

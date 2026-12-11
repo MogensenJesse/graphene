@@ -978,7 +978,11 @@ function MainApp({
         findSignal={findSignal}
         insertImagesRef={insertImagesRef}
         moreEntries={moreEntries}
-        conflict={conflict !== null && conflict.id === selectedItem?.id}
+        theirs={
+          conflict !== null && conflict.id === selectedItem?.id
+            ? conflict
+            : null
+        }
         onKeepMine={handleKeepMine}
         onTakeTheirs={handleTakeTheirs}
       />

@@ -1,7 +1,8 @@
 // Three-way merges: what both devices changed since the revision they last had in common (`base`), without any clock. Pure.
 //   - A field changed on one side is taken; changed on both, the local one wins (the device being used), except `updatedAt`, the later.
 //   - Records with ids (tasks, steps, lists, groups, folders) merge one by one; one removed on either side stays removed (delete wins).
-//   - Note text merges by line; when both sides changed the same lines the local text is kept and the other side's becomes a copy.
+//   - Note text merges by line, and by word inside the lines both sides changed; when both changed the same words the local text
+//     is kept and the other side's becomes a copy.
 import { diff3Merge } from "node-diff3";
 import {
   type NotePayload,
@@ -72,7 +73,28 @@ export function mergeById<T extends Rec>(
 /** Lines past this are not merged (a diff of two huge texts is slow): the clash becomes a copy. */
 const MAX_MERGE_LINES = 20000;
 
-/** The text merged, or null when both sides changed the same lines (or there is no base to compare with). */
+/** Words past this in one clashing hunk are not merged either (a diff of two huge paragraphs is slow). */
+const MAX_MERGE_WORDS = 5000;
+
+/**
+ * One hunk of lines that both sides changed, merged again by words (the words and the white space between them, so spacing
+ * is merged too): two people editing different words of one paragraph both keep their edit. Null when they changed the same
+ * words, or when the hunk is too big to diff.
+ */
+function mergeWords(a: string[], o: string[], b: string[]): string[] | null {
+  const [wa, wo, wb] = [a, o, b].map((lines) =>
+    lines.join("\n").split(/(\s+)/),
+  );
+  if (Math.max(wa.length, wo.length, wb.length) > MAX_MERGE_WORDS) return null;
+  const parts = diff3Merge(wa, wo, wb, { excludeFalseConflicts: true });
+  if (parts.some((p) => p.conflict)) return null;
+  return parts
+    .flatMap((p) => p.ok ?? [])
+    .join("")
+    .split("\n");
+}
+
+/** The text merged, or null when both sides changed the same words (or there is no base to compare with). */
 export function mergeText(
   base: string | null,
   local: string,
@@ -86,9 +108,15 @@ export function mergeText(
   if (base === null) return null;
   const [a, o, b] = [local, base, remote].map((t) => t.split("\n"));
   if (Math.max(a.length, o.length, b.length) > MAX_MERGE_LINES) return null;
-  const parts = diff3Merge(a, o, b, { excludeFalseConflicts: true });
-  if (parts.some((p) => p.conflict)) return null;
-  return parts.flatMap((p) => p.ok ?? []).join("\n");
+  const merged: string[][] = [];
+  for (const p of diff3Merge(a, o, b, { excludeFalseConflicts: true })) {
+    const lines =
+      p.ok ??
+      (p.conflict && mergeWords(p.conflict.a, p.conflict.o, p.conflict.b));
+    if (!lines) return null;
+    merged.push(lines);
+  }
+  return merged.flat().join("\n");
 }
 
 const COPY_SUFFIX = " (conflict copy)";
