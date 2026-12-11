@@ -14,6 +14,7 @@ import type { TasksApi } from "../../hooks/useTasks";
 import { addDays } from "../../lib/calendar";
 import { placeNear } from "../../lib/order";
 import { perfRender } from "../../lib/perf";
+import type { TaskFind } from "../../lib/search";
 import { longDay } from "../../lib/taskDates";
 import {
   compareTasks,
@@ -61,6 +62,8 @@ interface TasksPaneProps {
   api: TasksApi;
   openTaskId: string | null;
   onOpenTask: (id: string | null) => void;
+  /** Where a search result found its word in a task: the details select it when that task opens. */
+  taskFind: (TaskFind & { taskId: string }) | null;
   /** A task was deleted here: the app offers the Undo. */
   onTaskDeleted: (listId: string, task: Task) => void;
   /** Another view: the one a deleted list gives way to (what its heading's menu does, as the sidebar's row does). */
@@ -101,6 +104,7 @@ function TasksPane({
   api,
   openTaskId,
   onOpenTask,
+  taskFind,
   onTaskDeleted,
   onSelectView,
   onListDeleted,
@@ -536,6 +540,7 @@ function TasksPane({
             lists={lists}
             api={api}
             focusTitle={!!openPlaced && focusDetail}
+            find={taskFind?.taskId === shown.task.id ? taskFind : null}
             onClose={() => onOpenTask(null)}
             onDelete={() => remove(shown)}
           />

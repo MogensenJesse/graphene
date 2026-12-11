@@ -94,6 +94,7 @@ import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
 import { readPref, writePref } from "./lib/prefs";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
+import type { TaskFind } from "./lib/search";
 import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/syncMessages";
 import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
@@ -250,6 +251,10 @@ function MainApp({
   // The word a search result was found by, for the note it opened: NoteDetail paints it
   const [searchMark, setSearchMark] = useState<
     (SearchMark & { id: string }) | null
+  >(null);
+  // The same for a task a result opened: its details select the word in the field it was found in
+  const [taskFind, setTaskFind] = useState<
+    (TaskFind & { taskId: string }) | null
   >(null);
   const [mode, setMode] = useState<Mode>("new");
 
@@ -912,6 +917,7 @@ function MainApp({
           api={tasksApi}
           openTaskId={openTaskId}
           onOpenTask={setOpenTaskId}
+          taskFind={taskFind}
           onTaskDeleted={handleTaskDeleted}
           onSelectView={handleSelectTaskView}
           onListDeleted={showUndo}
@@ -1194,8 +1200,9 @@ function MainApp({
                 setSearchMark(text ? { id, text } : null);
                 handlePick(id); // a phone: the note is a screen above the list
               }}
-              onOpenTask={(listId, taskId) => {
+              onOpenTask={(listId, taskId, find) => {
                 setSearchOpen(false);
+                setTaskFind(find ? { ...find, taskId } : null);
                 closeFloating();
                 handleTab("tasks");
                 setTaskView(listId);

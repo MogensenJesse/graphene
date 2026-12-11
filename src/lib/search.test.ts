@@ -174,6 +174,42 @@ test("searchTasks and the operators that tell tasks from notes", () => {
   assert.equal(searchItems(notes, "-type:task").length, 1);
 });
 
+test("a task hit names the field and the word to select when it is opened", () => {
+  const at = "2026-06-01T10:00:00.000Z";
+  const entry = (
+    id: string,
+    title: string,
+    note: string | undefined,
+    steps: string[] = [],
+  ) => ({
+    listId: "l",
+    listName: "Home",
+    task: {
+      ...makeTask({ id, title, note, now: at }),
+      steps: steps.map((s, i) => ({ id: `s${i}`, title: s, done: false })),
+    },
+  });
+  const entries = [
+    entry("a", "Buy milk", undefined),
+    entry("b", "Call the plumber", "about the leak"),
+    entry("c", "Plan trip", undefined, ["book flights", "pack bags"]),
+  ];
+  const find = (q: string) => searchTasks(entries, q)[0]?.find ?? null;
+
+  assert.deepEqual(find("milk"), { text: "milk", field: "title" });
+  assert.deepEqual(find("leak"), { text: "leak", field: "note" });
+  assert.deepEqual(find("bags"), { text: "bags", field: { step: "s1" } });
+  // the title is looked in first, and a word is the plain one: operators and a "-word" are not
+  assert.deepEqual(find("plumber -milk in:home"), {
+    text: "plumber",
+    field: "title",
+  });
+  assert.equal(find("type:task"), null);
+  // letters scattered over the title find the task but give no word to select
+  assert.equal(searchTasks(entries, "bml")[0]?.entry.task.id, "a");
+  assert.equal(find("bml"), null);
+});
+
 test("notes whose text has not been read are found by title and kind, and by text once it is in", () => {
   const note = (
     id: string,

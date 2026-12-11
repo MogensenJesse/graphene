@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";
+import { useTaskFind } from "../../hooks/useFind";
 import { usePhone } from "../../hooks/usePhone";
 import type { TasksApi } from "../../hooks/useTasks";
+import type { TaskFind } from "../../lib/search";
 import { dueLabel } from "../../lib/taskDates";
 import type { Step, Task, TaskList } from "../../lib/taskStore";
 import { isTextField } from "../../lib/textMenu";
@@ -33,6 +35,8 @@ interface TaskDetailProps {
   api: TasksApi;
   /** The task was opened from the keyboard: its title takes the focus. */
   focusTitle: boolean;
+  /** A search result opened it: the word to select, and the field it is in. */
+  find: TaskFind | null;
   onClose: () => void;
   onDelete: () => void;
 }
@@ -60,6 +64,7 @@ function StepLine({ step, onDone, onRename, onRemove }: StepLineProps) {
         type="text"
         defaultValue={step.title}
         aria-label="Step"
+        data-step={step.id}
         onBlur={(e) => {
           const title = e.currentTarget.value.trim();
           if (title && title !== step.title) onRename(title);
@@ -151,9 +156,12 @@ function TaskDetail({
   lists,
   api,
   focusTitle,
+  find,
   onClose,
   onDelete,
 }: TaskDetailProps) {
+  const root = useRef<HTMLElement>(null);
+  useTaskFind(root, find);
   // A phone: the pane is a screen above the tasks, and its way out is the back arrow every screen has, not the side pane's "›"
   const phone = usePhone();
   const [step, setStep] = useState("");
@@ -185,6 +193,7 @@ function TaskDetail({
 
   return (
     <aside
+      ref={root}
       className="task-detail"
       aria-label="Task details"
       onKeyDown={(e) => {

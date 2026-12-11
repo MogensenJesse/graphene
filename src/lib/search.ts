@@ -307,16 +307,43 @@ export interface TaskEntry {
   task: Task;
 }
 
+/** The field of a task a word was found in. */
+export type TaskField = "title" | "note" | { step: string };
+
+/** What to select when a task is opened from a result: the plain word and the field it is in. */
+export interface TaskFind {
+  text: string;
+  field: TaskField;
+}
+
 export interface TaskHit {
   entry: TaskEntry;
   score: number;
   titleMarks: number[];
   snippet: Snippet | null;
+  /** Null when no plain word is in a field (a match by letters scattered over the title, or by the operators alone). */
+  find: TaskFind | null;
 }
 
 // What a task's "text" is: its note, then its steps
 const taskText = (task: Task) =>
   [task.note ?? "", ...task.steps.map((s) => s.title)].join("\n");
+
+/** The first of a task's title, note and steps (in that order) that holds a plain search word, with the word. */
+function taskFind(terms: Term[], task: Task): TaskFind | null {
+  const words = terms.filter((t) => t.key === null && !t.neg);
+  const fields: [TaskField, string][] = [
+    ["title", task.title],
+    ["note", task.note ?? ""],
+    ...task.steps.map((s): [TaskField, string] => [{ step: s.id }, s.title]),
+  ];
+  for (const [field, text] of fields) {
+    const lower = text.toLowerCase();
+    const word = words.find((w) => lower.includes(w.value));
+    if (word) return { text: word.value, field };
+  }
+  return null;
+}
 
 /** Tasks that fit the query, as notes do: the title, the note and the steps are searched; `in:` is the list's name. */
 export function searchTasks(
@@ -335,6 +362,7 @@ export function searchTasks(
       entry,
       score,
       ...highlights(terms, doc, taskText(entry.task)),
+      find: taskFind(terms, entry.task),
     }),
   );
 }

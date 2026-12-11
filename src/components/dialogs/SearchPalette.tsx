@@ -17,6 +17,7 @@ import {
   searchLists,
   searchTasks,
   type TaskEntry,
+  type TaskFind,
   type TaskHit,
 } from "../../lib/search";
 import { dueLabel } from "../../lib/taskDates";
@@ -47,7 +48,7 @@ interface SearchPaletteProps {
   indexing?: boolean;
   /** `mark` is the word to paint in the note's text (null when the match was only in the title). */
   onOpen: (id: string, mark: string | null) => void;
-  onOpenTask: (listId: string, taskId: string) => void;
+  onOpenTask: (listId: string, taskId: string, find: TaskFind | null) => void;
   onOpenList: (listId: string) => void;
   onClose: () => void;
 }
@@ -162,7 +163,7 @@ function SearchPalette({
     r.kind === "note"
       ? onOpen(r.id, r.hit.mark)
       : r.kind === "task"
-        ? onOpenTask(r.hit.entry.listId, r.id)
+        ? onOpenTask(r.hit.entry.listId, r.id, r.hit.find)
         : onOpenList(r.id);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

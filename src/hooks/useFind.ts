@@ -5,6 +5,8 @@ import {
   useRef,
   useState,
 } from "react";
+import type { TaskFind } from "../lib/search";
+import { usePhone } from "./usePhone";
 
 // Find in note (Ctrl+F). The read view paints its matches with the CSS Custom Highlight API, which
 // leaves React's DOM alone; the editor selects the current match in its textarea.
@@ -173,6 +175,57 @@ export function useSearchMark(
       clear?.();
     };
   }, [rootRef, mark, enabled]);
+}
+
+// A find object is applied once: opening the same task again by hand does not select the word again
+const taskFound = new WeakSet<TaskFind>();
+
+/**
+ * A task opened from a search result: focuses the field the word was found in and selects it. The first letter typed then goes
+ * after the word instead of replacing it; a click or leaving the field ends that. Not on a phone: the focus would raise the keyboard.
+ */
+export function useTaskFind(
+  rootRef: RefObject<HTMLElement | null>,
+  find: TaskFind | null,
+): void {
+  const phone = usePhone();
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !find || phone || taskFound.has(find)) return;
+    const f = find.field;
+    const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      f === "title"
+        ? ".task-detail__title"
+        : f === "note"
+          ? ".task-detail__note"
+          : `[data-step="${CSS.escape(f.step)}"]`,
+    );
+    const at = field ? field.value.toLowerCase().indexOf(find.text) : -1;
+    if (!field || at < 0) return;
+    taskFound.add(find);
+    const end = at + find.text.length;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(at, end);
+    if (field instanceof HTMLTextAreaElement) scrollToOffset(field, at);
+    field.scrollIntoView({ block: "nearest" });
+    const onKey = (e: Event) => {
+      if (!(e instanceof KeyboardEvent)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ([...e.key].length !== 1 && e.key !== "Enter" && e.key !== "Process")
+        return;
+      field.setSelectionRange(end, end);
+      off();
+    };
+    const off = () => {
+      field.removeEventListener("keydown", onKey);
+      field.removeEventListener("pointerdown", off);
+      field.removeEventListener("blur", off);
+    };
+    field.addEventListener("keydown", onKey);
+    field.addEventListener("pointerdown", off);
+    field.addEventListener("blur", off);
+    return off;
+  }, [rootRef, find, phone]);
 }
 
 /** Scrolls a textarea so the text at `offset` is in view. A hidden copy of the text measures where that is. */
