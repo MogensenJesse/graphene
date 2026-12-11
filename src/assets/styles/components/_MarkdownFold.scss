@@ -1,0 +1,63 @@
+// Folding a note's sections in the reading view (components/note/MarkdownFolds): a chevron in the left margin of each heading that has
+// something under it. It shows on hover, always while the section is folded, and always on a touch screen.
+
+.note-detail__markdown {
+  .md-heading {
+    position: relative;
+  }
+
+  .md-fold {
+    position: absolute;
+    left: -26px;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-sm);
+    background: none;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    opacity: 0;
+
+    svg {
+      transition: rotate 0.12s;
+    }
+
+    &[aria-expanded='false'] {
+      opacity: 1;
+
+      svg {
+        rotate: -90deg;
+      }
+    }
+
+    &:focus-visible {
+      opacity: 1;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-text-primary);
+      }
+    }
+  }
+
+  .md-heading:hover > .md-fold {
+    opacity: 1;
+  }
+
+  @media (pointer: coarse) {
+    .md-fold {
+      opacity: 0.55;
+    }
+  }
+
+  // A folded section shows its heading only
+  .md-section[data-folded] > .md-section__body {
+    display: none;
+  }
+}

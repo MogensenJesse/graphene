@@ -7,13 +7,19 @@ import CodeBlock from "../components/note/CodeBlock";
 import { useClipboard } from "../hooks/useClipboard";
 import { openLink } from "./openLink";
 import rehypeCodeLines from "./rehypeCodeLines";
+import rehypeSections from "./rehypeSections";
 
 // No `as const` — it makes the array readonly and triggers TS4104 on remarkPlugins
 export const REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 
 // Colours fenced code by its language tag (```js), untagged or unknown tags stay plain, then puts each line in a span for
-// the line numbers (rehypeCodeLines).
-export const REHYPE_PLUGINS = [rehypeHighlight, rehypeCodeLines];
+// the line numbers (rehypeCodeLines), and last wraps each heading with what is under it in a section the reading view can fold
+// (rehypeSections).
+export const REHYPE_PLUGINS = [
+  rehypeHighlight,
+  rehypeCodeLines,
+  rehypeSections,
+];
 
 // The <code> inside <pre> carries the fence's language as the class "language-js"
 function languageOf(children: ReactNode): string {

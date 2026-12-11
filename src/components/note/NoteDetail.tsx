@@ -28,6 +28,9 @@ import ItemHeader from "./ItemHeader";
 import type { TaskActions } from "./MarkdownTasks";
 import WordCount from "./WordCount";
 
+// The search results whose note has been shown all open already (see `shown` in NoteDetail)
+const foldsHandled = new WeakSet<SearchMark>();
+
 // The Markdown renderer is a script of its own, so it is not in the first one. Its import starts as soon as this module loads, while
 // the vault is still being read, so it is there by the time a note opens; if it is not, the text (inside the fade-in below) appears
 // the moment it arrives.
@@ -89,6 +92,16 @@ function NoteDetail({
   const { copy } = useClipboard();
 
   const noteId = note.id;
+
+  // A note that a search result opened, or that the find bar is used in, shows every section open until another note is shown:
+  // a match is never hidden in a fold, and the folds do not close under the reader
+  const shown = useRef({ id: noteId, all: false });
+  if (shown.current.id !== noteId) shown.current = { id: noteId, all: false };
+  if (find.open || (searchMark && !foldsHandled.has(searchMark)))
+    shown.current.all = true;
+  useEffect(() => {
+    if (searchMark) foldsHandled.add(searchMark);
+  }, [searchMark]);
 
   // A checklist item is dragged by its grip, and lands among the items of its own checklist (the rows carry data-sort-*)
   const { drag, startDrag } = useDragToFolder((source, _target, near) => {
@@ -252,6 +265,7 @@ function NoteDetail({
                 body={note.body}
                 onToggleTask={onToggleTask}
                 onDragItem={dragItem}
+                unfoldAll={shown.current.all}
               />
             </Suspense>
           </div>

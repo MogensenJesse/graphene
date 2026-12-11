@@ -8,6 +8,7 @@ import type { Components, ExtraProps } from "react-markdown";
 import { MARKDOWN_COMPONENTS } from "../../lib/markdown";
 import Checkbox from "../ui/Checkbox";
 import { GripVerticalIcon } from "../ui/Icon";
+import { FoldHeading, FoldSection } from "./MarkdownFolds";
 import VaultImage from "./VaultImage";
 
 /** What the checkboxes of a rendered note can do. */
@@ -121,4 +122,12 @@ export const NOTE_COMPONENTS: Components = {
   li: TaskItem,
   input: TaskInput,
   img: VaultImage,
+  // The headings that have something under them fold (rehypeSections wraps them; see MarkdownFolds)
+  section: FoldSection,
+  h1: FoldHeading,
+  h2: FoldHeading,
+  h3: FoldHeading,
+  h4: FoldHeading,
+  h5: FoldHeading,
+  h6: FoldHeading,
 };

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import { REHYPE_PLUGINS, REMARK_PLUGINS } from "../../lib/markdown";
 import { taskRunner } from "../../lib/markdownFormat";
+import { FoldContext, useFolds } from "./MarkdownFolds";
 import {
   NOTE_COMPONENTS,
   type TaskActions,
@@ -17,6 +18,8 @@ interface MarkdownBodyProps {
   onToggleTask: (id: string, offset: number) => void;
   /** The grip of a checklist item was pressed: starts its drag (see NoteDetail) */
   onDragItem?: TaskActions["drag"];
+  /** Every section is shown, the folds as they were kept (see NoteDetail) */
+  unfoldAll: boolean;
 }
 
 function MarkdownBody({
@@ -24,7 +27,9 @@ function MarkdownBody({
   body,
   onToggleTask,
   onDragItem,
+  unfoldAll,
 }: MarkdownBodyProps) {
+  const folds = useFolds(noteId, unfoldAll);
   const runOf = useMemo(() => taskRunner(body), [body]);
   const taskActions = useMemo<TaskActions>(
     () => ({
@@ -35,15 +40,17 @@ function MarkdownBody({
     [noteId, onToggleTask, runOf, onDragItem],
   );
   return (
-    <TaskActionsContext.Provider value={taskActions}>
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS}
-        components={NOTE_COMPONENTS}
-      >
-        {body}
-      </ReactMarkdown>
-    </TaskActionsContext.Provider>
+    <FoldContext.Provider value={folds}>
+      <TaskActionsContext.Provider value={taskActions}>
+        <ReactMarkdown
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={REHYPE_PLUGINS}
+          components={NOTE_COMPONENTS}
+        >
+          {body}
+        </ReactMarkdown>
+      </TaskActionsContext.Provider>
+    </FoldContext.Provider>
   );
 }
 
