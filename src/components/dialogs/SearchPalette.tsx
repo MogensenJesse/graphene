@@ -9,8 +9,12 @@ import {
 import {
   type Hit,
   holdSearchCache,
+  type ListEntry,
+  type ListHit,
+  noResultsMessage,
   releaseSearchCache,
   searchItems,
+  searchLists,
   searchTasks,
   type TaskEntry,
   type TaskHit,
@@ -19,7 +23,13 @@ import { dueLabel } from "../../lib/taskDates";
 import { localDate } from "../../lib/taskStore";
 import { formatDate, getFolderPath, itemKind } from "../../lib/utils";
 import type { Folder, Item } from "../../types";
-import { CircleCheckIcon, KindIcon, SearchIcon, XIcon } from "../ui/Icon";
+import {
+  CircleCheckIcon,
+  KindIcon,
+  ListIcon,
+  SearchIcon,
+  XIcon,
+} from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import Modal from "../ui/Modal";
 import Tooltip from "../ui/Tooltip";
@@ -31,17 +41,21 @@ interface SearchPaletteProps {
   folders: Folder[];
   /** Every task with its list, searched together with the notes. */
   tasks: TaskEntry[];
+  /** Every task list, found by its name. */
+  lists: ListEntry[];
   /** The texts of the notes are still being read: title matches are complete, text matches fill in as they arrive. */
   indexing?: boolean;
   onOpen: (id: string) => void;
   onOpenTask: (listId: string, taskId: string) => void;
+  onOpenList: (listId: string) => void;
   onClose: () => void;
 }
 
-/** A note or a task, as one row of the results. */
+/** A note, a task or a task list, as one row of the results. */
 type Result =
   | { kind: "note"; id: string; updatedAt: string; hit: Hit }
-  | { kind: "task"; id: string; updatedAt: string; hit: TaskHit };
+  | { kind: "task"; id: string; updatedAt: string; hit: TaskHit }
+  | { kind: "list"; id: string; updatedAt: string; hit: ListHit };
 
 const noteResult = (hit: Hit): Result => ({
   kind: "note",
@@ -53,6 +67,13 @@ const taskResult = (hit: TaskHit): Result => ({
   kind: "task",
   id: hit.entry.task.id,
   updatedAt: hit.entry.task.updatedAt,
+  hit,
+});
+// A list has no date: it ranks by its score, which is one above an equal note or task
+const listResult = (hit: ListHit): Result => ({
+  kind: "list",
+  id: hit.entry.id,
+  updatedAt: "",
   hit,
 });
 const byRecent = (a: Result, b: Result) =>
@@ -75,14 +96,17 @@ function Marked({ text, marks }: { text: string; marks: number[] }) {
 
 // Ctrl+K palette: recent items while empty, live results while typing.
 // Words and "phrases" must all match; in:folder, type:task and -exclude narrow it (see lib/search).
-// Tasks are marked with a check icon and a "Task" tag, and show their list and due date.
+// Tasks are marked with a check icon and a "Task" tag, and show their list and due date. A task list shows its group
+// with a list icon and a "List" tag, and opens in the Tasks tab; with no query the lists are left out (they have no date).
 function SearchPalette({
   items,
   folders,
   tasks,
+  lists,
   indexing = false,
   onOpen,
   onOpenTask,
+  onOpenList,
   onClose,
 }: SearchPaletteProps) {
   const [query, setQuery] = useState("");
@@ -102,6 +126,7 @@ function SearchPalette({
       return [
         ...searchItems(items, deferred).map(noteResult),
         ...searchTasks(tasks, deferred).map(taskResult),
+        ...searchLists(lists, deferred).map(listResult),
       ].sort((a, b) => b.hit.score - a.hit.score || byRecent(a, b));
     // No query: the newest few of each kind, taken in one pass (the search itself lists newest first when it has no terms),
     // then merged, so a vault of thousands of notes is not sorted whole
@@ -111,7 +136,7 @@ function SearchPalette({
     ]
       .sort(byRecent)
       .slice(0, RECENT_COUNT);
-  }, [items, tasks, deferred]);
+  }, [items, tasks, lists, deferred]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -133,7 +158,11 @@ function SearchPalette({
     );
 
   const open = (r: Result) =>
-    r.kind === "note" ? onOpen(r.id) : onOpenTask(r.hit.entry.listId, r.id);
+    r.kind === "note"
+      ? onOpen(r.id)
+      : r.kind === "task"
+        ? onOpenTask(r.hit.entry.listId, r.id)
+        : onOpenList(r.id);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -167,7 +196,7 @@ function SearchPalette({
             activeResult ? `search-palette-${activeResult.id}` : undefined
           }
           aria-label="Search notes and tasks"
-          placeholder="Search notes and tasks. Try in:folder  type:task  -word  “a phrase”"
+          placeholder="Search notes and tasks. Try in:folder  type:task  type:list  -word  “a phrase”"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -191,9 +220,9 @@ function SearchPalette({
 
       {results.length === 0 ? (
         <p className="search-palette__empty">
-          {items.length === 0 && tasks.length === 0
+          {items.length === 0 && tasks.length === 0 && lists.length === 0
             ? "Nothing here yet"
-            : "No results"}
+            : noResultsMessage(deferred)}
         </p>
       ) : (
         <div
@@ -205,9 +234,14 @@ function SearchPalette({
         >
           {results.map((r, i) => {
             const isTask = r.kind === "task";
-            const title = isTask ? r.hit.entry.task.title : r.hit.item.title;
+            const title =
+              r.kind === "note"
+                ? r.hit.item.title
+                : r.kind === "task"
+                  ? r.hit.entry.task.title
+                  : r.hit.entry.name;
             const { titleMarks, snippet } = r.hit;
-            const done = isTask && r.hit.entry.task.done;
+            const done = r.kind === "task" && r.hit.entry.task.done;
             return (
               <div
                 key={r.id}
@@ -225,8 +259,10 @@ function SearchPalette({
                 <span className="search-palette__icon" aria-hidden="true">
                   {r.kind === "note" ? (
                     <KindIcon kind={itemKind(r.hit.item)} size={16} />
-                  ) : (
+                  ) : r.kind === "task" ? (
                     <CircleCheckIcon size={16} />
+                  ) : (
+                    <ListIcon size={16} />
                   )}
                 </span>
                 <div className="search-palette__text">
@@ -238,20 +274,24 @@ function SearchPalette({
                         "Untitled"
                       )}
                     </span>
-                    {isTask && (
-                      <span className="search-palette__tag">Task</span>
+                    {r.kind !== "note" && (
+                      <span className="search-palette__tag">
+                        {isTask ? "Task" : "List"}
+                      </span>
                     )}
                     <span className="search-palette__path">
                       {r.kind === "note"
                         ? getFolderPath(folders, r.hit.item.folderId).join(
                             " / ",
                           )
-                        : r.hit.entry.listName}
+                        : r.kind === "task"
+                          ? r.hit.entry.listName
+                          : r.hit.entry.groupName}
                     </span>
                     <span className="search-palette__date">
                       {r.kind === "note"
                         ? formatDate(r.hit.item.updatedAt)
-                        : r.hit.entry.task.due
+                        : r.kind === "task" && r.hit.entry.task.due
                           ? dueLabel(r.hit.entry.task.due, today)
                           : ""}
                     </span>

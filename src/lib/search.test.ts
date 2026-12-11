@@ -3,9 +3,11 @@ import { test, vi } from "vitest";
 import {
   fuzzyMatch,
   holdSearchCache,
+  noResultsMessage,
   parseQuery,
   releaseSearchCache,
   searchItems,
+  searchLists,
   searchTasks,
 } from "./search";
 import { makeTask } from "./taskStore";
@@ -386,4 +388,69 @@ test("the lower-cased copies are kept while a search is open and dropped a while
     String.prototype.toLowerCase = orig;
     holdSearchCache();
   }
+});
+
+test("search finds task lists by name and ranks them first", () => {
+  const lists = [
+    { id: "l1", name: "Groceries", groupName: "Home" },
+    { id: "l2", name: "Work", groupName: "" },
+    { id: "l3", name: "Gardening", groupName: "Home" },
+  ];
+  const ids = (q: string) => searchLists(lists, q).map((h) => h.entry.id);
+  assert.deepEqual(ids("groc"), ["l1"]);
+  assert.deepEqual(ids("type:list"), ["l1", "l2", "l3"]); // list order when nothing else ranks them
+  assert.deepEqual(ids("type:lists work"), ["l2"]);
+  assert.deepEqual(ids("Type:TaskList garden"), ["l3"]); // the operator and the word ignore case
+  assert.deepEqual(ids("in:home"), ["l1", "l3"]); // in: is the group's name
+  assert.deepEqual(ids("type:task"), []); // a list is not a task
+  assert.deepEqual(ids("-type:list"), []);
+  assert.deepEqual(ids("-groc"), ["l2", "l3"]);
+  assert.equal(searchLists(lists, "groc")[0].titleMarks.length > 0, true);
+
+  // one more than a note or task that fits as well
+  const now = "2026-01-01T00:00:00.000Z";
+  const task = makeTask({ id: "t", title: "Work", now });
+  const taskHit = searchTasks(
+    [{ listId: "l2", listName: "Work", task }],
+    "work",
+  );
+  assert.equal(searchLists(lists, "work")[0].score, taskHit[0].score + 1);
+
+  // type: finds a task list only, and a list never answers type:note
+  assert.equal(searchItems([], "type:list").length, 0);
+  assert.equal(
+    searchTasks([{ listId: "l2", listName: "Work", task }], "type:list").length,
+    0,
+  );
+});
+
+test("operator names ignore case", () => {
+  assert.deepEqual(parseQuery("Type:Task IN:Work -Title:Old"), [
+    { neg: false, key: "type", value: "task" },
+    { neg: false, key: "in", value: "work" },
+    { neg: true, key: "title", value: "old" },
+  ]);
+});
+
+test("the palette says why a type found nothing", () => {
+  assert.equal(noResultsMessage("milk"), "No results");
+  assert.equal(noResultsMessage(""), "No results");
+  assert.match(
+    noResultsMessage("type:todo"),
+    /^“todo” is not a type\. Try type:note.*type:list\.$/,
+  );
+  assert.match(
+    noResultsMessage("milk type:constructor"),
+    /“constructor” is not a type/,
+  );
+  assert.match(noResultsMessage("type:"), /^Name a type: type:note/);
+  assert.match(noResultsMessage("in:work -type:"), /^Name a type/);
+  assert.equal(noResultsMessage("type:task"), "No tasks found");
+  assert.equal(noResultsMessage("Type:Lists"), "No task lists found");
+  assert.equal(
+    noResultsMessage("type:code milk"),
+    "No code notes match “milk”",
+  );
+  assert.equal(noResultsMessage("-type:todo milk"), "No results"); // excluding a kind that does not exist excludes nothing
+  assert.equal(noResultsMessage("-type:task milk"), "No results");
 });

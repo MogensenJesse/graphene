@@ -4,6 +4,7 @@
 
 ### New
 - **Crash log:** Graphene writes errors it did not expect, freezes and runs that ended without closing to a file; **Settings, About, Show crash log** opens it, so you can send it with a bug report
+- **Search:** `type:list` finds task lists, which come before the notes and tasks that fit as well; a search that finds nothing says why when a `type:` is empty or misspelled, and `Type:Task` works with capitals
 
 ### Changed
 - **Labels:** buttons and menu entries in Settings and for vaults no longer end in "…"

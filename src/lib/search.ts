@@ -5,9 +5,9 @@ import { itemKind } from "./utils";
 // ── Query language ────────────────────────────────────────────────────────────
 // Words and "quoted phrases" must all be found in a note's (or task's) title or text. Operators narrow it down:
 //   in:folder     the note's folder path, or the task's list name, contains it (in:"my folder" for spaces)
-//   type:code     note, code or task
+//   type:code     note, code, task or list (a task list; it is found by its name)
 //   title:word    the title contains it
-// A leading "-" turns any of them into an exclusion (-draft, -type:code).
+// A leading "-" turns any of them into an exclusion (-draft, -type:code). The operator names ignore case.
 
 type Key = "in" | "type" | "title" | null;
 
@@ -20,22 +20,31 @@ interface Term {
 export function parseQuery(query: string): Term[] {
   const terms: Term[] = [];
   for (const m of query.matchAll(
-    /(-?)(?:(in|type|title):)?(?:"([^"]*)"|(\S+))/g,
+    /(-?)(?:(in|type|title):)?(?:"([^"]*)"|(\S+))/gi,
   )) {
     const value = (m[3] ?? m[4]).trim().toLowerCase();
     if (value)
-      terms.push({ neg: m[1] === "-", key: (m[2] as Key) ?? null, value });
+      terms.push({
+        neg: m[1] === "-",
+        key: m[2] ? (m[2].toLowerCase() as Key) : null,
+        value,
+      });
   }
   return terms;
 }
 
-const KIND_ALIAS: Record<string, string> = {
-  note: "note",
-  notes: "note",
-  code: "code",
-  task: "task",
-  tasks: "task",
-};
+// The words type: takes, and the kind each one means (a Map: "constructor" is not a word of it)
+const KIND_ALIAS = new Map([
+  ["note", "note"],
+  ["notes", "note"],
+  ["code", "code"],
+  ["task", "task"],
+  ["tasks", "task"],
+  ["list", "list"],
+  ["lists", "list"],
+  ["tasklist", "list"],
+  ["tasklists", "list"],
+]);
 
 /**
  * The positions of `term` in `text` as scattered letters in order ("gcl" in "git clone"), as tight a
@@ -110,7 +119,7 @@ interface Doc {
   body: string;
   /** A note's folder path, a task's list name */
   place: string;
-  /** "note", "code" or "task" */
+  /** "note", "code", "task" or "list" */
   kind: string;
 }
 
@@ -120,7 +129,7 @@ function passes(term: Term, doc: Doc): boolean {
   if (term.key === "in") {
     found = doc.place.includes(term.value);
   } else if (term.key === "type") {
-    found = doc.kind === KIND_ALIAS[term.value];
+    found = doc.kind === KIND_ALIAS.get(term.value);
   } else if (term.key === "title") {
     found = doc.title.includes(term.value);
   } else {
@@ -323,4 +332,76 @@ export function searchTasks(
       ...highlights(terms, doc, taskText(entry.task)),
     }),
   );
+}
+
+// ── Task lists ────────────────────────────────────────────────────────────────
+
+/** A task list with the name of its group ("" when it has none). A list has no text: it is found by its name. */
+export interface ListEntry {
+  id: string;
+  name: string;
+  groupName: string;
+}
+
+export interface ListHit {
+  entry: ListEntry;
+  score: number;
+  titleMarks: number[];
+  snippet: Snippet | null;
+}
+
+/**
+ * Task lists that fit the query, as notes do; `in:` is the group's name. A list scores one more than a note or task that
+ * fits as well as it does, so it comes before them: it is the place to go to, not one thing in it.
+ */
+export function searchLists(
+  entries: ListEntry[],
+  query: string,
+  limit = 50,
+): ListHit[] {
+  const terms = parseQuery(query);
+  const docOf = ({ name, groupName }: ListEntry): Doc => ({
+    title: name.toLowerCase(),
+    body: "",
+    place: groupName.toLowerCase(),
+    kind: "list",
+  });
+  return rank(entries, terms, docOf, () => "", limit).map(
+    ({ entry, score, doc }) => ({
+      entry,
+      score: score + 1,
+      ...highlights(terms, doc, ""),
+    }),
+  );
+}
+
+// ── Nothing found ─────────────────────────────────────────────────────────────
+
+const KIND_NAME: Record<string, string> = {
+  note: "notes",
+  code: "code notes",
+  task: "tasks",
+  list: "task lists",
+};
+const TYPE_HELP = "type:note, type:code, type:task or type:list";
+
+/**
+ * What the palette says when nothing fits `query`. A type: that is empty or unknown is the likely reason, and a known one is
+ * named, so "No tasks match “milk”" does not read as if the notes had been searched too. ponytail: the empty type: is
+ * found by its text, so one inside a quoted phrase is taken for it as well; it only changes this message.
+ */
+export function noResultsMessage(query: string): string {
+  if (/(?:^|\s)-?type:(?=\s|$)/i.test(query))
+    return `Name a type: ${TYPE_HELP}.`;
+  const terms = parseQuery(query);
+  const types = terms.filter((t) => t.key === "type" && !t.neg);
+  const unknown = types.find((t) => !KIND_ALIAS.has(t.value));
+  if (unknown) return `“${unknown.value}” is not a type. Try ${TYPE_HELP}.`;
+  if (types.length === 0) return "No results";
+  const name = KIND_NAME[KIND_ALIAS.get(types[0].value) ?? ""];
+  const words = terms
+    .filter((t) => t.key === null && !t.neg)
+    .map((t) => t.value)
+    .join(" ");
+  return words ? `No ${name} match “${words}”` : `No ${name} found`;
 }

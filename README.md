@@ -19,7 +19,7 @@ A to-do app of its own, apart from your notes: switch between **Notes** and **Ta
 - A task has a **due date**, **steps** (smaller things to tick off), a **note**, a star and a list. Click a task to open its details in a pane beside the list and tick its circle to finish it. Finished tasks fold away under **Completed**. Right-click a task for a menu: Rename, Mark as done or important, Add to My Day, a due date (today, tomorrow or **Pick a date…**), Move to list, Copy title and Delete
 - Type in **Add a task** and press Enter (**Ctrl+N** puts the cursor there); pick a day with the calendar button first if you like
 - Drag tasks to reorder them, or onto a list in the sidebar to move them. Drag lists to reorder them or into a group, and groups to reorder them
-- Deleting a task shows an **Undo** bar (so does deleting a list, a group or a folder; **Ctrl+Z** is the same as clicking Undo while you are not typing). **Ctrl+K** finds tasks as well as notes (a task carries a "Task" tag; `type:task` shows only tasks)
+- Deleting a task shows an **Undo** bar (so does deleting a list, a group or a folder; **Ctrl+Z** is the same as clicking Undo while you are not typing). **Ctrl+K** finds tasks as well as notes (a task carries a "Task" tag; `type:task` shows only tasks; a task list is found by its name, `type:list` shows only lists)
 - Tasks are stored as plain JSON in a hidden `.tasks` folder of the vault, one file per list, so they follow the vault when you sync or back it up
 
 ### Code

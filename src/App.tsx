@@ -563,6 +563,16 @@ function MainApp({
     [tasksApi.index, tasksApi.tasks],
   );
 
+  // Every task list with its group's name, for Ctrl+K
+  const listEntries = useMemo(() => {
+    const groups = new Map(tasksApi.index.groups.map((g) => [g.id, g.name]));
+    return orderedLists(tasksApi.index).map((l) => ({
+      id: l.id,
+      name: l.name,
+      groupName: (l.groupId && groups.get(l.groupId)) || "",
+    }));
+  }, [tasksApi.index]);
+
   // New, from Ctrl+N and from the buttons beside the sidebar toggle. In the Tasks tab it goes to the "Add a task" box; there is no code
   // task. Nothing is started in a vault that cannot be opened
   const startNew = useStable((kind: ItemKind) => {
@@ -1159,6 +1169,7 @@ function MainApp({
               items={items}
               folders={folders}
               tasks={taskEntries}
+              lists={listEntries}
               indexing={indexing}
               onOpen={(id) => {
                 setSearchOpen(false);
@@ -1171,6 +1182,11 @@ function MainApp({
                 setTaskView(listId);
                 writePref(TASK_VIEW_KEY, listId);
                 setOpenTaskId(taskId);
+              }}
+              onOpenList={(listId) => {
+                setSearchOpen(false);
+                handleTab("tasks");
+                handleSelectTaskView(listId); // also closes the floating panels
               }}
               onClose={closeSearch}
             />
