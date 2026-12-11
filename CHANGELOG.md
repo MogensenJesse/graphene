@@ -8,6 +8,9 @@
 ### Changed
 - **Labels:** buttons and menu entries in Settings and for vaults no longer end in "…"
 
+### Fixes
+- **New note:** the "Start writing…" hint is no longer highlighted when you drag a selection across the empty note
+
 ## v2.1.0
 
 ### New

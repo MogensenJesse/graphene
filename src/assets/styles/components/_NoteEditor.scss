@@ -108,6 +108,19 @@
     &::placeholder {
       color: var(--color-text-tertiary);
     }
+
+    // While it is empty, the hint is the only thing a drag that starts outside the field (in the header, the toolbar) could
+    // highlight. Chromium paints it as selected unless the empty field takes no selection at all; typing is not affected.
+    // Not on a touch screen: there the field must keep taking a long press (the Paste bubble of an empty field).
+    @media (hover: hover) {
+      &:placeholder-shown {
+        user-select: none;
+
+        &::selection {
+          background: transparent;
+        }
+      }
+    }
   }
 
   // The copy of the text that carries the line numbers (see CodeGutter): drawn in no colour, taking no pointer, with a
