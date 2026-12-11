@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { logCrash } from "../../lib/crashLog";
 import { showWindow } from "../../lib/windowShow";
 import AppBand from "./AppBand";
 import Button from "./Button";
@@ -24,6 +25,7 @@ class ErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Render error", error, info.componentStack);
+    logCrash("render error", error, `\n${info.componentStack ?? ""}`);
     // The window starts hidden (see windowShow.ts): an error before the first screen must still show its panel
     showWindow();
   }

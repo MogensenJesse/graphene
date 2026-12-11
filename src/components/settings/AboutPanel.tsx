@@ -1,4 +1,7 @@
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { useEffect, useState } from "react";
 import type { Updater } from "../../hooks/useUpdater";
+import { crashLogPath } from "../../lib/crashLog";
 import { openLink } from "../../lib/openLink";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { RELEASES_PAGE } from "../../lib/releaseNotes";
@@ -14,6 +17,12 @@ interface AboutPanelProps {
 function AboutPanel({ updater, onShowUpdate }: AboutPanelProps) {
   const { version, status, update, error, canInstall } = updater;
   const busy = status === "checking" || status === "installing";
+  // Only when something was logged, and only where there is an Explorer to show it in
+  const [logPath, setLogPath] = useState<string | null>(null);
+  useEffect(() => {
+    if (IS_ANDROID) return;
+    crashLogPath().then(setLogPath).catch(console.error);
+  }, []);
   const result =
     status === "checking"
       ? "Checking…"
@@ -81,6 +90,22 @@ function AboutPanel({ updater, onShowUpdate }: AboutPanelProps) {
             View on GitHub
           </Button>
         </section>
+
+        {logPath && (
+          <section className="settings__field">
+            <h3 className="settings__label">Crash log</h3>
+            <Button
+              className="settings__control"
+              onClick={() => revealItemInDir(logPath).catch(console.error)}
+            >
+              Show crash log
+            </Button>
+            <p className="settings__muted">
+              Errors Graphene did not expect, and freezes. It stays on your
+              computer: send it with a bug report.
+            </p>
+          </section>
+        )}
       </div>
     </>
   );

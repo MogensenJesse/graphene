@@ -5,6 +5,7 @@ import "./assets/styles/main.scss";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
 import { applyCodeWrap } from "./lib/codeWrap";
 import { applyNoteWidth } from "./lib/columnWidth";
+import { watchCrashes } from "./lib/crashLog";
 import { applyFontPrefs } from "./lib/fontPrefs";
 import { watchKeyboard } from "./lib/keyboard";
 import { observeIpc, observeLongFrames, perfMark } from "./lib/perf";
@@ -16,6 +17,7 @@ import { initTheme } from "./lib/theme";
 perfMark("main");
 observeLongFrames();
 observeIpc();
+watchCrashes();
 
 // Before the first render, so the wrong theme or font never flashes
 initTheme();

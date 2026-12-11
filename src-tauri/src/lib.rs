@@ -3,6 +3,7 @@ use tauri_plugin_fs::FsExt;
 
 pub mod auth;
 pub mod boot;
+pub mod crash_log;
 pub mod fonts;
 pub mod mcp_install;
 pub mod session_store;
@@ -103,6 +104,8 @@ pub fn run() {
             auth::auth_sign_out_others,
             auth::auth_sign_out,
             boot::boot_config,
+            crash_log::crash_log_path,
+            crash_log::log_crash,
             fonts::list_fonts,
             mcp_install::mcp_check,
             mcp_install::mcp_client_install,
@@ -112,6 +115,11 @@ pub fn run() {
             vault_scan::scan_trash
         ])
         .setup(|app| {
+            // First, so a panic in the rest of setup is logged too
+            if let Ok(dir) = app.path().app_data_dir() {
+                crash_log::install_panic_hook(crash_log::log_file(&dir));
+            }
+            crash_log::start_run(app.handle());
             allow_vault_folders(app);
             if let Err(err) = session_store::init() {
                 eprintln!("no credential store, the session stays in memory: {err}");
@@ -119,11 +127,17 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 show_window_if_still_hidden(app.handle().clone());
+                crash_log::watch_window_thread(app.handle().clone());
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                crash_log::finish_run(app);
+            }
+        });
 }
