@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.1
+
 ### New
 - **Crash log:** unexpected errors, freezes and runs that ended without closing are written to a file; **Settings, About, Show crash log** opens it, so you can send it with a bug report
 - **Search:** `type:list` finds task lists, and a search that finds nothing says why when the `type:` is empty or misspelled
