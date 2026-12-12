@@ -66,8 +66,10 @@
     animation: row-head-out var(--anim-out) forwards;
   }
 
-  // The task whose details are open: the highlight reaches past the text without moving it
-  &--selected &__head {
+  // The task whose details are open, or that a search found (hooks/useFind, useFoundTask): the highlight reaches past the text
+  // without moving it
+  &--selected &__head,
+  &[data-found] &__head {
     margin: 0 -8px;
     padding: 4px 8px;
     background: var(--color-background-hover);

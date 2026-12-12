@@ -6,7 +6,6 @@ import {
   useState,
 } from "react";
 import type { TaskFind } from "../lib/search";
-import { usePhone } from "./usePhone";
 
 // Find in note (Ctrl+F). The read view paints its matches with the CSS Custom Highlight API, which
 // leaves React's DOM alone; the editor selects the current match in its textarea.
@@ -126,6 +125,22 @@ export interface SearchMark {
 // does not paint it again
 const painted = new WeakSet<SearchMark>();
 
+/** Runs `off` at the next click or key press (not the one going on now); the function it returns runs it at once. */
+function offAtInput(off: () => void): () => void {
+  const stop = () => {
+    clearTimeout(timer);
+    document.removeEventListener("pointerdown", stop, true);
+    document.removeEventListener("keydown", stop, true);
+    off();
+  };
+  // After this event: the key press that picked the result must not take the paint off again
+  const timer = setTimeout(() => {
+    document.addEventListener("pointerdown", stop, true);
+    document.addEventListener("keydown", stop, true);
+  }, 0);
+  return stop;
+}
+
 /**
  * Paints every place `mark.text` is in the rendered note under `rootRef` after a search result opened it, scrolls to the first
  * one, and takes the paint off at the next click or key press, or when the note changes. `enabled` is false while the find bar
@@ -139,7 +154,6 @@ export function useSearchMark(
   useEffect(() => {
     if (!mark || !enabled || painted.has(mark)) return;
     let frame = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let clear: (() => void) | undefined;
     const paint = (retry: boolean) => {
       const root = rootRef.current;
@@ -155,77 +169,65 @@ export function useSearchMark(
       ranges[0].startContainer.parentElement?.scrollIntoView({
         block: "center",
       });
-      const off = () => {
+      clear = offAtInput(() => {
         CSS.highlights.delete("search-hit");
         CSS.highlights.delete("search-hit-current");
-        document.removeEventListener("pointerdown", off, true);
-        document.removeEventListener("keydown", off, true);
-      };
-      clear = off;
-      // After this event: the key press that picked the result must not take the paint off again
-      timer = setTimeout(() => {
-        document.addEventListener("pointerdown", off, true);
-        document.addEventListener("keydown", off, true);
-      }, 0);
+      });
     };
     paint(true);
     return () => {
       cancelAnimationFrame(frame);
-      clearTimeout(timer);
       clear?.();
     };
   }, [rootRef, mark, enabled]);
 }
 
-// A find object is applied once: opening the same task again by hand does not select the word again
-const taskFound = new WeakSet<TaskFind>();
+// A found task is lit once: opening the same task again by hand does not light it again
+const taskLit = new WeakSet<TaskFind>();
 
 /**
- * A task opened from a search result: focuses the field the word was found in and selects it. The first letter typed then goes
- * after the word instead of replacing it; a click or leaving the field ends that. Not on a phone: the focus would raise the keyboard.
+ * A task a search result found: its row in the list is lit and scrolled to, with the word painted in its title when the title has
+ * it, until the next click or key press. Its details are not opened. ponytail: a word found in the note or a step cannot show in
+ * the row, which has neither: the lit row is all there is.
  */
-export function useTaskFind(
-  rootRef: RefObject<HTMLElement | null>,
-  find: TaskFind | null,
+export function useFoundTask(
+  found: (TaskFind & { taskId: string }) | null,
 ): void {
-  const phone = usePhone();
   useEffect(() => {
-    const root = rootRef.current;
-    if (!root || !find || phone || taskFound.has(find)) return;
-    const f = find.field;
-    const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-      f === "title"
-        ? ".task-detail__title"
-        : f === "note"
-          ? ".task-detail__note"
-          : `[data-step="${CSS.escape(f.step)}"]`,
-    );
-    const at = field ? field.value.toLowerCase().indexOf(find.text) : -1;
-    if (!field || at < 0) return;
-    taskFound.add(find);
-    const end = at + find.text.length;
-    field.focus({ preventScroll: true });
-    field.setSelectionRange(at, end);
-    if (field instanceof HTMLTextAreaElement) scrollToOffset(field, at);
-    field.scrollIntoView({ block: "nearest" });
-    const onKey = (e: Event) => {
-      if (!(e instanceof KeyboardEvent)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if ([...e.key].length !== 1 && e.key !== "Enter" && e.key !== "Process")
+    if (!found || taskLit.has(found)) return;
+    let frame = 0;
+    let clear: (() => void) | undefined;
+    const light = (retry: boolean) => {
+      const row = document.querySelector<HTMLElement>(
+        `.task-row[data-task-id="${CSS.escape(found.taskId)}"]`,
+      );
+      if (!row) {
+        // The list may not be drawn yet (the tasks pane is loaded on demand): once more on the next frame
+        if (retry) frame = requestAnimationFrame(() => light(false));
         return;
-      field.setSelectionRange(end, end);
-      off();
+      }
+      taskLit.add(found);
+      row.dataset.found = "";
+      row.scrollIntoView({ block: "center" });
+      const title = row.querySelector<HTMLElement>(".task-row__title");
+      const ranges =
+        found.field === "title" && title ? findRanges(title, found.text) : [];
+      if (ranges.length) {
+        CSS.highlights.set("search-hit", new Highlight(...ranges));
+        CSS.highlights.set("search-hit-current", new Highlight(ranges[0]));
+      }
+      clear = offAtInput(() => {
+        delete row.dataset.found;
+        CSS.highlights.delete("search-hit");
+        CSS.highlights.delete("search-hit-current");
+      });
     };
-    const off = () => {
-      field.removeEventListener("keydown", onKey);
-      field.removeEventListener("pointerdown", off);
-      field.removeEventListener("blur", off);
+    light(true);
+    return () => {
+      cancelAnimationFrame(frame);
+      clear?.();
     };
-    field.addEventListener("keydown", onKey);
-    field.addEventListener("pointerdown", off);
-    field.addEventListener("blur", off);
-    return off;
-  }, [rootRef, find, phone]);
+  }, [found]);
 }
 
 /** Scrolls a textarea so the text at `offset` is in view. A hidden copy of the text measures where that is. */

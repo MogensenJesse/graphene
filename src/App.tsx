@@ -259,7 +259,7 @@ function MainApp({
   const [searchMark, setSearchMark] = useState<
     (SearchMark & { id: string }) | null
   >(null);
-  // The same for a task a result opened: its details select the word in the field it was found in
+  // The same for a task a result found: its row is lit in the list (the details stay shut)
   const [taskFind, setTaskFind] = useState<
     (TaskFind & { taskId: string }) | null
   >(null);
@@ -505,6 +505,7 @@ function MainApp({
     setTaskView(view);
     writePref(TASK_VIEW_KEY, view);
     setOpenTaskId(null);
+    setTaskFind(null);
     closeFloating();
   });
 
@@ -1239,7 +1240,7 @@ function MainApp({
                 handleTab("tasks");
                 setTaskView(listId);
                 writePref(TASK_VIEW_KEY, listId);
-                setOpenTaskId(taskId);
+                setOpenTaskId(null);
               }}
               onOpenList={(listId) => {
                 setSearchOpen(false);

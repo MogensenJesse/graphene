@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useClipboard } from "../../hooks/useClipboard";
 import { useEscape } from "../../hooks/useEscape";
+import { useFoundTask } from "../../hooks/useFind";
 import { useStable } from "../../hooks/useLatest";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { TasksApi } from "../../hooks/useTasks";
@@ -62,7 +63,7 @@ interface TasksPaneProps {
   api: TasksApi;
   openTaskId: string | null;
   onOpenTask: (id: string | null) => void;
-  /** Where a search result found its word in a task: the details select it when that task opens. */
+  /** The task a search result found, and where: its row is lit in the list (the details are not opened). */
   taskFind: (TaskFind & { taskId: string }) | null;
   /** A task was deleted here: the app offers the Undo. */
   onTaskDeleted: (listId: string, task: Task) => void;
@@ -159,7 +160,13 @@ function TasksPane({
         ),
     };
   }, [smart, lists, tasks, today, listId]);
-  const doneShown = showDone || done.some((p) => p.task.id === openTaskId);
+  useFoundTask(taskFind);
+  // A done task that is open or was just found is not hidden in the closed Completed group
+  const doneShown =
+    showDone ||
+    done.some(
+      (p) => p.task.id === openTaskId || p.task.id === taskFind?.taskId,
+    );
   const listName = (id: string) => lists.find((l) => l.id === id)?.name ?? "";
 
   const title = smart ? SMART_TITLE[smart] : (list?.name ?? "Tasks");
@@ -540,7 +547,6 @@ function TasksPane({
             lists={lists}
             api={api}
             focusTitle={!!openPlaced && focusDetail}
-            find={taskFind?.taskId === shown.task.id ? taskFind : null}
             onClose={() => onOpenTask(null)}
             onDelete={() => remove(shown)}
           />

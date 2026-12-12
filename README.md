@@ -30,7 +30,7 @@ A to-do app of its own, apart from your notes: switch between **Notes** and **Ta
 ### Organization and search
 - Drag notes and folders to move or reorder them, or onto Trash to delete. Order by hand, name or recent. A folder is put under another folder with **Move to** in its right-click menu (its notes follow, and their picture links are kept right)
 - Deleting a folder moves every note in it up to the folder above and removes its subfolders; an **Undo** bar brings the folders and notes back as they were. Switching between Notes and Tasks keeps the sidebar where you scrolled it, and opening a note from Search opens the folders around it
-- Search palette (**Ctrl+K**) finds notes and tasks, with `in:folder` (a task's list too), `type:note`, `code` or `task`, `title:word`, `"an exact phrase"` and `-word`. A note opened from a result has the words you searched for painted until you click or type; a task has the word selected in its title, note or step. **Ctrl+F** finds in the open note
+- Search palette (**Ctrl+K**) finds notes and tasks, with `in:folder` (a task's list too), `type:note`, `code` or `task`, `title:word`, `"an exact phrase"` and `-word`. A note opened from a result has the words you searched for painted until you click or type; a task is lit in its list, with the word painted in its title, until you click or type. **Ctrl+F** finds in the open note
 - Right-click works everywhere (**Shift+F10** opens the menu of the selected item); the menu of a note or folder has **Copy path** and **Show in Explorer**. Rename with **F2**
 
 ### Trash
