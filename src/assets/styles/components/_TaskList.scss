@@ -22,11 +22,11 @@ $done: 'li.task-list-item:has(> input:checked, > p > input:checked)';
   // screen. It carries no text, so selecting the note's words never takes it.
   .task-grip {
     position: absolute;
-    left: -26px;
+    left: -22px;
     top: 0.15em;
     display: grid;
     place-items: center;
-    width: 22px;
+    width: 20px;
     height: 1.6em;
     color: var(--color-text-tertiary);
     cursor: grab;
