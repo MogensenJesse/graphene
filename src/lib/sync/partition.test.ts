@@ -17,9 +17,13 @@ import { mulberry32 } from "../testRng";
 import { syncVault } from "./engine";
 import {
   checkMount,
+  checkNoteMount,
   type FolderMount,
   fromShare,
   isFolderMount,
+  isListMount,
+  isNoteMount,
+  type ListMount,
   type Mount,
   MountMissing,
   mountOf,
@@ -28,6 +32,7 @@ import {
   seedListState,
   shareFolderIo,
   shareListIo,
+  shareNoteIo,
   toShare,
   within,
 } from "./partition";
@@ -113,10 +118,12 @@ function device(personal: FakeServer, share?: FakeServer, label = "") {
           shareFile = t;
         },
       };
-      if (!isFolderMount(m)) seedListState(shareState, m.list);
+      if (isListMount(m)) seedListState(shareState, m.list);
       const view = isFolderMount(m)
         ? shareFolderIo(io, () => (d.mount as FolderMount).root, file, newId)
-        : shareListIo(io, V, m.list, file);
+        : isNoteMount(m)
+          ? shareNoteIo(io, m.note, () => m.place ?? null, file)
+          : shareListIo(io, V, (m as ListMount).list, file);
       return syncVault(
         {
           remote: spy(share.remote(), `${label} share`, () => ""),
@@ -1087,3 +1094,157 @@ test("random edits, moves in and out, trash and deletes on three devices of two 
       throw new Error(`seed ${seed}: ${(err as Error).message}`);
     }
 }, 300_000);
+
+// ── A note that is a share ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("a shared note is in the scope of its own wherever it is, a device puts it where it chose, and moving it there is its own business", async () => {
+  const pa = new FakeServer();
+  const pb = new FakeServer();
+  const sh = new FakeServer();
+  const a = device(pa, sh, "a");
+  const b = device(pb, sh, "b");
+  putNote(a.io, "n1", "Plans");
+  putNote(a.io, "n2", "Plans");
+  putNote(a.io, "n3");
+  await a.sync();
+  assert.deepEqual(liveNotes(pa), ["n1", "n2", "n3"]);
+
+  a.mount = { scope: "s", note: "n1" };
+  await a.sync();
+  assert.deepEqual(liveNotes(pa), ["n2", "n3"], "gone from the person's own");
+  assert.deepEqual(liveNotes(sh), ["n1"]);
+  assert.equal(notePayload(sh, "n1")?.folderId, null);
+  assert.equal(sh.docs.has("folders"), false, "a note has no folders");
+  assert.ok(pathOf(a.io, "n1")?.startsWith("Plans/"), "the file did not move");
+
+  // Ben puts it into the folder he chose, then moves it and edits it
+  addDirs(b.io, "From Ann");
+  b.mount = { scope: "s", note: "n1", place: "From Ann" };
+  await settle([a, b]);
+  assert.ok(pathOf(b.io, "n1")?.startsWith("From Ann/"));
+  assert.deepEqual(liveNotes(pb), [], "not in Ben's own scope");
+  move(b.io, "n1", "Keep");
+  edit(b.io, "n1", "edited by ben");
+  const before = sh.seq;
+  await settle([a, b]);
+  assert.ok(sh.seq > before);
+  assert.match(
+    a.io.files.get(pathOf(a.io, "n1") ?? "")?.text ?? "",
+    /edited by ben/,
+  );
+  assert.ok(
+    pathOf(a.io, "n1")?.startsWith("Plans/"),
+    "Ann's stays in her folder",
+  );
+  assert.ok(
+    pathOf(b.io, "n1")?.startsWith("Keep/"),
+    "and Ben's where he put it",
+  );
+
+  // moving it again changes nothing in the share
+  move(a.io, "n1", "Plans/2026");
+  const seq = sh.seq;
+  await settle([a, b]);
+  assert.equal(sh.seq, seq);
+  assert.deepEqual(liveNotes(pa), ["n2", "n3"]);
+});
+
+test("a shared note in the trash is in the trash on both devices, and one deleted for good is deleted on both", async () => {
+  const sh = new FakeServer();
+  const a = device(new FakeServer(), sh, "a");
+  const b = device(new FakeServer(), sh, "b");
+  putNote(a.io, "n1");
+  a.mount = { scope: "s", note: "n1" };
+  b.mount = { scope: "s", note: "n1", place: null };
+  await settle([a, b]);
+  assert.ok(pathOf(b.io, "n1") && !pathOf(b.io, "n1")?.startsWith(".trash/"));
+
+  const path = pathOf(b.io, "n1") as string;
+  const item = parseNoteFile(b.io.files.get(path)?.text ?? "");
+  b.io.files.delete(path);
+  b.io.put(`.trash/${itemFileName(item)}`, serializeItem(item));
+  await settle([a, b]);
+  assert.equal(notePayload(sh, "n1")?.trashed, true);
+  assert.ok(pathOf(a.io, "n1")?.startsWith(".trash/"));
+
+  for (const d of [a, b]) {
+    const p = pathOf(d.io, "n1") as string;
+    d.io.files.delete(p);
+    if (d === a) break; // one device deletes it for good
+  }
+  await settle([a, b]);
+  assert.equal(sh.docs.get("n1")?.deleted, true);
+  assert.equal(pathOf(b.io, "n1"), undefined);
+});
+
+test("a share of a note refuses a doc that is not that note, and a shared note is not in a shared folder's scope", async () => {
+  const sh = new FakeServer();
+  const a = device(new FakeServer(), sh, "a");
+  putNote(a.io, "n1");
+  a.mount = { scope: "s", note: "n1" };
+  await a.sync();
+  // someone puts another note into the share
+  const c = device(new FakeServer(), sh, "c");
+  putNote(c.io, "x1", "Team");
+  c.mount = { scope: "s", root: "Team" };
+  await c.sync();
+  await assert.rejects(a.sync(), /a shared note has one note/);
+  assert.equal(pathOf(a.io, "x1"), undefined);
+
+  // the folder's view and the person's own leave a shared note out, wherever it is
+  const io = new PartIo();
+  putNote(io, "n1", "Plans");
+  putNote(io, "n2", "Plans");
+  putNote(io, "n3");
+  const file = { readState: async () => null, writeState: async () => {} };
+  const folder = shareFolderIo(
+    io,
+    () => "Plans",
+    file,
+    newId,
+    () => new Set(["n1"]),
+  );
+  assert.deepEqual(
+    (await folder.scan()).notes.map((n) => n.id),
+    ["n2"],
+  );
+  const mounts: Mount[] = [
+    { scope: "s", note: "n1", place: "From Ann" },
+    { scope: "t", root: "Team" },
+  ];
+  const own = personalIo(io, V, () => mounts, { newId });
+  assert.deepEqual((await own.scan()).notes.map((n) => n.id).sort(), [
+    "n2",
+    "n3",
+  ]);
+  assert.ok(own.elsewhere?.().has("n1"));
+  assert.deepEqual([...(own.links?.() ?? [])].sort(), [
+    ["From Ann", "s"],
+    ["Team", "t"],
+  ]);
+});
+
+test("the rules for a shared note: once, never in a shared folder, and a folder that holds one cannot be shared", () => {
+  const note: Mount = { scope: "s", note: "n1" };
+  const folder: Mount = { scope: "t", root: "Team" };
+  assert.equal(checkNoteMount("n2", "Plans", [note, folder]), null);
+  assert.equal(checkNoteMount("n2", null, [note, folder]), null);
+  assert.equal(
+    checkNoteMount("n1", "Plans", [note]),
+    "That note is shared already.",
+  );
+  assert.equal(
+    checkNoteMount("n2", "Team/Sub", [note, folder]),
+    "That note is in a shared folder already.",
+  );
+  const folders = ["Plans", "Plans/2026", "Team"];
+  assert.equal(checkMount("Plans", [], folders, ["Elsewhere", null]), null);
+  assert.equal(
+    checkMount("Plans", [], folders, ["Plans/2026"]),
+    "A note in it is shared already.",
+  );
+  assert.equal(
+    checkMount("Plans", [], folders, ["Plans"]),
+    "A note in it is shared already.",
+  );
+});

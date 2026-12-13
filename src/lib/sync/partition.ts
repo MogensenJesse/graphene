@@ -7,11 +7,12 @@
 //     this view), so it keeps its place and name among the person's folders on every device.
 //   - `shareFolderIo`: only what is in one mounted folder, with paths relative to it, so two members can have it under different names.
 //   - `shareListIo`: only one task list's file.
+//   - `shareNoteIo`: only one note, found by its id wherever it is on the disk. The personal view hides it, and so does a shared folder's.
 // Where a note belongs is decided by where it is: moving a file from one view to the other is, for the engine, a delete in one scope
 // and a new doc in the other.
 import type { Item } from "../../types";
 import { parseNoteFile, serializeItem } from "../fileFormat";
-import { dirOf, joinPath } from "../paths";
+import { dirOf, fileName, joinPath } from "../paths";
 import { TASKS_DIR, type TaskFs } from "../taskFiles";
 import type { SyncState } from "./types";
 import { type NoteFile, safeFolder, type VaultIo } from "./vaultStore";
@@ -23,14 +24,26 @@ export interface FolderMount {
 }
 
 /** A task list that is a share (the list's file; its entry in the task index stays personal, for ordering and grouping). */
-interface ListMount {
+export interface ListMount {
   scope: string;
   list: string;
 }
 
-export type Mount = FolderMount | ListMount;
+/**
+ * One note that is a share: the note with this id, wherever it is in the vault, live or in the trash. `place` is the folder it was put
+ * into on this device when it was accepted (null: the top of the vault), which the account's other devices put it into too (`links`).
+ */
+export interface NoteMount {
+  scope: string;
+  note: string;
+  place?: string | null;
+}
+
+export type Mount = FolderMount | ListMount | NoteMount;
 
 export const isFolderMount = (m: Mount): m is FolderMount => "root" in m;
+export const isListMount = (m: Mount): m is ListMount => "list" in m;
+export const isNoteMount = (m: Mount): m is NoteMount => "note" in m;
 
 /** Whether `path` is the folder `root` or lies under it. */
 export const within = (root: string, path: string | null): boolean =>
@@ -74,12 +87,14 @@ export function fromShare(root: string, rel: string | null): string {
 
 /**
  * Why `root` cannot be shared now, in plain words, or null when it can. Shares never nest and never overlap: a note would
- * be in two scopes. `folders` are the folders that exist (the vault itself cannot be shared: it is a scope already).
+ * be in two scopes. `folders` are the folders that exist (the vault itself cannot be shared: it is a scope already); `notes` are the
+ * folders the shared notes are in (null: the top of the vault), since a folder with one of them in it would hold it in two scopes.
  */
 export function checkMount(
   root: string,
   mounts: readonly Mount[],
   folders: readonly string[],
+  notes: readonly (string | null)[] = [],
 ): string | null {
   if (safeFolder(root) !== root) return "That is not a folder of the vault.";
   if (!folders.includes(root)) return "That folder is not in the vault.";
@@ -91,6 +106,21 @@ export function checkMount(
       return "That folder is in a share already.";
     if (other.startsWith(`${low}/`)) return "A folder in it is shared already.";
   }
+  if (notes.some((f) => within(root, f)))
+    return "A note in it is shared already.";
+  return null;
+}
+
+/** Why the note with this id, in `folder` (null: the top of the vault), cannot be shared now, or null when it can. */
+export function checkNoteMount(
+  note: string,
+  folder: string | null,
+  mounts: readonly Mount[],
+): string | null {
+  if (mounts.some((m) => isNoteMount(m) && m.note === note))
+    return "That note is shared already.";
+  if (mountOf(folder, mounts))
+    return "That note is in a shared folder already.";
   return null;
 }
 
@@ -160,9 +190,16 @@ export function personalIo(
   const inside = (p: string | null) => roots().some((r) => within(r, p));
   /** Something in a mounted folder, not the folder itself: the personal scope has no folder there. */
   const underneath = (p: string | null) => roots().some((r) => below(r, p));
+  /** The ids of the notes that are shares of their own. */
+  const sharedNotes = () =>
+    new Set(
+      mounts()
+        .filter(isNoteMount)
+        .map((m) => m.note),
+    );
   const hidden = (path: string) => {
     for (const m of mounts()) {
-      if (isFolderMount(m)) continue;
+      if (!isListMount(m)) continue;
       const f = listFile(vault, m.list);
       if (path === f || path === `${f}.bak`) return true;
     }
@@ -181,10 +218,12 @@ export function personalIo(
   return {
     async scan() {
       const s = await io.scan();
+      const own = sharedNotes();
+      const apart = (n: NoteFile) => inside(noteFolder(n)) || own.has(n.id);
       inShares.clear();
-      for (const n of s.notes) if (inside(noteFolder(n))) inShares.add(n.id);
+      for (const n of s.notes) if (apart(n)) inShares.add(n.id);
       return {
-        notes: s.notes.filter((n) => !inside(noteFolder(n))),
+        notes: s.notes.filter((n) => !apart(n)),
         folders: s.folders.filter((f) => !underneath(f.id)),
       };
     },
@@ -233,11 +272,17 @@ export function personalIo(
     writeState: (t) => io.writeState(t),
     elsewhere: () => inShares,
     links: () =>
-      new Map(
-        mounts()
+      new Map([
+        ...mounts()
           .filter(isFolderMount)
           .map((m): [string, string] => [m.root, m.scope]),
-      ),
+        // the folder an accepted note went into: the account's other devices put it there too
+        ...mounts()
+          .filter(isNoteMount)
+          .flatMap((m): [string, string][] =>
+            m.place ? [[m.place, m.scope]] : [],
+          ),
+      ]),
   };
 }
 
@@ -250,6 +295,8 @@ export function shareFolderIo(
   root: () => string,
   state: StateFile,
   newId: () => string,
+  /** The ids of the notes that are shares of their own: they stay where they are, and are not this share's. */
+  apart: () => ReadonlySet<string> = () => new Set(),
 ): VaultIo {
   const rel = (p: string | null) => toShare(root(), p);
   const abs = (p: string | null) => fromShare(root(), p);
@@ -278,11 +325,14 @@ export function shareFolderIo(
       const s = await io.scan();
       const r = root();
       if (!s.folders.some((f) => f.id === r)) throw new MountMissing(r);
+      const own = apart();
       personal.clear();
       for (const n of s.notes)
         if (!within(r, noteFolder(n))) personal.set(n.id, n);
       return {
-        notes: s.notes.filter((n) => within(r, noteFolder(n))).map(toView),
+        notes: s.notes
+          .filter((n) => within(r, noteFolder(n)) && !own.has(n.id))
+          .map(toView),
         folders: s.folders
           .filter((f) => below(r, f.id))
           .map((f) => ({ ...f, id: f.id.slice(r.length + 1) })),
@@ -341,6 +391,64 @@ export function shareFolderIo(
     readState: () => state.readState(),
     writeState: (t) => state.writeState(t),
     elsewhere: () => new Set(personal.keys()),
+  };
+}
+
+/**
+ * One shared note as the share sees it: the note with this id, wherever it is on the disk (live or in the trash), as the only note at the
+ * top of a share that has no folders and no tasks. It is found by its id, so the person can move it to any folder of theirs and the share
+ * follows. A note that arrives for the first time goes into `place()`; one that is here stays where it is whatever its doc says, because
+ * where a shared note is on a device is that device's own business. A doc that is not this note is refused: a share of a note has one.
+ */
+export function shareNoteIo(
+  io: VaultIo,
+  id: string,
+  place: () => string | null,
+  state: StateFile,
+): VaultIo {
+  /** The note's file as the last scan found it. */
+  let disk: NoteFile | null = null;
+  const view = (n: NoteFile): NoteFile => ({
+    ...n,
+    path: n.trashed ? n.path : fileName(n.path),
+    folderId: null,
+  });
+  return {
+    async scan() {
+      const notes = (await io.scan()).notes.filter((n) => n.id === id);
+      disk = notes.find((n) => !n.trashed) ?? notes[0] ?? null;
+      return { notes: disk ? [view(disk)] : [], folders: [] };
+    },
+    async readNotes(files) {
+      const out = new Map<string, string>();
+      if (!disk || !files.some((f) => f.id === id)) return out;
+      const text = (await io.readNotes([disk])).get(id);
+      if (text !== undefined)
+        out.set(id, serializeItem({ ...parseNoteFile(text), folderId: null }));
+      return out;
+    },
+    async saveNote(item: Item, trashed) {
+      if (item.id !== id) throw new Error("a shared note has one note");
+      const saved = await io.saveNote(
+        { ...item, folderId: disk ? noteFolder(disk) : place() },
+        trashed,
+        disk ?? undefined,
+      );
+      disk = saved;
+      return view(saved);
+    },
+    async removeNote() {
+      if (disk) await io.removeNote(disk);
+      disk = null;
+    },
+    renameFolder: async () => {},
+    saveFolders: async () => {},
+    tasks: noTasks,
+    readImage: (n) => io.readImage(n),
+    hasImage: (n) => io.hasImage(n),
+    writeImage: (n, d) => io.writeImage(n, d),
+    readState: () => state.readState(),
+    writeState: (t) => state.writeState(t),
   };
 }
 
