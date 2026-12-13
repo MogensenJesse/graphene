@@ -21,8 +21,9 @@ automatically: try a change on a Neon branch (and run the tests below there), th
 | 008 | sharing: `sync.invites`, `sync.gone_members`, 11 functions, PT410 |
 | 009 | an invitation is mailed at most twice (`invites.mail_count`) |
 | 010 | shared trash, activity feed, PT411 |
+| 011 | a fifth doc kind, `meta` (a share of one note says so), in the `docs` check and in `push` |
 
-All ten are applied to `main` (008 and 009 on 2026-12-07, 010 on 2026-12-08).
+010 and the ones before are applied to `main` (008 and 009 on 2026-12-07, 010 on 2026-12-08). **011 is not applied to `main` yet**: it goes there before an app that shares notes is released (an app that has it, against a database that has not, cannot make a note share: PT400, nothing left behind).
 
 **Schema cache.** A migration that adds or changes a function leaves the Data API answering 404 ("Could not find the function ... in the schema
 cache") until its cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
@@ -247,4 +248,5 @@ the functions by hand as a test user, make `select set_config('request.jwt.claim
 | `sync.test.sql` (001 to 007) | plan check, conflicts, all-or-nothing pushes, doc ids, non-members, revisions and `list_revs`, `head`, images, the limit and row cost, the push rate, 20 vaults, `delete_vault`, `delete_account` (a refused delete removes nothing, a real one removes vaults, docs, revisions, images, memberships, profile, the Neon Auth user, its session and code, and leaves what belongs to others), the 4 MB `pull` window, `collect_blobs`, the counter against `recount`, and who may call the functions and read the tables |
 | `share.test.sql` (008, 009 and the one PT411 assertion 010 changed) | making a share, inviting, what the mail function may ask and its two mails, seeing/declining/accepting, working in a share and who pays, members, limits and expiry, stopping, `delete_account` with and without another member, who may call the functions |
 | `share_trash.test.sql` (010) | the shared trash and a restore by push, purge and the owner's count, activity and its limits, PT411 on every call of a share, an invitation to a lapsed owner, a member's own plan, leaving and stopping when the owner lapsed, who may call the three |
+| `note_share.test.sql` (011) | a `meta` doc is accepted and pulled like any other, the other four kinds still are, a kind nobody knows and a bad id are refused (PT400), and a sign is in neither the Deleted list nor the activity |
 | `race.mjs` (005, F9) | `push` and `put_blob` against `delete_vault` and `delete_account` on two connections (one transaction cannot test it); needs the `pg` package and a branch's direct connection string (no `-pooler`): `node race.mjs <file with the string> [with-account]` |
