@@ -15,6 +15,9 @@ import {
 import { byCodeUnit } from "../utils";
 import type { DocKind } from "./types";
 
+/** What a scope id may look like where it is a file name or comes from another device: the server's ids are UUIDs, and nothing else gets near the disk. */
+export const SAFE_SCOPE = /^[A-Za-z0-9-]{1,64}$/;
+
 export interface NotePayload {
   title: string;
   folderId: string | null;
@@ -113,6 +116,8 @@ export interface FolderEntry {
   name?: string;
   parent?: string | null;
   order?: number;
+  /** The scope of the share this folder is, written by the device that set it up, so the account's other devices can set it up by themselves. */
+  share?: string;
 }
 
 /** The folder list, sorted by id so that two devices with the same folders write the same text. */
@@ -124,7 +129,11 @@ export const foldersJson = (folders: FolderEntry[]): string =>
       .map((f) => ({
         id: f.id,
         ...(f.name !== undefined
-          ? { name: f.name, parent: f.parent ?? null }
+          ? {
+              name: f.name,
+              parent: f.parent ?? null,
+              ...(f.share !== undefined ? { share: f.share } : {}),
+            }
           : {}),
         ...(f.order !== undefined ? { order: f.order } : {}),
       })),
@@ -140,11 +149,14 @@ export function parseFolders(text: string): FolderEntry[] {
   return list.flatMap((f): FolderEntry[] => {
     if (typeof f !== "object" || f === null || !isStr((f as FolderEntry).id))
       return [];
-    const { id, name, parent, order } = f as FolderEntry;
+    const { id, name, parent, order, share } = f as FolderEntry;
     return [
       {
         id,
         ...(isStr(name) ? { name, parent: isStr(parent) ? parent : null } : {}),
+        ...(isStr(name) && isStr(share) && SAFE_SCOPE.test(share)
+          ? { share }
+          : {}),
         ...(typeof order === "number" && Number.isFinite(order)
           ? { order }
           : {}),

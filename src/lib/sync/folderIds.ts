@@ -147,6 +147,8 @@ export function reconcile(
 export function recordsOf(
   map: FolderMap,
   ranks: ReadonlyMap<string, number>,
+  /** The share each folder is, by id (see `FolderEntry.share`). */
+  links: Readonly<Record<string, string>> = {},
 ): FolderEntry[] {
   const owner = ownersOf(map);
   return Object.entries(map).map(([fid, path]) => {
@@ -157,6 +159,7 @@ export function recordsOf(
       name: fileName(path),
       parent: up === null ? null : (owner.get(up) ?? null),
       ...(order !== undefined ? { order } : {}),
+      ...(links[fid] !== undefined ? { share: links[fid] } : {}),
     };
   });
 }

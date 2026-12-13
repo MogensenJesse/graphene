@@ -24,8 +24,8 @@ import {
 } from "../../lib/sync/recipients";
 import { syncVaultNow } from "../../lib/sync/service";
 import {
-  detachShare,
   inviteByEmail,
+  keepAsCopy,
   leaveShare,
   purgeDeleted,
   restoreDeleted,
@@ -230,7 +230,7 @@ function ManageShare({
             confirmDisabled={busy}
             onConfirm={() =>
               void run(async () => {
-                await detachShare(vaultPath, share.scope);
+                await keepAsCopy(vaultPath, share.scope);
                 onGone();
               })
             }

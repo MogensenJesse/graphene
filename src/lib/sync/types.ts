@@ -89,6 +89,8 @@ export interface SyncState {
   docs: Record<string, DocState>;
   /** The folders here: the id each has on the wire and the path it stood at at the last sync (folderIds.ts). None in a state from before folder ids. */
   folders?: Record<string, string>;
+  /** The shares the folder list says folders are: folder id and scope, as the last list this device applied had them (`FolderEntry.share`). Sent back with the list, so a device that has not set a share up does not erase its link. */
+  links?: Record<string, string>;
   /** Notes that arrived before their folder did: note id and the folder id they belong in. They wait at the root and are not sent back from there. */
   limbo?: Record<string, string>;
 }

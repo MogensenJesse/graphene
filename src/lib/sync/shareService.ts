@@ -28,12 +28,15 @@ import {
   mountOfShare,
   type ShareRecord,
   saveShare,
+  turnDown,
+  turnedDown,
+  turnUp,
   updateShare,
 } from "./shares";
 import { ShareError } from "./syncMessages";
 import { setShareStatus, sharesChanged } from "./syncStatus";
 import { shareDiskTauri, vaultIoTauri } from "./vaultIoTauri";
-import { safeFolder } from "./vaultStore";
+import { loadSyncState, safeFolder } from "./vaultStore";
 
 /** A share of a vault as the screens need it. `at` is the folder's path in the vault (a folder share) or the list's id (a list share). */
 export interface ShareInfo {
@@ -235,6 +238,7 @@ export async function setUpShare(
   const user = requireUser();
   const { folders, mounts, shares } = await layout(vault);
   if (shares.some((s) => s.scope === share.id)) return;
+  await turnUp(shareDiskTauri(vault), share.id); // the person asks for it here: it is not turned down any more
   if ("folder" in at) {
     const why = checkMount(at.folder, mounts, folders);
     if (why) throw new ShareError(why);
@@ -257,6 +261,80 @@ export async function setUpShare(
   });
   sharesChanged();
   void syncVaultNow(vault);
+}
+
+// What listOf found for a share, kept for ten minutes: a share that is not this vault's (it is set up in another vault of the account)
+// would otherwise be asked about again after every sync
+const LIST_KEPT_MS = 10 * 60_000;
+const listKept = new Map<string, { at: number; list: string | null }>();
+const settingUp = new Set<string>();
+
+/** Forgets what the automatic set-up learned (the tests make a new cloud with the same ids). */
+export function resetAutoShares() {
+  listKept.clear();
+  settingUp.clear();
+}
+
+async function listOfKept(
+  vault: string,
+  scope: string,
+): Promise<string | null> {
+  const key = `${vault}|${scope}`;
+  const kept = listKept.get(key);
+  if (kept && Date.now() - kept.at < LIST_KEPT_MS) return kept.list;
+  const list = await listOf(scope);
+  listKept.set(key, { at: Date.now(), list });
+  return list;
+}
+
+/**
+ * Sets up on this device the shares of the account that it has not got, so a share made or accepted on one device is on all of them
+ * without a click: a folder share where the folder list says its folder is (`FolderEntry.share`), when that folder is on the disk, is
+ * not in a share and has no notes (they would be added to the share); a task list share where the list is in the vault already. What
+ * the person turned down here (`keepAsCopy`) is left alone, and so is anything else, for "Set up here" in the Account panel. Never
+ * fails: a share that cannot be placed is not set up. Gives how many were.
+ */
+export async function autoSetUpShares(vault: string): Promise<number> {
+  if (!getSession()?.userId || settingUp.has(vault)) return 0;
+  settingUp.add(vault);
+  let done = 0;
+  try {
+    const state = await loadSyncState(vaultIoTauri(vault));
+    if (!state) return 0;
+    const disk = shareDiskTauri(vault);
+    const have = new Set((await loadShares(disk)).map((r) => r.scope));
+    const off = await turnedDown(disk);
+    const wanted = (await remoteShares()).filter(
+      (s) => !have.has(s.id) && !off.has(s.id),
+    );
+    // Where the folder list says each share's folder is on this device
+    const folderOf = new Map<string, string>();
+    for (const [fid, scope] of Object.entries(state.links ?? {})) {
+      const path = state.folders?.[fid];
+      if (path !== undefined) folderOf.set(scope, path);
+    }
+    for (const share of wanted) {
+      try {
+        const folder = folderOf.get(share.id);
+        if (folder !== undefined) {
+          if ((await notesIn(vault, folder)) > 0) continue;
+          await setUpShare(vault, share, { folder });
+        } else {
+          const list = await listOfKept(vault, share.id);
+          if (list === null) continue;
+          await setUpShare(vault, share, { list });
+        }
+        done++;
+      } catch {
+        // not placeable here (the folder is not on the disk, is in another share, the list is not here yet): left to "Set up here"
+      }
+    }
+  } catch {
+    // offline, signed out, a free account: nothing to set up now
+  } finally {
+    settingUp.delete(vault);
+  }
+  return done;
 }
 
 /** How many notes (live or in the trash) are in a folder of the vault: setting a share up in a folder that has some adds them to it. */
@@ -315,6 +393,15 @@ export async function detachShare(vault: string, scope: string) {
   setShareStatus(scope, null);
   sharesChanged();
   void syncVaultNow(vault);
+}
+
+/**
+ * Lets go of a share on this device only and keeps it so: the account's other devices go on with it, and this one does not set it up
+ * again by itself (the person can, with "Set up here").
+ */
+export async function keepAsCopy(vault: string, scope: string) {
+  await turnDown(shareDiskTauri(vault), scope);
+  await detachShare(vault, scope);
 }
 
 /** A member leaves a share: the server first, then the device. A share the server no longer has them in is let go of all the same. */

@@ -90,6 +90,8 @@ export interface VaultIo {
    * partition.ts). They are not in this scope any more, but they are not a wiped vault either: the guard below does not count them.
    */
   elsewhere?(): ReadonlySet<string>;
+  /** The folders of this view that are a share on this device (path and scope): their entries in the folder list say so (`FolderEntry.share`). */
+  links?(): ReadonlyMap<string, string>;
 }
 
 /** The ids of the docs that are not notes: there is one folder list and one task index. */
@@ -182,7 +184,13 @@ export function createVaultStore(
     const ranks = new Map<string, number>();
     for (const f of [...folders, ...also])
       if (f.order !== undefined) ranks.set(f.id, f.order);
-    return recordsOf(idMap(), ranks);
+    // What the list said last (a share this device has not set up is still a share), and what this device has set up itself
+    const links: Record<string, string> = { ...(st.links ?? {}) };
+    for (const [path, scope] of io.links?.() ?? []) {
+      const fid = owner.get(path);
+      if (fid !== undefined) links[fid] = scope;
+    }
+    return recordsOf(idMap(), ranks, links);
   }
 
   function notePayload(n: NoteFile, text: string): string {
@@ -313,6 +321,13 @@ export function createVaultStore(
       ...(w.order !== undefined ? { order: w.order } : {}),
     }));
     await io.saveFolders({ create, remove, ranks });
+    const links = Object.fromEntries(
+      wanted.flatMap((e) =>
+        e.share !== undefined && named.has(e.id) ? [[e.id, e.share]] : [],
+      ),
+    );
+    if (Object.keys(links).length > 0) st.links = links;
+    else delete st.links;
     // What the disk is now: the new directories get their ids, and the notes that waited for a folder go into it
     await scan();
     await settleLimbo();
@@ -327,6 +342,7 @@ export function createVaultStore(
         // The engine's state is the one that is saved: it takes what this store worked out before it had it
         state.folders ??= st.folders;
         state.limbo ??= st.limbo;
+        state.links ??= st.links;
         st = state;
       }
       const s = await scan();
@@ -528,12 +544,14 @@ export function parseSyncState(text: string): SyncState | null {
         : undefined;
     const folders = strings(v.folders);
     const limbo = strings(v.limbo);
+    const links = strings(v.links);
     return {
       scope: v.scope,
       cursor: v.cursor,
       docs: v.docs,
       ...(folders ? { folders } : {}),
       ...(limbo ? { limbo } : {}),
+      ...(links && Object.keys(links).length > 0 ? { links } : {}),
     };
   } catch {
     return null;

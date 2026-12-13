@@ -232,6 +232,12 @@ export function personalIo(
     readState: () => io.readState(),
     writeState: (t) => io.writeState(t),
     elsewhere: () => inShares,
+    links: () =>
+      new Map(
+        mounts()
+          .filter(isFolderMount)
+          .map((m): [string, string] => [m.root, m.scope]),
+      ),
   };
 }
 

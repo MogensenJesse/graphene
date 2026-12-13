@@ -3,6 +3,7 @@
 // with what is mounted, who set it up, and the share's own sync state. The device is "set up" for a share when the file is there.
 // The file is the device's own: another device of the same person has its own, with its own folder name.
 import type { Mount, StateFile } from "./partition";
+import { SAFE_SCOPE } from "./payload";
 import type { SyncState } from "./types";
 import { parseSyncState } from "./vaultStore";
 
@@ -33,9 +34,6 @@ export interface ShareDisk {
   /** Makes a folder of the vault (and the ones above it): where an accepted share goes. */
   makeFolder(path: string): Promise<void>;
 }
-
-/** What a scope id may look like where it is a file name: the server's ids are UUIDs, and nothing else gets near the disk. */
-const SAFE_SCOPE = /^[A-Za-z0-9-]{1,64}$/;
 
 export const isFolderShare = (
   r: ShareRecord,
@@ -115,6 +113,21 @@ export function stateFileOf(disk: ShareDisk, scope: string): StateFile {
       if (r && state) await saveShare(disk, { ...r, state });
     },
   };
+}
+
+// A share the person turned down on this device (kept it as their own copy here) is a file of its own, `off-<scope>.json` next to
+// the records; it is no record (`loadShares` leaves it out), and the automatic set-up skips what it names.
+const OFF = "off-";
+export const turnDown = (disk: ShareDisk, scope: string) =>
+  disk.write(OFF + scope, "off");
+export const turnUp = (disk: ShareDisk, scope: string) =>
+  disk.remove(OFF + scope);
+export async function turnedDown(disk: ShareDisk): Promise<Set<string>> {
+  return new Set(
+    (await disk.list())
+      .filter((name) => name.startsWith(OFF))
+      .map((name) => name.slice(OFF.length)),
+  );
 }
 
 /** Changes what one field of a record holds, as the file is now; nothing when the record is gone. */

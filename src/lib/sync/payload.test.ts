@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   cleanNotePayload,
+  foldersJson,
   itemToPayload,
   type NotePayload,
   normalizePayload,
   noteJson,
+  parseFolders,
   parseNotePayload,
   payloadToItem,
   trashedPayload,
@@ -61,4 +63,28 @@ test("a payload cannot add a key or end the frontmatter through its extra lines"
   assert.deepEqual(back?.extra, ["tags: ok"]);
   assert.equal(back?.title, "t");
   assert.equal(back?.body, "b");
+});
+
+test("a folder's share link is kept by the folder list, round trips, and is read only when it looks like a scope id", () => {
+  const text = foldersJson([
+    { id: "f~aaaaaaaaaa", name: "Plans", parent: null, share: "abc-123" },
+    { id: "f~bbbbbbbbbb", name: "Mine", parent: null },
+  ]);
+  assert.match(text, /"share":"abc-123"/);
+  assert.equal(normalizePayload("folders", text), text);
+  assert.equal(parseFolders(text)[0].share, "abc-123");
+  assert.equal("share" in parseFolders(text)[1], false);
+  // another device's text is not trusted: a link that could not be a file name is left out, and an entry without a name has none
+  const bad = JSON.stringify({
+    v: 2,
+    folders: [
+      { id: "f~cccccccccc", name: "A", parent: null, share: "../x" },
+      { id: "f~dddddddddd", name: "B", parent: null, share: 5 },
+      { id: "Old", share: "abc-123" },
+    ],
+  });
+  assert.deepEqual(
+    parseFolders(bad).map((f) => f.share),
+    [undefined, undefined, undefined],
+  );
 });

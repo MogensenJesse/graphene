@@ -126,6 +126,18 @@ test("a folder with two ids keeps both in the list, and both follow it when it i
   assert.deepEqual(map, { [X]: "Docs", [Y]: "Docs", [Z]: "Docs/sub" });
 });
 
+test("a folder that is a share says so in the list, and only that one", () => {
+  const map: FolderMap = { [X]: "A", [Y]: "A/B" };
+  const records = recordsOf(map, new Map(), { [X]: "scope-1", other: "nope" });
+  assert.deepEqual(
+    records.sort((a, b) => (a.id < b.id ? -1 : 1)),
+    [
+      { id: X, name: "A", parent: null, share: "scope-1" },
+      { id: Y, name: "B", parent: X },
+    ],
+  );
+});
+
 test("the list names every folder and points it at its parent, and paths come back from it", () => {
   const map: FolderMap = { [X]: "A", [Y]: "A/B", [Z]: "C" };
   const records = recordsOf(map, new Map([["C", 3]]));

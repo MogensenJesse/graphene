@@ -4,6 +4,7 @@ import { rescanDue } from "../lib/rescanGate";
 import { getSession, subscribeSession } from "../lib/sync/account";
 import { cameBack, pollDelay } from "../lib/sync/pollDelay";
 import { syncVaultNow } from "../lib/sync/service";
+import { autoSetUpShares } from "../lib/sync/shareService";
 import { onApplied } from "../lib/sync/syncStatus";
 import type { SyncReport } from "../lib/sync/types";
 import { pathKey } from "../lib/vaultList";
@@ -44,11 +45,13 @@ export function useSync({
     if (document.hidden) return;
     last.current = Date.now();
     if (!poll) active.current = last.current;
-    void syncVaultNow(vaultPath, poll);
+    return syncVaultNow(vaultPath, poll);
   });
 
   useEffect(() => {
-    run();
+    // At start the shares of the account that this device has not got are set up, once the folder list has come (and again after a sync that
+    // brought something: below)
+    void run()?.then(() => autoSetUpShares(vaultPath));
     const stop = onAppFocus(() => {
       if (rescanDue(last.current, Date.now())) run();
     });
@@ -79,6 +82,7 @@ export function useSync({
       if (pathKey(vault) !== pathKey(vaultPath)) return;
       touch();
       apply.current(report);
+      void autoSetUpShares(vault);
     });
     // Signing in is a reason to sync now: a device that started signed out shows "signed out" on the vault until something runs a sync
     const signedIn = subscribeSession(() => {

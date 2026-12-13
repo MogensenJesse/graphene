@@ -177,6 +177,7 @@ class Cloud {
 let cloud: Cloud;
 
 beforeEach(() => {
+  service.resetAutoShares();
   h.user = "ann";
   h.ios.clear();
   cloud = new Cloud();
@@ -496,6 +497,108 @@ test("a task list is shared as its own scope, and the one who joins gets a list 
   );
 });
 
+/** A second device of `user`: it downloads their vault (the folders come, empty where a folder is a share). */
+async function secondDevice(user: string, path: string, of: string) {
+  const io = new FakeIo();
+  h.ios.set(path, io);
+  service.expectDownload(path, personalOf(of));
+  await sync(user, path);
+  return io;
+}
+
+const folderDoc = (vault: string) =>
+  JSON.parse(
+    cloud.servers.get(personalOf(vault))?.docs.get("folders")?.payload ?? "{}",
+  ).folders as { name: string; share?: string }[];
+
+test("a folder share is set up by itself on the owner's other device, and the link stays in the folder list through its syncs", async () => {
+  const { share } = await annAndBen();
+  assert.equal(folderDoc("/ann").find((f) => f.name === "Plans")?.share, share);
+  const phone = await secondDevice("ann", "/phone", "/ann");
+  assert.deepEqual(await service.listShares("/phone"), []);
+  assert.equal((await sync("ann", "/phone")) !== null, true);
+  assert.equal(folderDoc("/ann").find((f) => f.name === "Plans")?.share, share); // not erased by a device that has not set it up
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+  assert.deepEqual(await service.listShares("/phone"), [
+    { scope: share, kind: "folder", at: "Plans", name: "Plans", role: "owner" },
+  ]);
+  await sync("ann", "/phone");
+  assert.deepEqual(filesIn(phone, "Plans"), ["a1", "a2"]);
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 0); // once
+});
+
+test("a member's other device gets the share they accepted, in the folder they named", async () => {
+  const { share } = await annAndBen();
+  await sync("ben", "/ben");
+  const phone = await secondDevice("ben", "/benphone", "/ben");
+  assert.equal(await as("ben", () => service.autoSetUpShares("/benphone")), 1);
+  const [mine] = await service.listShares("/benphone");
+  assert.deepEqual(
+    [mine.scope, mine.at, mine.role],
+    [share, "From Ann", "editor"],
+  );
+  await sync("ben", "/benphone");
+  assert.deepEqual(filesIn(phone, "From Ann"), ["a1", "a2"]);
+});
+
+test("the automatic set-up never goes into a folder that has notes, and leaves a share the person turned down on this device", async () => {
+  const { share } = await annAndBen();
+  const phone = await secondDevice("ann", "/phone", "/ann");
+  phone.note("mine", {}, "Plans");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 0);
+  assert.deepEqual(await service.listShares("/phone"), []);
+
+  phone.files.clear();
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+  await as("ann", () => service.keepAsCopy("/phone", share));
+  assert.deepEqual(await service.listShares("/phone"), []);
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 0);
+  assert.deepEqual(await service.listShares("/phone"), []);
+  // "Set up here" is the person's own word: it works, and turns the share on again
+  await as("ann", () =>
+    service.setUpShare(
+      "/phone",
+      { id: share, kind: "share", name: "Plans", role: "owner", head: 0 },
+      { folder: "Plans" },
+    ),
+  );
+  await as("ann", () => service.detachShare("/phone", share));
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+});
+
+test("a task list share is set up by itself on the owner's other device, which has the list from the task index", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  await changeIndex(ann.tasks, "/ann", (i) =>
+    addList(i, { id: "groceries", name: "Groceries" }),
+  );
+  await changeTasks(ann.tasks, "/ann", "groceries", () => [
+    makeTask({ id: "t1", title: "Milk", now: "2026-01-01T00:00:00.000Z" }),
+  ]);
+  await sync("ann", "/ann");
+  const share = await as("ann", () =>
+    service.shareList("/ann", "groceries", "Groceries"),
+  );
+  await sync("ann", "/ann");
+  const phone = await secondDevice("ann", "/phone", "/ann");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+  assert.deepEqual((await service.listShares("/phone"))[0].scope, share);
+  await sync("ann", "/phone");
+  assert.equal(
+    (await readTasks(phone.tasks, "/phone", "groceries"))[0].title,
+    "Milk",
+  );
+});
+
+test("a share that was stopped is not set up again anywhere, and a device that has no sync, or is signed out, sets nothing up", async () => {
+  const { share } = await annAndBen();
+  await secondDevice("ann", "/phone", "/ann");
+  await as("ann", () => service.stopSharing("/ann", share));
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 0);
+  assert.equal(await as("ann", () => service.autoSetUpShares("/nowhere")), 0);
+  h.user = "";
+  assert.equal(await service.autoSetUpShares("/phone"), 0);
+});
+
 test("a note deleted for good in a share is put back by pushing its last text, and a second try on the old revision is refused", async () => {
   const { ann, ben, share } = await annAndBen();
   for (const path of [...ann.files.keys()])
@@ -593,16 +696,14 @@ async function randomRun(seed: number) {
     );
     await sync(d.user, path(d));
   }
-  // Ann's second device downloads her vault, which brings the folder, and sets the share up in it
+  // Ann's second device downloads her vault, which brings the folder, and sets the share up in it by itself
   h.ios.set(path(ann2), io.ann2);
   service.expectDownload(path(ann2), personalOf(path(ann)));
   await sync("ann", path(ann2));
-  await as("ann", () =>
-    service.setUpShare(
-      path(ann2),
-      { id: share, kind: "share", name: "Plans", role: "owner", head: 0 },
-      { folder: "Plans" },
-    ),
+  assert.equal(
+    await as("ann", () => service.autoSetUpShares(path(ann2))),
+    1,
+    `the share was not set up by itself (seed ${seed})`,
   );
   await sync("ann", path(ann2));
 
