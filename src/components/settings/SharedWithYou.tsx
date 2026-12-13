@@ -10,7 +10,9 @@ import {
   notesIn,
   placesFor,
   remoteShares,
+  type ShareContent,
   setUpShare,
+  shareContent,
 } from "../../lib/sync/shareService";
 import { explain } from "../../lib/sync/syncMessages";
 import { subscribeShares } from "../../lib/sync/syncStatus";
@@ -112,10 +114,23 @@ function SetUp({
   const [count, setCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A share of a note goes into a folder (or the top of the vault) as that one note, not as a folder of its own
+  const [what, setWhat] = useState<ShareContent | null>(null);
+  useEffect(() => {
+    let stale = false;
+    shareContent(share.id).then(
+      (w) => !stale && setWhat(w),
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [share.id]);
+  const note = what?.kind === "note" ? what : null;
   const choose = (value: string) => {
     setPick(value);
     setCount(0);
-    if (value.startsWith("folder:"))
+    if (!note && value.startsWith("folder:"))
       void notesIn(vault, value.slice(7)).then(setCount, () => {});
   };
   const go = async () => {
@@ -125,9 +140,14 @@ function SetUp({
       await setUpShare(
         vault,
         share,
-        pick.startsWith("folder:")
-          ? { folder: pick.slice(7) }
-          : { list: pick.slice(5) },
+        note
+          ? {
+              note: note.note,
+              into: pick === "top:" ? null : pick.slice(7),
+            }
+          : pick.startsWith("folder:")
+            ? { folder: pick.slice(7) }
+            : { list: pick.slice(5) },
       );
       onDone();
     } catch (err) {
@@ -144,17 +164,21 @@ function SetUp({
         disabled={busy}
         onChange={(e) => choose(e.target.value)}
       >
-        <option value="">Choose a folder or list…</option>
+        <option value="">
+          {note ? "Choose where the note goes…" : "Choose a folder or list…"}
+        </option>
+        {note && <option value="top:">The top of the vault</option>}
         {places.folders.map((f) => (
           <option key={f} value={`folder:${f}`}>
             Folder: {f}
           </option>
         ))}
-        {places.lists.map((l) => (
-          <option key={l.id} value={`list:${l.id}`}>
-            Task list: {l.name}
-          </option>
-        ))}
+        {!note &&
+          places.lists.map((l) => (
+            <option key={l.id} value={`list:${l.id}`}>
+              Task list: {l.name}
+            </option>
+          ))}
       </select>
       <Button
         variant="primary"

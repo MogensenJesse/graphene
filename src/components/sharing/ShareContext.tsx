@@ -3,9 +3,9 @@
 import { createContext, useContext } from "react";
 import type { ShareInfo } from "../../lib/sync/shareService";
 
-/** What the Share dialog is opened for: a folder (its path in the vault) or a task list (its id), and its name. */
+/** What the Share dialog is opened for: a folder (its path in the vault), a task list or a note (its id), and its name. */
 export interface ShareTarget {
-  kind: "folder" | "list";
+  kind: "folder" | "list" | "note";
   id: string;
   name: string;
 }

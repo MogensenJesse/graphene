@@ -56,6 +56,7 @@ import {
 import { compareNames, itemKind } from "../../lib/utils";
 import type { Folder, Item, ItemKind } from "../../types";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
+import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import Button from "../ui/Button";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
@@ -83,7 +84,12 @@ import Segmented from "../ui/Segmented";
 import Tooltip from "../ui/Tooltip";
 import FolderRow from "./FolderRow";
 import ItemRow from "./ItemRow";
-import { colorEntry, folderChoiceEntries, revealEntries } from "./menuEntries";
+import {
+  colorEntry,
+  folderChoiceEntries,
+  revealEntries,
+  shareEntry,
+} from "./menuEntries";
 import { NEW_KINDS, newItemEntries } from "./newKinds";
 import SearchNavItem from "./SearchNavItem";
 import SidebarHeader from "./SidebarHeader";
@@ -343,6 +349,7 @@ function Sidebar({
   onOpenSearch,
 }: SidebarProps) {
   perfRender("Sidebar");
+  const { shares, open: openShare } = useShareMarks();
   const [showAddFolder, setShowAddFolder] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>(readSort);
   const { open, openAt } = useContextMenu();
@@ -691,6 +698,9 @@ function Sidebar({
         onSelect: () => setRenamingItemId(item.id),
       },
       colorEntry(noteColor(item), (color) => onColorItem(item.id, color)),
+      shareEntry(shareOf(shares, "note", item.id) !== undefined, () =>
+        openShare({ kind: "note", id: item.id, name: item.title }),
+      ),
       {
         label: "Duplicate",
         icon: <CopyIcon size={14} />,

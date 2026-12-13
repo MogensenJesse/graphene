@@ -51,7 +51,7 @@ interface ShareDialogProps {
   onClose: () => void;
 }
 
-const NOUN = { folder: "folder", list: "task list" } as const;
+const NOUN = { folder: "folder", list: "task list", note: "note" } as const;
 
 /** Runs a job with a busy flag and the sentence of its failure, for the buttons of the dialog. */
 function useJob() {
@@ -99,7 +99,10 @@ function ManageShare({
   );
   const owner = !share || share.role === "owner";
   const noun = NOUN[target.kind];
-  const things = target.kind === "folder" ? "its notes" : "its tasks";
+  const things = { folder: "its notes", list: "its tasks", note: "the note" }[
+    target.kind
+  ];
+  const whole = target.kind === "note";
   const [confirm, setConfirm] = useState<"leave" | "keep" | null>(null);
   const { busy, error, run } = useJob();
   // What a share that is on its way out can still do here: leave and keep need a share
@@ -121,13 +124,13 @@ function ManageShare({
           <>
             <p className="settings__text">
               Share this {noun} by adding someone to it. You and everyone you
-              add keep what is in it up to date together, on all your devices.
-              Each of you needs an account on a paid plan.
+              add keep {whole ? "it" : "what is in it"} up to date together, on
+              all your devices. Each of you needs an account on a paid plan.
             </p>
             <p className="settings__text">
-              What is in it syncs to the share instead of to your own copy, and
-              counts toward <em>your</em> storage. Everyone in it can change and
-              delete {things}.
+              {whole ? "The note" : "What is in it"} syncs to the share instead
+              of to your own copy, and counts toward <em>your</em> storage.
+              Everyone in it can change and delete {things}.
               {target.kind === "folder" &&
                 " Taking a note out of the shared folder deletes it for the others too."}
             </p>

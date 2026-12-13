@@ -94,7 +94,7 @@ What an assistant may do with your notes is set in its own permissions.
 | Tool | What it does |
 |---|---|
 | `list_vaults` | The vaults shared with assistants, and which one is open in Graphene |
-| `list_shares` | The folders and to-do lists that other people share, with your role (read only) |
+| `list_shares` | The folders, to-do lists and notes that other people share, with your role (read only) |
 | `list_folders` | The folders, with how many notes each holds and whether other people share them |
 | `create_folder` | An empty folder (the folders above it are made too) |
 | `rename_folder` | Give a folder a new name; its notes come along |

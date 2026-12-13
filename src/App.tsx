@@ -25,12 +25,14 @@ import NotePending from "./components/note/NotePending";
 import {
   ShareProvider,
   type ShareTarget,
+  shareOf,
 } from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
 import {
   colorEntry,
   folderChoiceEntries,
   revealEntries,
+  shareEntry,
 } from "./components/sidebar/menuEntries";
 import NewFab from "./components/sidebar/NewFab";
 import { newItemEntries } from "./components/sidebar/newKinds";
@@ -856,6 +858,15 @@ function MainApp({
             colorEntry(noteColor(selectedItem), (color) =>
               handleColorItem(selectedItem.id, color),
             ),
+            shareEntry(
+              shareOf(shares, "note", selectedItem.id) !== undefined,
+              () =>
+                shareMarks.open({
+                  kind: "note",
+                  id: selectedItem.id,
+                  name: selectedItem.title,
+                }),
+            ),
           ]
         : []),
       {
@@ -907,6 +918,8 @@ function MainApp({
       flushRef,
       syncedScope,
       openHistory,
+      shares,
+      shareMarks,
       handleDuplicate,
       handleColorItem,
       handleRevealItem,

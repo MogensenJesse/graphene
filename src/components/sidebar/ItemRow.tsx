@@ -5,8 +5,9 @@ import { pointBelow } from "../../lib/popoverBounds";
 import type { ColorKey } from "../../lib/taskStore";
 import { treeItemId } from "../../lib/treeNav";
 import type { ItemKind } from "../../types";
+import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ColorDot from "../ui/ColorDot";
-import { EllipsisIcon, KindIcon } from "../ui/Icon";
+import { EllipsisIcon, KindIcon, UsersIcon } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Tooltip from "../ui/Tooltip";
@@ -49,6 +50,7 @@ function ItemRow({
   onMore,
 }: ItemRowProps) {
   perfRender("ItemRow");
+  const shared = shareOf(useShareMarks().shares, "note", id) !== undefined;
 
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree container is the single tab stop and takes the arrow keys, so rows are not focusable
@@ -89,6 +91,16 @@ function ItemRow({
         />
       ) : (
         <span className="item-row__title">{title}</span>
+      )}
+      {shared && (
+        <span
+          className="shared-mark"
+          role="img"
+          aria-label="Shared"
+          title="Shared"
+        >
+          <UsersIcon size={12} />
+        </span>
       )}
       {isUnsaved && (
         <Tooltip label="Unsaved changes">

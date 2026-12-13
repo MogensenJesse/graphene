@@ -11,6 +11,7 @@ import {
   ExternalLinkIcon,
   FolderIcon,
   NoFolderIcon,
+  UsersIcon,
 } from "../ui/Icon";
 
 interface FolderChoice {
@@ -69,6 +70,15 @@ const COLOR_LABEL: Record<ColorKey, string> = {
   blue: "Blue",
   purple: "Purple",
 };
+
+/** "Share…" of a note ("Sharing…" once it is one): opens the dialog for it. */
+export function shareEntry(shared: boolean, onOpen: () => void): MenuEntry {
+  return {
+    label: shared ? "Sharing…" : "Share…",
+    icon: <UsersIcon size={14} />,
+    onSelect: onOpen,
+  };
+}
 
 /** The "Color" submenu of a list or a note: no colour, then the six, the one it has now checked. */
 export function colorEntry(
