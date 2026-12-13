@@ -137,6 +137,50 @@ export async function shareFolder(
   return makeShare(vault, name, user, { root: folder });
 }
 
+/**
+ * Shares a folder or a task list with a person: the first person makes the share (named like the folder or list) and every call
+ * invites. A share made here whose invitation is refused (a bad address, the server's limits) is ended again, so asking to share with
+ * nobody leaves nothing behind. A mail that cannot be sent is no failure: `mailed` is false and the screen says to tell them.
+ */
+export async function shareWith(
+  vault: string,
+  target: { kind: "folder" | "list"; id: string; name: string },
+  email: string,
+): Promise<{ scope: string; id: string; mailed: boolean }> {
+  const have = (await listShares(vault)).find(
+    (s) => s.kind === target.kind && s.at === target.id,
+  );
+  const name = target.name.trim() || target.id;
+  const scope =
+    have?.scope ??
+    (target.kind === "folder"
+      ? await shareFolder(vault, target.id, name)
+      : await shareList(vault, target.id, name));
+  try {
+    return { scope, ...(await inviteByEmail(scope, email)) };
+  } catch (err) {
+    if (!have) await stopSharing(vault, scope).catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * Ends a share of this account's that nobody but its owner is in or invited to (the last person was removed, left, or said no): a
+ * share of nobody is not one. The folder or list stays as it is. Gives whether it ended one.
+ */
+export async function endShareIfEmpty(
+  vault: string,
+  scope: string,
+): Promise<boolean> {
+  const mine = (await listShares(vault)).find((s) => s.scope === scope);
+  if (mine?.role !== "owner") return false;
+  const { members, invites } = await api().listMembers(scope);
+  if (members.some((m) => m.role !== "owner") || invites.length > 0)
+    return false;
+  await stopSharing(vault, scope);
+  return true;
+}
+
 /** Shares a task list (not the one every vault has). */
 export async function shareList(
   vault: string,

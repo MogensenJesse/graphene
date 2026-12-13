@@ -4,6 +4,7 @@
 
 ### New
 - **Editor:** **Tab** and **Shift+Tab** move every selected line: list items by a level, other lines by two spaces
+- **Sharing:** share a folder or task list by adding a person to it: the first invitation makes the share and removing the last person ends it, so there is no start or stop button (a member still has **Leave**)
 - **Sharing:** a share you made or accepted on one device is set up on your other devices by itself, in the folder or list it is in there (a folder that already has notes is left for **Set up here**, and **Keep as my own copy here** is not undone)
 - **Sharing:** the invitation field lists the people you invited before, so one click fills in their address
 - **Search:** a note opened from a result has the words you searched for painted until you click or type

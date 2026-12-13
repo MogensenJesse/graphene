@@ -1,10 +1,12 @@
-// "Share…" of a folder or a task list: what sharing means and how to start it; for a share, who is in it (the owner invites and
-// removes), what was deleted in it and can be had back, what happened in it lately, and the way out (leave, stop, or keep it as a
-// copy of one's own here). Everything the server says goes through `explain`, which has a sentence for each refusal.
+// "Share…" of a folder or a task list: who it is shared with (the owner adds and removes people; adding the first person is what
+// shares it, removing the last ends the share), what was deleted in it and can be had back, what happened in it lately, and the way
+// out for a member (leave, or keep it as a copy of one's own here). Everything the server says goes through `explain`, which has a
+// sentence for each refusal.
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -24,17 +26,15 @@ import {
 } from "../../lib/sync/recipients";
 import { syncVaultNow } from "../../lib/sync/service";
 import {
-  inviteByEmail,
+  endShareIfEmpty,
   keepAsCopy,
   leaveShare,
   purgeDeleted,
   restoreDeleted,
   type ShareInfo,
   shareActivity,
-  shareFolder,
-  shareList,
   shareTrash,
-  stopSharing,
+  shareWith,
 } from "../../lib/sync/shareService";
 import { explain } from "../../lib/sync/syncMessages";
 import { getShareStatus, subscribeStatus } from "../../lib/sync/syncStatus";
@@ -71,233 +71,208 @@ function useJob() {
   return { busy, error, run, setError };
 }
 
-function StartSharing({
-  vaultPath,
-  target,
-}: {
-  vaultPath: string;
-  target: ShareTarget;
-}) {
-  const [name, setName] = useState(target.name);
-  const { busy, error, run } = useJob();
-  const noun = NOUN[target.kind];
-  const start = () =>
-    run(async () => {
-      if (target.kind === "folder")
-        await shareFolder(vaultPath, target.id, name.trim());
-      else await shareList(vaultPath, target.id, name.trim());
-    });
-  return (
-    <div className="modal__body share-dialog__body">
-      <p className="settings__text">
-        Share this {noun} with other people. You and everyone you invite keep
-        what is in it up to date together, on all your devices. Each of you
-        needs an account on a paid plan.
-      </p>
-      <p className="settings__text">
-        What is in it syncs to the share instead of to your own copy, and counts
-        toward <em>your</em> storage. Everyone in the share can change and
-        delete {target.kind === "folder" ? "its notes" : "its tasks"}.
-        {target.kind === "folder" &&
-          " Taking a note out of the shared folder deletes it for the others too."}
-      </p>
-      <form
-        className="settings__row settings__row--wrap"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start();
-        }}
-      >
-        <input
-          className="settings__input"
-          aria-label="Name of the share"
-          value={name}
-          maxLength={200}
-          disabled={busy}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={busy || name.trim() === ""}
-        >
-          {busy ? "Sharing…" : `Share this ${noun}`}
-        </Button>
-      </form>
-      {error && (
-        <p className="settings__error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 type Tab = "people" | "trash" | "activity";
 
+/**
+ * One dialog for a folder or list, shared or not. Not shared: only the invitation field, and inviting the first person is what shares
+ * it. Shared: People, Deleted and Activity, and the way out for a member (leave, or keep a copy here). The owner has no "stop": removing
+ * the last person ends the share (see People).
+ */
 function ManageShare({
   vaultPath,
+  target,
   share,
   shares,
   onGone,
 }: {
   vaultPath: string;
-  share: ShareInfo;
+  target: ShareTarget;
+  share: ShareInfo | null;
   /** Every share of this vault: the invitation field offers the people invited to the ones this account owns. */
   shares: readonly ShareInfo[];
-  /** The share is not this device's any more (left, stopped, kept as a copy): the dialog has nothing more to show. */
+  /** The share is not this device's any more (left, kept as a copy): the dialog has nothing more to show. */
   onGone: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("people");
   const status = useSyncExternalStore(subscribeStatus, () =>
-    getShareStatus(share.scope),
+    getShareStatus(share?.scope ?? ""),
   );
-  const owner = share.role === "owner";
-  const noun = NOUN[share.kind];
-  const [confirm, setConfirm] = useState<"leave" | "stop" | "keep" | null>(
-    null,
-  );
+  const owner = !share || share.role === "owner";
+  const noun = NOUN[target.kind];
+  const things = target.kind === "folder" ? "its notes" : "its tasks";
+  const [confirm, setConfirm] = useState<"leave" | "keep" | null>(null);
   const { busy, error, run } = useJob();
+  // What a share that is on its way out can still do here: leave and keep need a share
+  const foot = share && (!owner || status.state === "error" || confirm);
 
   return (
     <>
       <div className="modal__body share-dialog__body">
-        <p className="settings__muted">
-          {owner
-            ? `You share this ${noun}. It counts toward your storage.`
-            : `${share.from ? `${share.from} shares` : "Shared with you"}: this ${noun} is kept up to date with the others.`}{" "}
-          Everyone in it can change and delete{" "}
-          {share.kind === "folder" ? "its notes" : "its tasks"}.
-          {share.kind === "folder" &&
-            " Taking a note out of the folder deletes it for the others too."}
-        </p>
+        {share ? (
+          <p className="settings__muted">
+            {owner
+              ? `You share this ${noun}. It counts toward your storage.`
+              : `${share.from ? `${share.from} shares` : "Shared with you"}: this ${noun} is kept up to date with the others.`}{" "}
+            Everyone in it can change and delete {things}.
+            {share.kind === "folder" &&
+              " Taking a note out of the folder deletes it for the others too."}
+          </p>
+        ) : (
+          <>
+            <p className="settings__text">
+              Share this {noun} by adding someone to it. You and everyone you
+              add keep what is in it up to date together, on all your devices.
+              Each of you needs an account on a paid plan.
+            </p>
+            <p className="settings__text">
+              What is in it syncs to the share instead of to your own copy, and
+              counts toward <em>your</em> storage. Everyone in it can change and
+              delete {things}.
+              {target.kind === "folder" &&
+                " Taking a note out of the shared folder deletes it for the others too."}
+            </p>
+          </>
+        )}
         {status.state === "error" && status.message && (
           <p className="settings__error" role="alert">
             {status.message}
           </p>
         )}
-        <Segmented
-          label="Share"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "people", label: "People" },
-            { value: "trash", label: "Deleted" },
-            { value: "activity", label: "Activity" },
-          ]}
-        />
-        {tab === "people" && (
-          <People share={share} shares={shares} owner={owner} />
+        {share && (
+          <Segmented
+            label="Share"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "people", label: "People" },
+              { value: "trash", label: "Deleted" },
+              { value: "activity", label: "Activity" },
+            ]}
+          />
         )}
-        {tab === "trash" && (
+        {(tab === "people" || !share) && (
+          <People
+            vaultPath={vaultPath}
+            target={target}
+            share={share}
+            shares={shares}
+          />
+        )}
+        {share && tab === "trash" && (
           <Deleted vaultPath={vaultPath} share={share} owner={owner} />
         )}
-        {tab === "activity" && <Activity share={share} />}
+        {share && tab === "activity" && <Activity share={share} />}
       </div>
-      <div className="share-dialog__foot">
-        {confirm === "stop" && (
-          <ConfirmBar
-            question={`Stop sharing “${share.name}”? Everyone keeps a copy of what is in it on their own devices, and nobody gets the others' changes any more.`}
-            confirmLabel="Stop sharing"
-            confirmDisabled={busy}
-            onConfirm={() =>
-              void run(async () => {
-                await stopSharing(vaultPath, share.scope);
-                onGone();
-              })
-            }
-            onCancel={() => setConfirm(null)}
-          />
-        )}
-        {confirm === "leave" && (
-          <ConfirmBar
-            question={`Leave “${share.name}”? The ${noun} stays here as your own copy; you get no more changes from the others and they get none from you.`}
-            confirmLabel="Leave"
-            confirmDisabled={busy}
-            onConfirm={() =>
-              void run(async () => {
-                await leaveShare(vaultPath, share.scope);
-                onGone();
-              })
-            }
-            onCancel={() => setConfirm(null)}
-          />
-        )}
-        {confirm === "keep" && (
-          <ConfirmBar
-            question={`Stop syncing “${share.name}” on this device? The ${noun} stays here as your own copy. The share goes on without it.`}
-            confirmLabel="Keep my copy"
-            confirmDisabled={busy}
-            onConfirm={() =>
-              void run(async () => {
-                await keepAsCopy(vaultPath, share.scope);
-                onGone();
-              })
-            }
-            onCancel={() => setConfirm(null)}
-          />
-        )}
-        {confirm === null && (
-          <div className="settings__row settings__row--wrap">
-            {owner ? (
-              <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() => setConfirm("stop")}
-              >
-                Stop sharing…
-              </Button>
-            ) : (
-              <Button disabled={busy} onClick={() => setConfirm("leave")}>
-                Leave…
-              </Button>
-            )}
-            {status.state === "error" && (
-              <Button
-                variant="link"
-                disabled={busy}
-                onClick={() => setConfirm("keep")}
-              >
-                Keep as my own copy here…
-              </Button>
-            )}
-          </div>
-        )}
-        {error && (
-          <p className="settings__error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+      {foot && (
+        <div className="share-dialog__foot">
+          {share && confirm === "leave" && (
+            <ConfirmBar
+              question={`Leave “${share.name}”? The ${noun} stays here as your own copy; you get no more changes from the others and they get none from you.`}
+              confirmLabel="Leave"
+              confirmDisabled={busy}
+              onConfirm={() =>
+                void run(async () => {
+                  await leaveShare(vaultPath, share.scope);
+                  onGone();
+                })
+              }
+              onCancel={() => setConfirm(null)}
+            />
+          )}
+          {share && confirm === "keep" && (
+            <ConfirmBar
+              question={`Stop syncing “${share.name}” on this device? The ${noun} stays here as your own copy. The share goes on without it.`}
+              confirmLabel="Keep my copy"
+              confirmDisabled={busy}
+              onConfirm={() =>
+                void run(async () => {
+                  await keepAsCopy(vaultPath, share.scope);
+                  onGone();
+                })
+              }
+              onCancel={() => setConfirm(null)}
+            />
+          )}
+          {confirm === null && (
+            <div className="settings__row settings__row--wrap">
+              {!owner && (
+                <Button disabled={busy} onClick={() => setConfirm("leave")}>
+                  Leave…
+                </Button>
+              )}
+              {status.state === "error" && (
+                <Button
+                  variant="link"
+                  disabled={busy}
+                  onClick={() => setConfirm("keep")}
+                >
+                  Keep as my own copy here…
+                </Button>
+              )}
+            </div>
+          )}
+          {error && (
+            <p className="settings__error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
 function People({
+  vaultPath,
+  target,
   share,
   shares,
-  owner,
 }: {
-  share: ShareInfo;
+  vaultPath: string;
+  target: ShareTarget;
+  /** Null while the folder or list is not shared: adding the first person shares it. */
+  share: ShareInfo | null;
   shares: readonly ShareInfo[];
-  owner: boolean;
 }) {
+  const owner = !share || share.role === "owner";
+  const scope = share?.scope ?? null;
+  const noun = NOUN[target.kind];
   const [members, setMembers] = useState<Members | null>(null);
   const [email, setEmail] = useState("");
   const [told, setTold] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const { busy, error, run, setError } = useJob();
+  // A share that was there when the dialog opened, not one this dialog made: only that one is looked at for being empty
+  const opened = useRef(scope !== null);
+  const newest = useRef(0);
 
-  const load = useCallback(async () => {
-    try {
-      setMembers(await api().listMembers(share.scope));
-    } catch (err) {
-      setError(explain(err));
-    }
-  }, [share.scope, setError]);
+  const load = useCallback(
+    async (of: string) => {
+      const n = ++newest.current;
+      try {
+        const got = await api().listMembers(of);
+        if (n === newest.current) setMembers(got);
+      } catch (err) {
+        setError(explain(err));
+      }
+    },
+    [setError],
+  );
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (scope) void load(scope);
+    else setMembers(null);
+  }, [scope, load]);
+
+  // The person who owns a share with nobody in it (the last one left or said no) opens it to a plain invitation field again
+  useEffect(() => {
+    if (!opened.current || !members || !scope || !owner) return;
+    opened.current = false;
+    if (
+      !members.members.some((m) => m.role !== "owner") &&
+      !members.invites.length
+    )
+      void endShareIfEmpty(vaultPath, scope).catch(() => {});
+  }, [members, scope, owner, vaultPath]);
 
   // The people invited before: those of the shares this account owns (the server shows addresses only to an owner), fetched
   // once, and the ones remembered on this device (see lib/sync/recipients)
@@ -310,7 +285,7 @@ function People({
     if (!owner || !ownScopes) return;
     let cancelled = false;
     void Promise.allSettled(
-      ownScopes.split(",").map((scope) => api().listMembers(scope)),
+      ownScopes.split(",").map((s) => api().listMembers(s)),
     ).then((results) => {
       if (!cancelled)
         setOthers(
@@ -322,31 +297,49 @@ function People({
     };
   }, [owner, ownScopes]);
   const past = useMemo(() => {
-    if (!members) return [];
-    const inShare = [
-      ...members.members.map((m) => m.email ?? ""),
-      ...members.invites.map((i) => i.email),
-    ];
+    const inShare = members
+      ? [
+          ...members.members.map((m) => m.email ?? ""),
+          ...members.invites.map((i) => i.email),
+        ]
+      : [];
     return pastRecipients(others, rememberedRecipients(), inShare);
   }, [others, members]);
+
+  // Everyone but the owner, the people the share is for: removing the last one ends it
+  const people =
+    (members?.members.filter((m) => m.role !== "owner").length ?? 0) +
+    (members?.invites.length ?? 0);
+  const lastOne = people === 1;
+  const endsIt = share
+    ? `Nobody else is left, so this also stops sharing “${share.name}”. You keep the ${noun}; they keep a copy of what is in it.`
+    : "";
 
   const invite = () =>
     run(async () => {
       const address = email.trim();
-      const { mailed } = await inviteByEmail(share.scope, address);
+      const sent = await shareWith(vaultPath, target, address);
       rememberRecipient(address);
       setEmail("");
       setTold(
-        mailed
+        sent.mailed
           ? `An invitation was mailed to ${address}.`
           : `The invitation for ${address} is made, but the mail could not be sent. Tell them to sign in to Graphene with that address: it is waiting under Account.`,
       );
-      await load();
+      await load(sent.scope);
+    });
+
+  /** Takes a person (or an invitation) away; when that was the last one the share ends with it. */
+  const take = (job: () => Promise<void>) =>
+    run(async () => {
+      await job();
+      if (scope && !(await endShareIfEmpty(vaultPath, scope)))
+        await load(scope);
     });
 
   return (
     <div className="share-dialog__section">
-      {members === null && !error && (
+      {scope && members === null && !error && (
         <p className="settings__muted">Loading…</p>
       )}
       <ul className="share-dialog__list">
@@ -371,14 +364,17 @@ function People({
             )}
             {removing === m.user_id && (
               <ConfirmBar
-                question={`Remove ${m.email ?? m.name}? They keep a copy of what is in the share on their own devices, and get no more changes.`}
-                confirmLabel="Remove"
+                question={
+                  lastOne
+                    ? endsIt
+                    : `Remove ${m.email ?? m.name}? They keep a copy of what is in the share on their own devices, and get no more changes.`
+                }
+                confirmLabel={lastOne ? "Remove and stop sharing" : "Remove"}
                 confirmDisabled={busy}
                 onConfirm={() => {
                   setRemoving(null);
-                  void run(async () => {
-                    await api().removeMember(share.scope, m.user_id);
-                    await load();
+                  void take(async () => {
+                    if (scope) await api().removeMember(scope, m.user_id);
                   });
                 }}
                 onCancel={() => setRemoving(null)}
@@ -395,14 +391,29 @@ function People({
               size="sm"
               disabled={busy}
               onClick={() =>
-                void run(async () => {
-                  await api().cancelInvite(i.id);
-                  await load();
-                })
+                lastOne
+                  ? setRemoving(i.id)
+                  : void take(async () => {
+                      await api().cancelInvite(i.id);
+                    })
               }
             >
               Cancel
             </Button>
+            {removing === i.id && (
+              <ConfirmBar
+                question={endsIt}
+                confirmLabel="Cancel and stop sharing"
+                confirmDisabled={busy}
+                onConfirm={() => {
+                  setRemoving(null);
+                  void take(async () => {
+                    await api().cancelInvite(i.id);
+                  });
+                }}
+                onCancel={() => setRemoving(null)}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -418,8 +429,8 @@ function People({
             className="settings__input"
             type="email"
             autoComplete="off"
-            placeholder="Email address to invite"
-            aria-label="Email address to invite"
+            placeholder={`Email address to ${share ? "invite" : "share with"}`}
+            aria-label={`Email address to ${share ? "invite" : "share with"}`}
             value={email}
             disabled={busy}
             onChange={(e) => setEmail(e.target.value)}
@@ -429,7 +440,7 @@ function People({
             variant="primary"
             disabled={busy || email.trim() === ""}
           >
-            Invite
+            {share ? "Invite" : "Share"}
           </Button>
         </form>
       )}
@@ -620,16 +631,13 @@ function ShareDialog({ vaultPath, target, shares, onClose }: ShareDialogProps) {
           {share ? "Shared" : "Share"} “{target.name}”
         </h2>
       </header>
-      {share ? (
-        <ManageShare
-          vaultPath={vaultPath}
-          share={share}
-          shares={shares}
-          onGone={onClose}
-        />
-      ) : (
-        <StartSharing vaultPath={vaultPath} target={target} />
-      )}
+      <ManageShare
+        vaultPath={vaultPath}
+        target={target}
+        share={share ?? null}
+        shares={shares}
+        onGone={onClose}
+      />
       <footer className="modal__footer">
         <div className="modal__actions">
           <Button data-autofocus onClick={onClose}>

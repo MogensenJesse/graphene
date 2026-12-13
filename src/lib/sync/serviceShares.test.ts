@@ -21,11 +21,13 @@ const h = vi.hoisted(() => ({
 vi.mock("./account", () => ({
   getSession: () =>
     h.user ? { userId: h.user, email: `${h.user}@example.org` } : null,
+  syncToken: async () => "token",
   leave: async () => {
     h.user = "";
   },
   api: () => (h.cloud as { api(user: string): unknown }).api(h.user),
 }));
+vi.mock("./inviteMail", () => ({ mailInvitation: async () => true }));
 vi.mock("./vaultIoTauri", () => {
   const ioOf = (v: string) => {
     if (!h.ios.has(v)) h.ios.set(v, new FakeIo());
@@ -142,6 +144,35 @@ class Cloud {
       stopSharing: async (scope: string) => {
         for (const m of [...(this.members.get(scope)?.keys() ?? [])])
           this.drop(scope, m);
+      },
+      invite: async (scope: string, email: string) => {
+        this.check(scope, user);
+        if (!email.includes("@")) this.fail("PT400", "that is not an address");
+        return this.invite(scope, email, user);
+      },
+      listMembers: async (scope: string) => {
+        this.check(scope, user);
+        return {
+          members: [...(this.members.get(scope) ?? [])].map(([id, role]) => ({
+            user_id: id,
+            email: `${id}@example.org`,
+            name: id,
+            role,
+            you: id === user,
+          })),
+          invites: [...this.invites]
+            .filter(
+              ([id, i]) => i.scope === scope && !this.accepted.includes(id),
+            )
+            .map(([id, i]) => ({ id, email: i.email, created_at: "" })),
+        };
+      },
+      removeMember: async (scope: string, who: string) => {
+        this.check(scope, user);
+        this.drop(scope, who);
+      },
+      cancelInvite: async (id: string) => {
+        this.invites.delete(id);
       },
       deleteAccount: async () => {},
       deleteVault: async () => {},
@@ -597,6 +628,92 @@ test("a share that was stopped is not set up again anywhere, and a device that h
   assert.equal(await as("ann", () => service.autoSetUpShares("/nowhere")), 0);
   h.user = "";
   assert.equal(await service.autoSetUpShares("/phone"), 0);
+});
+
+const PLANS = { kind: "folder", id: "Plans", name: "Plans" } as const;
+
+test("a folder is shared by inviting the first person, and the next invitation goes to the same share", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  ann.folderList.add("Plans");
+  ann.note("a1", {}, "Plans");
+  await sync("ann", "/ann");
+  const first = await as("ann", () =>
+    service.shareWith("/ann", PLANS, "ben@example.org"),
+  );
+  const [mine] = await service.listShares("/ann");
+  assert.deepEqual(
+    [mine.scope, mine.at, mine.name, mine.role],
+    [first.scope, "Plans", "Plans", "owner"],
+  );
+  assert.equal(cloud.invitationsFor("ben").length, 1); // a share with only a pending invitation is a share
+  const next = await as("ann", () =>
+    service.shareWith("/ann", PLANS, "cat@example.org"),
+  );
+  assert.equal(next.scope, first.scope);
+  assert.equal((await service.listShares("/ann")).length, 1);
+  assert.equal(cloud.invitationsFor("cat").length, 1);
+  await sync("ann", "/ann");
+  assert.deepEqual(live(cloud.servers.get(first.scope)), ["a1"]);
+});
+
+test("an invitation the server refuses leaves no share behind, and the folder is still the person's own", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  ann.folderList.add("Plans");
+  ann.note("a1", {}, "Plans");
+  await sync("ann", "/ann");
+  await assert.rejects(
+    as("ann", () => service.shareWith("/ann", PLANS, "nobody")),
+    ApiError,
+  );
+  assert.deepEqual(await service.listShares("/ann"), []);
+  const [made] = [...cloud.kinds].filter(([, k]) => k === "share");
+  assert.equal(cloud.members.get(made[0])?.size, 0); // ended again on the server
+  await sync("ann", "/ann");
+  assert.deepEqual(live(cloud.servers.get(personalOf("/ann"))), ["a1"]);
+  // a share that was there before is not ended by a refusal
+  const share = await as("ann", () =>
+    service.shareWith("/ann", PLANS, "ben@example.org"),
+  );
+  await assert.rejects(
+    as("ann", () => service.shareWith("/ann", PLANS, "nobody")),
+    ApiError,
+  );
+  assert.equal((await service.listShares("/ann")).length, 1);
+  assert.ok(cloud.members.get(share.scope)?.has("ann"));
+});
+
+test("a share that nobody but its owner is in or invited to ends, on every device, and one with a person in it does not", async () => {
+  const { share } = await annAndBen(); // Ben is in
+  assert.equal(
+    await as("ann", () => service.endShareIfEmpty("/ann", share)),
+    false,
+  );
+  cloud.invite(share, "cat@example.org", "ann"); // and Cat is invited
+  cloud.remove(share, "ben");
+  assert.equal(
+    await as("ann", () => service.endShareIfEmpty("/ann", share)),
+    false,
+  );
+  for (const id of [...cloud.invites.keys()]) cloud.invites.delete(id); // Cat's invitation is cancelled
+  const phone = await secondDevice("ann", "/phone", "/ann");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+  await sync("ann", "/phone"); // the notes come in
+  assert.equal(
+    await as("ann", () => service.endShareIfEmpty("/ann", share)),
+    true,
+  );
+  assert.deepEqual(await service.listShares("/ann"), []);
+  assert.ok(await sync("ann", "/phone")); // the other device lets go by itself
+  assert.deepEqual(await service.listShares("/phone"), []);
+  assert.deepEqual(filesIn(phone, "Plans"), ["a1", "a2"]); // and keeps the folder
+  // a member does not end a share
+  const again = await as("ann", () =>
+    service.shareWith("/ann", PLANS, "ben@example.org"),
+  );
+  assert.equal(
+    await as("ben", () => service.endShareIfEmpty("/ben", again.scope)),
+    false,
+  );
 });
 
 test("a note deleted for good in a share is put back by pushing its last text, and a second try on the old revision is refused", async () => {
