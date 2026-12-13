@@ -11,9 +11,15 @@ export interface ShareRecord {
   v: 1;
   /** The server's id of the share. Also the file's name, so it is checked before it is used as one (`SAFE_SCOPE`). */
   scope: string;
-  /** What is mounted: the path of a folder of the vault (a folder share), or the id of a task list (a task list share). One of the two. */
+  /**
+   * What is mounted: the path of a folder of the vault (a folder share), the id of a task list (a task list share) or the id of a note
+   * (a note share). One of the three.
+   */
   root?: string;
   list?: string;
+  note?: string;
+  /** A note share: the folder the note was put into on this device when it was accepted, if it was not left at the top. */
+  place?: string;
   /** What the share is called on the server, for what is said about it. */
   name: string;
   role: "owner" | "editor";
@@ -38,6 +44,13 @@ export interface ShareDisk {
 export const isFolderShare = (
   r: ShareRecord,
 ): r is ShareRecord & { root: string } => r.root !== undefined;
+export const isNoteShare = (
+  r: ShareRecord,
+): r is ShareRecord & { note: string } => r.note !== undefined;
+
+/** What a share is of: a folder, a task list or one note. */
+export const shareKind = (r: ShareRecord): "folder" | "list" | "note" =>
+  r.root !== undefined ? "folder" : r.note !== undefined ? "note" : "list";
 
 function parseShare(text: string): ShareRecord | null {
   try {
@@ -45,10 +58,12 @@ function parseShare(text: string): ShareRecord | null {
     const state = parseSyncState(JSON.stringify(v.state ?? null));
     const folder = typeof v.root === "string";
     const list = typeof v.list === "string";
+    const note =
+      typeof v.note === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v.note);
     if (
       typeof v.scope !== "string" ||
       !SAFE_SCOPE.test(v.scope) ||
-      folder === list || // exactly one of the two
+      [folder, list, note].filter(Boolean).length !== 1 || // exactly one of the three
       typeof v.name !== "string" ||
       (v.role !== "owner" && v.role !== "editor") ||
       typeof v.user !== "string" ||
@@ -59,7 +74,14 @@ function parseShare(text: string): ShareRecord | null {
     return {
       v: 1,
       scope: v.scope,
-      ...(folder ? { root: v.root } : { list: v.list }),
+      ...(folder
+        ? { root: v.root }
+        : list
+          ? { list: v.list }
+          : {
+              note: v.note,
+              ...(typeof v.place === "string" ? { place: v.place } : {}),
+            }),
       name: v.name,
       role: v.role,
       ...(typeof v.from === "string" ? { from: v.from } : {}),
@@ -91,7 +113,9 @@ export const saveShare = (disk: ShareDisk, rec: ShareRecord) =>
 export const mountOfShare = (r: ShareRecord): Mount =>
   r.root !== undefined
     ? { scope: r.scope, root: r.root }
-    : { scope: r.scope, list: r.list as string };
+    : r.note !== undefined
+      ? { scope: r.scope, note: r.note, ...(r.place ? { place: r.place } : {}) }
+      : { scope: r.scope, list: r.list as string };
 
 /**
  * Where a share's run keeps its sync state: inside its record, and only while the record is there. The state is written by changing

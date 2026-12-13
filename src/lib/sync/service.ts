@@ -18,13 +18,16 @@ import {
   seedListState,
   shareFolderIo,
   shareListIo,
+  shareNoteIo,
 } from "./partition";
 import {
   isFolderShare,
+  isNoteShare,
   loadShares,
   mountOfShare,
   type ShareRecord,
   stateFileOf,
+  turnDown,
   updateShare,
 } from "./shares";
 import { logSync } from "./syncLog";
@@ -168,11 +171,12 @@ type ShareResult =
   | { kind: "letGo"; notice: string }
   | { kind: "skipped" | "failed" };
 
-/** One share, over only its folder or list. */
+/** One share, over only its folder, list or note. `all` is every share of the vault (a shared note is not in a shared folder's scope). */
 async function syncShare(
   run: Run,
   rec: ShareRecord,
   user: string,
+  all: readonly ShareRecord[],
 ): Promise<ShareResult> {
   const { vault, quick, io, disk, progress } = run;
   if (rec.user !== user) {
@@ -191,10 +195,14 @@ async function syncShare(
   });
   try {
     const stateFile = stateFileOf(disk, rec.scope);
+    const notes = () =>
+      new Set(all.filter(isNoteShare).map((r) => r.note as string));
     const view = isFolderShare(rec)
-      ? shareFolderIo(io, () => rec.root ?? "", stateFile, nanoid)
-      : shareListIo(io, vault, rec.list ?? "", stateFile);
-    if (!isFolderShare(rec)) seedListState(rec.state, rec.list ?? "");
+      ? shareFolderIo(io, () => rec.root ?? "", stateFile, nanoid, notes)
+      : isNoteShare(rec)
+        ? shareNoteIo(io, rec.note, () => rec.place ?? null, stateFile)
+        : shareListIo(io, vault, rec.list ?? "", stateFile);
+    if (rec.list !== undefined) seedListState(rec.state, rec.list);
     const mine = await syncVault(
       {
         remote: api().remote(rec.scope),
@@ -211,6 +219,19 @@ async function syncShare(
       at: Date.now(),
       message: null,
     });
+    // The note of a note share was deleted for good, by anyone: the share has nothing left and ends (the owner ends it on the server
+    // too, and a member's device does not set it up again by itself while it is still there)
+    if (isNoteShare(rec) && rec.state.docs[rec.note]?.hash === "") {
+      try {
+        if (rec.role === "owner") await api().stopSharing(rec.scope);
+        else await turnDown(disk, rec.scope);
+        await disk.remove(rec.scope);
+        setShareStatus(rec.scope, null);
+        sharesChanged();
+      } catch {
+        // not now (offline, or the server said no): the next run looks again
+      }
+    }
     return { kind: "synced", report: mine };
   } catch (err) {
     if (err instanceof ApiError && (err.notInShare || err.shareClosed)) {
@@ -294,7 +315,7 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
     if (mine) report = plus(report, mine);
   }
   for (const rec of shares) {
-    const result = await syncShare(run, rec, user);
+    const result = await syncShare(run, rec, user, shares);
     if (result.kind === "synced") report = plus(report, result.report);
     else if (result.kind === "letGo") notice = result.notice;
   }

@@ -2,7 +2,7 @@
 // through `LocalStore`, so the tests run it over in-memory fakes and the app plugs in the real ones.
 
 /** What one synced doc is: a note, the tasks of one list, the task index (lists and groups) or the folder list. */
-export type DocKind = "note" | "tasklist" | "taskindex" | "folders";
+export type DocKind = "note" | "tasklist" | "taskindex" | "folders" | "meta";
 
 /** A doc as the server keeps it. `payload` is JSON text (see payload.ts); a deleted doc has an empty one. */
 export interface RemoteDoc {

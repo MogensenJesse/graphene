@@ -3,7 +3,7 @@ import { SyncIncomplete } from "./engine";
 import { ApiError } from "./neonApi";
 import { AuthError } from "./neonAuth";
 import { MountMissing } from "./partition";
-import { isFolderShare, type ShareRecord } from "./shares";
+import { type ShareRecord, shareKind } from "./shares";
 import type { SyncProgress } from "./types";
 import { VaultLooksWiped } from "./vaultStore";
 
@@ -58,9 +58,11 @@ export function explain(err: unknown): string {
   return "Could not reach the sync service. Your notes stay as they are here and sync when it is back.";
 }
 
+const WHAT = { folder: "folder", list: "task list", note: "note" } as const;
+
 /** The sentence for a failure of one share's run: it says which share, and some refusals mean something else for a member. */
 export function explainShare(rec: ShareRecord, err: unknown): string {
-  const what = isFolderShare(rec) ? "folder" : "task list";
+  const what = WHAT[shareKind(rec)];
   let text: string;
   if (err instanceof ApiError && err.status === 403)
     text = `You are not in this share any more, or it was ended. Open Share… and choose to keep the ${what} as your own copy.`;
@@ -85,7 +87,7 @@ export function failureCode(err: unknown): string {
 
 /** What the person is told when the device lets go of a share (PT410: removed, left or ended; PT411: the owner's plan ended). */
 export function letGoNotice(rec: ShareRecord, closed: boolean): string {
-  const what = isFolderShare(rec) ? "folder" : "task list";
+  const what = WHAT[shareKind(rec)];
   return closed
     ? `${rec.from ?? "The owner"}'s plan ended. "${rec.name}" is now your own copy and is no longer shared.`
     : `You are not in "${rec.name}" any more. The ${what} is now your own copy and is no longer shared.`;

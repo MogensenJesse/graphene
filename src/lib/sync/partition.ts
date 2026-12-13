@@ -398,7 +398,8 @@ export function shareFolderIo(
  * One shared note as the share sees it: the note with this id, wherever it is on the disk (live or in the trash), as the only note at the
  * top of a share that has no folders and no tasks. It is found by its id, so the person can move it to any folder of theirs and the share
  * follows. A note that arrives for the first time goes into `place()`; one that is here stays where it is whatever its doc says, because
- * where a shared note is on a device is that device's own business. A doc that is not this note is refused: a share of a note has one.
+ * where a shared note is on a device is that device's own business. A doc that is not this note (a conflict copy of it that a merge
+ * made, or one that someone put into the share) is written as the person's own note, next to this one, and is not part of the share.
  */
 export function shareNoteIo(
   io: VaultIo,
@@ -428,9 +429,13 @@ export function shareNoteIo(
       return out;
     },
     async saveNote(item: Item, trashed) {
-      if (item.id !== id) throw new Error("a shared note has one note");
+      const folderId = disk ? noteFolder(disk) : place();
+      if (item.id !== id)
+        return view(
+          await io.saveNote({ ...item, folderId }, trashed, undefined),
+        );
       const saved = await io.saveNote(
-        { ...item, folderId: disk ? noteFolder(disk) : place() },
+        { ...item, folderId },
         trashed,
         disk ?? undefined,
       );

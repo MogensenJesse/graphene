@@ -90,3 +90,21 @@ test("shares are listed, and the folders and lists in them are marked", () =>
     const lists = (await listTaskLists(vault)).lists;
     assert.equal("shared" in lists[0], true);
   }));
+
+test("a share of one note is listed as a note", () =>
+  withScratchDir("share", async (vault) => {
+    write(
+      vault,
+      "scope-note",
+      record("scope-note", { note: "abc123", name: "Plan", place: "From Ann" }),
+    );
+    write(
+      vault,
+      "scope-two-things",
+      record("scope-two-things", { note: "abc123", root: "Trips" }),
+    );
+    const { shares } = await listShares(vault);
+    assert.deepEqual(shares, [
+      { kind: "note", name: "Plan", note: "abc123", role: "owner" },
+    ]);
+  }));

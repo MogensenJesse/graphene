@@ -716,6 +716,146 @@ test("a share that nobody but its owner is in or invited to ends, on every devic
   );
 });
 
+const NOTE = { kind: "note", id: "a1", name: "Plan" } as const;
+
+/** Ann has "Plans" with a1 and a2; a1 is shared with Ben as a note, and Ben accepted it into "From Ann". */
+async function annSharesANote() {
+  const ann = await vaultOf("ann", "/ann");
+  const ben = await vaultOf("ben", "/ben");
+  ann.folderList.add("Plans");
+  ann.note("a1", {}, "Plans");
+  ann.note("a2", {}, "Plans");
+  await sync("ann", "/ann");
+  const sent = await as("ann", () =>
+    service.shareWith("/ann", NOTE, "ben@example.org"),
+  );
+  await sync("ann", "/ann");
+  const [inv] = cloud.invitationsFor("ben");
+  await as("ben", () => service.acceptInvitation("/ben", inv, "From Ann"));
+  await sync("ben", "/ben");
+  return { ann, ben, share: sent.scope };
+}
+
+test("a note is shared by inviting: it leaves the person's own scope, stays where it is, and the one who joins gets it in a folder they named", async () => {
+  const { ann, ben, share } = await annSharesANote();
+  const server = cloud.servers.get(share);
+  assert.equal(server?.docs.get("meta")?.kind, "meta");
+  assert.deepEqual(live(server), ["a1"]);
+  assert.deepEqual(live(cloud.servers.get(personalOf("/ann"))), ["a2"]);
+  assert.deepEqual(filesIn(ann, "Plans"), ["a1", "a2"]);
+  assert.deepEqual(filesIn(ben, "From Ann"), ["a1"]);
+  assert.deepEqual(live(cloud.servers.get(personalOf("/ben"))), []);
+  const [mine] = await service.listShares("/ann");
+  assert.deepEqual([mine.kind, mine.at, mine.role], ["note", "a1", "owner"]);
+  assert.equal((await service.listShares("/ben"))[0].kind, "note");
+
+  // an edit goes both ways, and where the note is on a device is that device's own business
+  edit(ben, "a1", "by ben");
+  await sync("ben", "/ben");
+  await sync("ann", "/ann");
+  assert.match(
+    [...ann.files].find(([p]) => p.includes("-a1.md"))?.[1].text ?? "",
+    /by ben/,
+  );
+  assert.deepEqual(filesIn(ann, "Plans"), ["a1", "a2"]);
+  const seq = cloud.servers.get(share)?.seq;
+  move(ben, "a1", "Elsewhere");
+  await sync("ben", "/ben");
+  await sync("ann", "/ann");
+  assert.equal(cloud.servers.get(share)?.seq, seq);
+  assert.deepEqual(filesIn(ben, "Elsewhere"), ["a1"]);
+  assert.deepEqual(filesIn(ann, "Plans"), ["a1", "a2"]);
+});
+
+test("a note share ends when its last person goes: the note is the person's own again, and a member who is let go of it keeps a copy", async () => {
+  const { ann, ben, share } = await annSharesANote();
+  cloud.remove(share, "ben");
+  assert.equal(
+    await as("ann", () => service.endShareIfEmpty("/ann", share)),
+    true,
+  );
+  assert.deepEqual(await service.listShares("/ann"), []);
+  await sync("ann", "/ann");
+  assert.deepEqual(live(cloud.servers.get(personalOf("/ann"))), ["a1", "a2"]);
+  assert.deepEqual(filesIn(ann, "Plans"), ["a1", "a2"]);
+  assert.ok(await sync("ben", "/ben")); // not in it any more: lets go
+  assert.deepEqual(await service.listShares("/ben"), []);
+  assert.deepEqual(filesIn(ben, "From Ann"), ["a1"]);
+  await sync("ben", "/ben");
+  assert.deepEqual(live(cloud.servers.get(personalOf("/ben"))), ["a1"]);
+});
+
+test("a shared note deleted for good, by anyone, ends the share for everyone and takes the note off every device", async () => {
+  const { ann, ben, share } = await annSharesANote();
+  for (const [p] of [...ben.files])
+    if (p.includes("-a1.md")) ben.files.delete(p);
+  await sync("ben", "/ben");
+  assert.deepEqual(await service.listShares("/ben"), []);
+  await sync("ann", "/ann");
+  assert.deepEqual(filesIn(ann, "Plans"), ["a2"]);
+  assert.deepEqual(await service.listShares("/ann"), []);
+  assert.equal(cloud.members.get(share)?.size, 0); // the owner ended it on the server
+  assert.equal(await as("ben", () => service.autoSetUpShares("/ben")), 0);
+});
+
+test("a shared note is set up by itself on the owner's other device where the owner had it, and on a member's where they put it", async () => {
+  const { share } = await annSharesANote();
+  const phone = await secondDevice("ann", "/phone", "/ann");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+  const [mine] = await service.listShares("/phone");
+  assert.deepEqual([mine.kind, mine.at, mine.scope], ["note", "a1", share]);
+  await sync("ann", "/phone");
+  assert.deepEqual(filesIn(phone, "Plans"), ["a1", "a2"]); // a2 is Ann's own, a1 came into the folder she had it in
+
+  await sync("ben", "/ben");
+  const benPhone = await secondDevice("ben", "/benphone", "/ben");
+  assert.equal(await as("ben", () => service.autoSetUpShares("/benphone")), 1);
+  await sync("ben", "/benphone");
+  assert.deepEqual(filesIn(benPhone, "From Ann"), ["a1"]);
+});
+
+test("a note cannot be shared from a shared folder or when it is not there, a second invitation goes to the same share, and a folder that holds a shared note cannot be shared", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  ann.folderList.add("Plans");
+  ann.folderList.add("Team");
+  ann.note("a1", {}, "Plans");
+  ann.note("a2", {}, "Team");
+  ann.note("a3");
+  await sync("ann", "/ann");
+  await as("ann", () => service.shareFolder("/ann", "Team", "Team"));
+  await as("ann", () => service.shareWith("/ann", NOTE, "ben@example.org"));
+  for (const target of [
+    { kind: "note", id: "a2", name: "x" }, // in a shared folder
+    { kind: "note", id: "nope", name: "x" }, // not there
+  ] as const)
+    await assert.rejects(
+      as("ann", () => service.shareWith("/ann", target, "cat@example.org")),
+      messages.ShareError,
+      target.id,
+    );
+  await assert.rejects(
+    as("ann", () => service.shareFolder("/ann", "Plans", "Plans")),
+    /A note in it is shared already/,
+  );
+  assert.equal(cloud.invitationsFor("cat").length, 0);
+  // a note that is shared already takes another person into the same share
+  await as("ann", () => service.shareWith("/ann", NOTE, "cat@example.org"));
+  assert.equal(cloud.invitationsFor("cat").length, 1);
+  assert.equal((await service.listShares("/ann")).length, 2);
+});
+
+test("a free account cannot share a note, and nothing is left on the device", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  ann.note("a1");
+  await sync("ann", "/ann");
+  cloud.paid.delete("ann");
+  await assert.rejects(
+    as("ann", () => service.shareWith("/ann", NOTE, "ben@example.org")),
+    ApiError,
+  );
+  assert.deepEqual(await service.listShares("/ann"), []);
+});
+
 test("a note deleted for good in a share is put back by pushing its last text, and a second try on the old revision is refused", async () => {
   const { ann, ben, share } = await annAndBen();
   for (const path of [...ann.files.keys()])
@@ -967,6 +1107,182 @@ test("random edits, moves, trash and deletes on four devices of three accounts, 
   for (let seed = only || 1; seed <= (only || count); seed++)
     try {
       await randomRun(seed);
+    } catch (err) {
+      throw new Error(`seed ${seed}: ${(err as Error).message}`);
+    }
+}, 3_600_000);
+
+// ── Random: one note shared by an account with two devices and two members ─────────────────────────────────────────────────
+
+async function randomNoteRun(seed: number) {
+  const rand = mulberry32(seed);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+  h.user = "ann";
+  h.ios.clear();
+  service.resetAutoShares();
+  cloud = new Cloud();
+  cloud.n = seed * 1000 + 500_000;
+  h.cloud = cloud;
+  const path = (d: Dev) => `/${d.id}n${seed}`;
+  const [ann, ann2, ben, cat] = DEVICES;
+  const io = {} as Record<Dev["id"], PartIo>;
+  for (const d of DEVICES) {
+    io[d.id] = new PartIo();
+    if (d !== ann2) await vaultOf(d.user, path(d), io[d.id]);
+  }
+  addDirs(io.ann, "Plans");
+  io.ann.note("a1", {}, "Plans");
+  io.ann.note("a2", {}, "Plans");
+  io.ann.note("a0");
+  await sync("ann", path(ann));
+  const { scope: share } = await as("ann", () =>
+    service.shareWith(path(ann), NOTE, "ben@example.org"),
+  );
+  cloud.invite(share, "cat@example.org", "ann");
+  await sync("ann", path(ann));
+  for (const d of [ben, cat]) {
+    await as(d.user, () =>
+      service.acceptInvitation(
+        path(d),
+        cloud.invitationsFor(d.user)[0],
+        d.root,
+      ),
+    );
+    await sync(d.user, path(d));
+  }
+  h.ios.set(path(ann2), io.ann2);
+  service.expectDownload(path(ann2), personalOf(path(ann)));
+  await sync("ann", path(ann2));
+  assert.equal(
+    await as("ann", () => service.autoSetUpShares(path(ann2))),
+    1,
+    `the note share was not set up by itself (seed ${seed})`,
+  );
+  await sync("ann", path(ann2));
+
+  const outside = (d: Dev) => ["", "Mine", d.root];
+  const live = (d: Dev) =>
+    [...io[d.id].files.keys()].filter(
+      (f) => f.endsWith(".md") && !f.startsWith(".trash/"),
+    );
+  const idOf = (d: Dev, f: string) =>
+    parseNoteFile(io[d.id].files.get(f)?.text ?? "").id;
+  const created = new Set(["a0", "a1", "a2"]);
+  const deleted = new Set<string>();
+  const lapsed = new Set<string>();
+  let n = 0;
+  let events = 0;
+
+  for (let step = 0; step < 70; step++) {
+    const d = pick(DEVICES);
+    const r = rand();
+    const notes = live(d);
+    if (r < 0.24) {
+      const id = `n${++n}`;
+      const dir = pick(outside(d));
+      addDirs(io[d.id], dir);
+      io[d.id].note(id, {}, dir);
+      created.add(id);
+    } else if (r < 0.4 && notes.length > 0) {
+      edit(io[d.id], idOf(d, pick(notes)), `L${++n}`);
+    } else if (r < 0.52 && notes.length > 0) {
+      move(io[d.id], idOf(d, pick(notes)), pick(outside(d)));
+    } else if (r < 0.58 && notes.length > 0) {
+      const file = pick(notes);
+      const item = parseNoteFile(io[d.id].files.get(file)?.text ?? "");
+      io[d.id].files.delete(file);
+      io[d.id].put(`.trash/${itemFileName(item)}`, serializeItem(item));
+    } else if (r < 0.63 && notes.length > 0) {
+      // not the shared note: deleting that one ends the share for everyone, which is its own test
+      const file = pick(notes);
+      const text = io[d.id].files.get(file)?.text ?? "";
+      if (!/body of a1\b/.test(text)) {
+        deleted.add(/body of ([an][0-9]+)/.exec(text)?.[1] ?? idOf(d, file));
+        io[d.id].files.delete(file);
+      }
+    } else if (r < 0.655 && events < 2) {
+      events++;
+      const who = pick([ben, cat]);
+      const what = pick(["remove", "leave", "lapse", "lapse", "stop"] as const);
+      try {
+        if (what === "remove") cloud.remove(share, who.user);
+        else if (what === "leave") {
+          if ((await service.listShares(path(who))).length > 0)
+            await as(who.user, () => service.leaveShare(path(who), share));
+        } else if (what === "lapse") {
+          const user = pick(["ann", "ben", "cat"]);
+          if (lapsed.delete(user)) cloud.paid.add(user);
+          else {
+            lapsed.add(user);
+            cloud.paid.delete(user);
+          }
+        } else if ((await service.listShares(path(ann))).length > 0)
+          await as("ann", () => service.stopSharing(path(ann), share));
+      } catch (err) {
+        if (!(err instanceof ApiError)) throw err;
+      }
+    } else await sync(d.user, path(d));
+  }
+
+  for (const user of ["ann", "ben", "cat"]) cloud.paid.add(user);
+  for (let round = 0; ; round++) {
+    assert.ok(round < 12, `the devices never settled (seed ${seed})`);
+    let moved = 0;
+    for (const d of DEVICES) {
+      const report = await sync(d.user, path(d));
+      assert.ok(
+        report,
+        `${d.id}'s sync failed: ${status.getStatus(path(d)).message} (seed ${seed})`,
+      );
+      moved += report.pulled + report.pushed + report.merged + report.copies;
+    }
+    if (moved === 0) break;
+  }
+
+  const why = `(seed ${seed})`;
+  for (const d of DEVICES) {
+    const has = (await service.listShares(path(d))).length > 0;
+    const ids = live(d).map((f) => idOf(d, f));
+    assert.equal(
+      new Set(ids).size,
+      ids.length,
+      `${d.id} has a note twice ${why}`,
+    );
+    // the person's own scope holds every note of the disk but the shared one, and the share holds that one
+    const own = liveIds(cloud.servers.get(personalOf(path(d))));
+    assert.deepEqual(
+      ids.filter((id) => !(has && id === "a1")).sort(),
+      own,
+      `${d.id}'s own scope differs from their disk ${why}`,
+    );
+    if (has) {
+      assert.deepEqual(
+        ids.filter((id) => id === "a1"),
+        liveIds(cloud.servers.get(share)),
+        `${d.id}'s share differs from their disk ${why}`,
+      );
+      assert.ok(!own.includes("a1"), `a1 is in two scopes of ${d.id} ${why}`);
+    }
+  }
+  for (const id of created)
+    if (!deleted.has(id))
+      assert.ok(
+        DEVICES.some((d) =>
+          [...io[d.id].files.values()].some((f) =>
+            f.text.includes(`body of ${id}`),
+          ),
+        ),
+        `${id} was lost ${why}`,
+      );
+}
+
+test("random edits, moves, trash and deletes on four devices of three accounts that share one note, with plans that lapse and members who are removed or leave, end with each disk equal to its scopes and no note lost", async () => {
+  // SERVICE_SEED=7 runs one seed; SERVICE_SEEDS=2000 the 2,000 runs
+  const only = Number(process.env.SERVICE_SEED);
+  const count = Number(process.env.SERVICE_SEEDS) || 40;
+  for (let seed = only || 1; seed <= (only || count); seed++)
+    try {
+      await randomNoteRun(seed);
     } catch (err) {
       throw new Error(`seed ${seed}: ${(err as Error).message}`);
     }

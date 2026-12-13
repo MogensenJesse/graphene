@@ -1177,9 +1177,10 @@ test("a shared note in the trash is in the trash on both devices, and one delete
   assert.equal(pathOf(b.io, "n1"), undefined);
 });
 
-test("a share of a note refuses a doc that is not that note, and a shared note is not in a shared folder's scope", async () => {
+test("a doc in a share of a note that is not that note is the person's own note next to it, and a shared note is not in a shared folder's scope", async () => {
   const sh = new FakeServer();
-  const a = device(new FakeServer(), sh, "a");
+  const pa = new FakeServer();
+  const a = device(pa, sh, "a");
   putNote(a.io, "n1");
   a.mount = { scope: "s", note: "n1" };
   await a.sync();
@@ -1188,8 +1189,12 @@ test("a share of a note refuses a doc that is not that note, and a shared note i
   putNote(c.io, "x1", "Team");
   c.mount = { scope: "s", root: "Team" };
   await c.sync();
-  await assert.rejects(a.sync(), /a shared note has one note/);
-  assert.equal(pathOf(a.io, "x1"), undefined);
+  await a.sync();
+  assert.ok(pathOf(a.io, "x1"), "it is a note of Ann's now");
+  assert.equal(pathOf(a.io, "n1") !== undefined, true);
+  await settle([a, c]);
+  assert.ok(liveNotes(sh).includes("n1"));
+  assert.ok(liveNotes(pa).includes("x1"), "and in her own scope");
 
   // the folder's view and the person's own leave a shared note out, wherever it is
   const io = new PartIo();

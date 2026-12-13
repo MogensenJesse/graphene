@@ -204,9 +204,53 @@ export function normalizePayload(kind: DocKind, payload: string): string {
         return serializeIndex(parseIndex(JSON.parse(payload)));
       case "folders":
         return foldersJson(parseFolders(payload));
+      case "meta": {
+        const m = parseMeta(payload);
+        return m ? metaJson(m) : payload;
+      }
     }
   } catch {
     return payload;
+  }
+}
+
+/** The id of the one doc that says what a share is when it is neither a folder nor a task list (kind "meta"). */
+export const META_ID = "meta";
+
+/** What a share of one note says about itself: which note, and the folder the owner had it in (their folder id, for their other devices). */
+export interface ShareMeta {
+  type: "note";
+  note: string;
+  folder?: string;
+}
+
+export const metaJson = (m: ShareMeta): string =>
+  JSON.stringify({
+    v: 1,
+    type: m.type,
+    note: m.note,
+    ...(m.folder !== undefined ? { folder: m.folder } : {}),
+  });
+
+/** A share's sign from its text, or null when it is not one (nothing from another device is trusted: the ids are checked). */
+export function parseMeta(text: string): ShareMeta | null {
+  try {
+    const v = JSON.parse(text) as Record<string, unknown> | null;
+    if (
+      v?.type !== "note" ||
+      !isStr(v.note) ||
+      !/^[A-Za-z0-9_-]{1,64}$/.test(v.note)
+    )
+      return null;
+    return {
+      type: "note",
+      note: v.note,
+      ...(isStr(v.folder) && /^f~[A-Za-z0-9_-]{8,}$/.test(v.folder)
+        ? { folder: v.folder }
+        : {}),
+    };
+  } catch {
+    return null;
   }
 }
 

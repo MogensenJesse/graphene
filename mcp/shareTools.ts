@@ -8,6 +8,7 @@ import {
   loadShares,
   type ShareDisk,
   type ShareRecord,
+  shareKind,
 } from "../src/lib/sync/shares";
 import { parseSyncState } from "../src/lib/sync/vaultStore";
 import { readIndex } from "../src/lib/taskFiles";
@@ -83,11 +84,13 @@ export async function listShares(vault: string) {
     index.lists.find((l) => l.id === id)?.name ?? null;
   return {
     shares: all.map((r) => ({
-      kind: isFolderShare(r) ? "folder" : "task_list",
+      kind: shareKind(r) === "list" ? "task_list" : shareKind(r),
       name: r.name,
       ...(isFolderShare(r)
         ? { folder: r.root }
-        : { list: listName(r.list as string) }),
+        : r.note !== undefined
+          ? { note: r.note }
+          : { list: listName(r.list as string) }),
       role: r.role,
       ...(r.from ? { shared_by: r.from } : {}),
     })),

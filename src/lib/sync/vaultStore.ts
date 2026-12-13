@@ -431,6 +431,7 @@ export function createVaultStore(
           ? { id, kind, payload: foldersJson(folderList()) }
           : null;
       }
+      if (kind === "meta") return null; // a share's sign is not a file of this device
       const payload = await readTaskDoc(kind === "taskindex" ? INDEX_ID : id);
       return payload === null ? null : { id, kind, payload };
     },
@@ -498,6 +499,8 @@ export function createVaultStore(
         }
         case "folders":
           return (await applyFolderList(doc.payload)) ?? skip("not JSON");
+        case "meta":
+          return normalizePayload("meta", doc.payload);
       }
     },
 
