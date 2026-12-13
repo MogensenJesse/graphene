@@ -4,9 +4,9 @@
 
 ### New
 - **Editor:** **Tab** and **Shift+Tab** move every selected line: list items by a level, other lines by two spaces
-- **Sharing:** share one note: pick **Share…** in a note's menu and add a person; the note stays where it is, the person who joins puts it in a folder of their own, and a note deleted for good ends its share for everyone
-- **Sharing:** share a folder or task list by adding a person to it: the first invitation makes the share and removing the last person ends it, so there is no start or stop button (a member still has **Leave**)
-- **Sharing:** a share you made or accepted on one device is set up on your other devices by itself, in the folder or list it is in there (a folder that already has notes is left for **Set up here**, and **Keep as my own copy here** is not undone)
+- **Sharing:** pick **Share…** in a note's menu to share just that note; it stays where it is, and the person who joins puts it in a folder of their own
+- **Sharing:** adding a person shares a folder, list or note, and removing the last one ends the share, so there is no start or stop button (a member still has **Leave**)
+- **Sharing:** a share you made or accepted is set up on your other devices by itself (a folder that already has notes waits for **Set up here**)
 - **Sharing:** the invitation field lists the people you invited before, so one click fills in their address
 - **Search:** a note opened from a result has the words you searched for painted until you click or type
 - **Search:** a task found by a search is lit in its list, with the searched word painted in its title, until you click or type (its details stay shut)
@@ -14,6 +14,9 @@
 - **Notes:** pick **Color** in a note's menu to mark it with a coloured dot in the sidebar and by its title (it is part of the note, so it syncs and shows to the people of a shared folder)
 - **Checklists:** drag an item by the grip at its left to move it within its list, with its sub-items, in the reading view
 - **Checklists:** right-click an item and pick **Move done items to the bottom** to put its list in order, in the reading view and in the editor
+
+### Changed
+- **Sharing:** update every device of your account before you share a note: an older version cannot join one
 
 ## v2.1.1
 
