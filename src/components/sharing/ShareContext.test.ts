@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ShareInfo } from "../../lib/sync/shareService";
-import { holdsShare, shareOf } from "./ShareContext";
+import { holdsShare, shareChange, shareOf, shareOfPlace } from "./ShareContext";
 
 const folder = (at: string, scope = at): ShareInfo => ({
   scope,
@@ -35,4 +35,43 @@ test("a folder may not be deleted when it is a share or holds one, but a folder 
   assert.equal(holdsShare(shares, "Work/Notes"), false);
   assert.equal(holdsShare(shares, "Wor"), false);
   assert.equal(holdsShare([list], "groceries"), false);
+});
+
+test("a note's moves are asked about only when they change who can see it", () => {
+  const plans = folder("Work/Plans");
+  const trips = folder("Trips");
+  const shares = [plans, trips, list];
+  assert.equal(shareOfPlace(shares, "Work/Plans")?.scope, "Work/Plans");
+  assert.equal(shareOfPlace(shares, "Work/Plans/Sub")?.scope, "Work/Plans"); // inside a share
+  assert.equal(shareOfPlace(shares, "Work"), undefined);
+  assert.equal(shareOfPlace(shares, "Work/PlansB"), undefined); // only a whole folder name
+  assert.equal(shareOfPlace(shares, null), undefined);
+  assert.equal(shareOfPlace(shares, "groceries"), undefined); // a list is not a folder
+
+  // out of a share, into one, between two, and none of them
+  assert.deepEqual(shareChange(shares, "n", "Work/Plans", null), {
+    leaves: plans,
+    enters: null,
+  });
+  assert.deepEqual(shareChange(shares, "n", "Notes", "Trips/Sub"), {
+    leaves: null,
+    enters: trips,
+  });
+  assert.deepEqual(shareChange(shares, "n", "Trips", "Work/Plans"), {
+    leaves: trips,
+    enters: plans,
+  });
+  assert.equal(shareChange(shares, "n", "Notes", null), null);
+  // inside the same share, however deep, nobody's view changes
+  assert.equal(shareChange(shares, "n", "Work/Plans", "Work/Plans/Sub"), null);
+  assert.equal(shareChange(shares, "n", "Work/Plans/Sub", "Work/Plans"), null);
+  // a note that is a share of its own keeps it wherever it sits
+  const note: ShareInfo = {
+    scope: "ns",
+    kind: "note",
+    at: "n",
+    name: "N",
+    role: "owner",
+  };
+  assert.equal(shareChange([...shares, note], "n", "Work/Plans", null), null);
 });

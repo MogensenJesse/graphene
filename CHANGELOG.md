@@ -8,6 +8,7 @@
 - **Tasks (phone):** an open list has the round **+** too: it starts a task in that list
 
 ### Changed
+- **Sharing:** moving a note into or out of a shared folder asks first, and says who will see it or lose it
 - **Vaults:** in Settings the rename is a button, Open, Save as zip and Remove are buttons (Remove in red), and each vault says what sync and sharing with AI assistants do
 - **Tasks:** a group can be put between lists that are not in a group, by dragging it or with **Move up** and **Move down** (update every device: an older version shows the groups first again)
 - **Sync:** a thin line along the top of the window shows while a vault syncs (red when it stopped; tap it for the details), instead of the ring in the sidebar's header

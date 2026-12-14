@@ -23,8 +23,10 @@ import NoteDetail from "./components/note/NoteDetail";
 import NoteEditor from "./components/note/NoteEditor";
 import NotePending from "./components/note/NotePending";
 import {
+  type ShareChange,
   ShareProvider,
   type ShareTarget,
+  shareChange,
   shareOf,
 } from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
@@ -119,6 +121,9 @@ const SettingsDialog = lazy(
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
 const ShareDialog = lazy(() => import("./components/dialogs/ShareDialog"));
 const SignInDialog = lazy(() => import("./components/dialogs/SignInDialog"));
+const MoveShareDialog = lazy(
+  () => import("./components/dialogs/MoveShareDialog"),
+);
 const VersionHistory = lazy(
   () => import("./components/dialogs/VersionHistory"),
 );
@@ -705,6 +710,20 @@ function MainApp({
     }),
     [shares],
   );
+  // A note that moves into or out of a shared folder changes who can see it: ask first
+  const [moveAsk, setMoveAsk] = useState<{
+    id: string;
+    title: string;
+    folderId: string | null;
+    change: ShareChange;
+  } | null>(null);
+  const handleMoveItem = useStable((id: string, folderId: string | null) => {
+    const item = itemsRef.current.find((i) => i.id === id);
+    if (!item || item.folderId === folderId) return;
+    const change = shareChange(shares, id, item.folderId, folderId);
+    if (change) setMoveAsk({ id, title: item.title, folderId, change });
+    else moveItem(id, folderId);
+  });
   const [historyId, setHistoryId] = useState<string | null>(null);
   const openHistory = useCallback(
     (id: string) => startTransition(() => setHistoryId(id)),
@@ -851,7 +870,7 @@ function MainApp({
                 compare: compareFoldersManual,
                 rootLabel: "No folder",
                 currentId: selectedItem.folderId,
-                onPick: (id) => moveItem(selectedItem.id, id),
+                onPick: (id) => handleMoveItem(selectedItem.id, id),
               }),
             },
           ]
@@ -915,7 +934,7 @@ function MainApp({
       phone,
       mode,
       folders,
-      moveItem,
+      handleMoveItem,
       selectedItem,
       selectedId,
       flushRef,
@@ -1016,7 +1035,7 @@ function MainApp({
           onEdit={handleEdit}
           onDelete={handleDelete}
           onRename={handleRename}
-          onMove={moveItem}
+          onMove={handleMoveItem}
           onToggleTask={handleToggleTask}
           onSortChecklist={handleSortChecklist}
           onMoveChecklistItem={handleMoveChecklistItem}
@@ -1177,7 +1196,7 @@ function MainApp({
               onAddFolder={addFolder}
               onRenameFolder={handleRenameFolder}
               onDeleteFolder={handleDeleteFolder}
-              onMoveItem={moveItem}
+              onMoveItem={handleMoveItem}
               onReorderItems={handleReorderItems}
               onReorderFolders={reorderFolders}
               onOpenSearch={openSearch}
@@ -1280,6 +1299,17 @@ function MainApp({
                 handleRestoreVersion(historyItem.id, version)
               }
               onClose={closeHistory}
+            />
+          )}
+          {moveAsk && (
+            <MoveShareDialog
+              title={moveAsk.title}
+              change={moveAsk.change}
+              onConfirm={() => {
+                moveItem(moveAsk.id, moveAsk.folderId);
+                setMoveAsk(null);
+              }}
+              onCancel={() => setMoveAsk(null)}
             />
           )}
           {shareTarget && (

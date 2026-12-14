@@ -28,6 +28,41 @@ export const shareOf = (
   id: string,
 ): ShareInfo | undefined => shares.find((s) => s.kind === kind && s.at === id);
 
+/** The shared folder this folder is, or is inside (null: not in one). */
+export const shareOfPlace = (
+  shares: readonly ShareInfo[],
+  folderId: string | null,
+): ShareInfo | undefined =>
+  folderId === null
+    ? undefined
+    : shares.find(
+        (s) =>
+          s.kind === "folder" &&
+          (s.at === folderId || folderId.startsWith(`${s.at}/`)),
+      );
+
+/** The shared folders a note moves out of and into (null: none), when that changes who can see it. */
+export interface ShareChange {
+  leaves: ShareInfo | null;
+  enters: ShareInfo | null;
+}
+
+/**
+ * What moving a note from one folder to another does to who sees it: null when nobody's view changes (neither folder is shared, or both
+ * are in the same share, or the note is a share of its own, which keeps it wherever it sits).
+ */
+export function shareChange(
+  shares: readonly ShareInfo[],
+  noteId: string,
+  fromFolder: string | null,
+  toFolder: string | null,
+): ShareChange | null {
+  if (shareOf(shares, "note", noteId)) return null;
+  const leaves = shareOfPlace(shares, fromFolder) ?? null;
+  const enters = shareOfPlace(shares, toFolder) ?? null;
+  return leaves?.scope === enters?.scope ? null : { leaves, enters };
+}
+
 /** Whether the folder is a shared folder or has one inside it: deleting it would take notes out of that share, for everyone in it. */
 export const holdsShare = (
   shares: readonly ShareInfo[],

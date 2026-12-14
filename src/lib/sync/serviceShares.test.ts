@@ -1287,3 +1287,35 @@ test("random edits, moves, trash and deletes on four devices of three accounts t
       throw new Error(`seed ${seed}: ${(err as Error).message}`);
     }
 }, 3_600_000);
+
+test("a note moved out of a shared folder is deleted in the share for the others and stays the mover's own; one moved in is shared and leaves their own", async () => {
+  const { ann, ben, share } = await annAndBen();
+  const personal = personalOf("/ann");
+  const doc = (id: string, scope: string) =>
+    cloud.servers.get(scope)?.docs.get(id);
+  const moveOnDisk = (id: string, to: string) => {
+    const [from] = [...ann.files.keys()].filter((p) => p.endsWith(`-${id}.md`));
+    ann.files.delete(from);
+    ann.note(id, {}, to);
+  };
+
+  // out: the share's Deleted list holds it, Ben no longer has it, Ann's own scope has it
+  moveOnDisk("a1", "");
+  await sync("ann", "/ann");
+  await sync("ben", "/ben");
+  await sync("ann", "/ann");
+  assert.ok(doc("a1", share)?.deleted);
+  assert.ok(!doc("a1", personal)?.deleted);
+  assert.deepEqual(filesIn(ben, "From Ann"), ["a2"]);
+  assert.ok(
+    [...ann.files.keys()].some((p) => !p.includes("/") && p.endsWith("-a1.md")),
+  );
+
+  // in: Ben gets it, and it is no longer in Ann's own scope
+  moveOnDisk("a0", "Plans");
+  await sync("ann", "/ann");
+  await sync("ben", "/ben");
+  assert.ok(!doc("a0", share)?.deleted);
+  assert.ok(doc("a0", personal)?.deleted);
+  assert.deepEqual(filesIn(ben, "From Ann"), ["a0", "a2"]);
+});

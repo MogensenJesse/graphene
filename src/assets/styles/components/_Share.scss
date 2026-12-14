@@ -97,3 +97,10 @@
     overflow-wrap: anywhere;
   }
 }
+
+// The text of the Move a note dialog: a paragraph for each share the note leaves or enters
+.move-share__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
