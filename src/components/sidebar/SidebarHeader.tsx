@@ -6,7 +6,7 @@ import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import { ChevronDownIcon, GearIcon, HexagonIcon, TrashIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";
-import type { SidebarTab } from "./Sidebar";
+import type { SidebarTab } from "./sidebarTabs";
 import { trashLabel } from "./trashLabel";
 import VaultSwitcher from "./VaultSwitcher";
 

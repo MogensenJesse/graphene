@@ -1,5 +1,5 @@
 import Segmented from "../ui/Segmented";
-import { type SidebarTab, TABS } from "./Sidebar";
+import { type SidebarTab, TABS } from "./sidebarTabs";
 
 interface BottomBarProps {
   tab: SidebarTab;

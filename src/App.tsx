@@ -40,7 +40,8 @@ import {
 } from "./components/sidebar/menuEntries";
 import NewFab from "./components/sidebar/NewFab";
 import { newItemEntries } from "./components/sidebar/newKinds";
-import Sidebar, { type SidebarTab } from "./components/sidebar/Sidebar";
+import Sidebar from "./components/sidebar/Sidebar";
+import type { SidebarTab } from "./components/sidebar/sidebarTabs";
 import TaskLists from "./components/sidebar/TaskLists";
 import { commitTaskFields } from "./components/tasks/TaskDetail";
 import TasksPane from "./components/tasks/TasksPane";
