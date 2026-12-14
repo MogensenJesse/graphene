@@ -59,7 +59,19 @@ export function useTaskDrag(api: TasksApi) {
     } else if (source.kind === "taskList") {
       const moved = index.lists.find((l) => l.id === source.id);
       if (!moved) return;
-      if (near) {
+      const aboveGroup = near && index.groups.some((g) => g.id === near.id);
+      if (near && aboveGroup) {
+        // Next to a group (its header's edge): outside any group, among the groups and lists there
+        const ranks = placeNear(
+          topLevel(index),
+          source.id,
+          near.id,
+          near.after,
+          !index.mixed,
+        );
+        if (moved.groupId) api.updateList(source.id, { groupId: null });
+        api.rankTop(ranks);
+      } else if (near) {
         // Next to another list: it takes that list's group. Outside any group it is placed among the groups too (`topLevel`)
         const anchor = index.lists.find((l) => l.id === near.id);
         if (!anchor) return;

@@ -70,6 +70,28 @@ function locate(
     const alike =
       kind === source.kind ||
       (source.kind === "taskGroup" && kind === "taskList");
+    // A list is put into a group by dropping on its header. The top edge of the header puts it above the group instead (the bottom
+    // edge of a closed group, below it), with the line of any other place between rows
+    if (
+      !near &&
+      id !== undefined &&
+      source.kind === "taskList" &&
+      kind === "taskGroup"
+    ) {
+      const header = el.firstElementChild ?? el;
+      const r = header.getBoundingClientRect();
+      const band = r.height * GROUP_EDGE;
+      const closed =
+        el.querySelector("[aria-expanded]")?.getAttribute("aria-expanded") ===
+        "false";
+      if (y < r.top + band) {
+        near = { id, after: false };
+        mark = el;
+      } else if (closed && y > r.bottom - band) {
+        near = { id, after: true };
+        mark = el;
+      }
+    }
     if (
       !near &&
       id !== undefined &&
@@ -89,6 +111,8 @@ function locate(
   return { target, near, mark };
 }
 
+// How much of a group's header, from its top (and from its bottom when it is closed), a dragged list lands above (below) the group on
+const GROUP_EDGE = 0.35;
 const DRAG_THRESHOLD_PX = 6;
 // A finger picks a row up by resting on it for this long (the row's long-press menu comes at about 500 ms, so this is first)
 const HOLD_MS = 400;
