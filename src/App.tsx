@@ -40,7 +40,7 @@ import {
 } from "./components/sidebar/menuEntries";
 import NewFab from "./components/sidebar/NewFab";
 import { newItemEntries } from "./components/sidebar/newKinds";
-import Sidebar from "./components/sidebar/Sidebar";
+import Sidebar, { type SidebarActions } from "./components/sidebar/Sidebar";
 import type { SidebarTab } from "./components/sidebar/sidebarTabs";
 import TaskLists from "./components/sidebar/TaskLists";
 import { commitTaskFields } from "./components/tasks/TaskDetail";
@@ -946,6 +946,62 @@ function MainApp({
       updateFolder,
     });
 
+  // What the sidebar asks of the app (one prop: it changes only when one of these handlers does)
+  const sidebarActions = useMemo<SidebarActions>(
+    () => ({
+      onTabChange: handleTab,
+      onSelect: handlePick,
+      onSelectFolder: handleSelectFolder,
+      onNew: handleNew,
+      onEditItem: handleEditItem,
+      onDuplicateItem: handleDuplicate,
+      onColorItem: handleColorItem,
+      onDeleteItem: handleDelete,
+      onRenameItem: handleRename,
+      onRevealItem: handleRevealItem,
+      onRevealFolder: handleRevealFolder,
+      onCopyItemPath: handleCopyItemPath,
+      onCopyFolderPath: handleCopyFolderPath,
+      onMoveFolder: handleMoveFolder,
+      onShowUpdate,
+      onOpenTrash: handleOpenTrash,
+      onOpenSettings,
+      onAddFolder: addFolder,
+      onRenameFolder: handleRenameFolder,
+      onDeleteFolder: handleDeleteFolder,
+      onMoveItem: handleMoveItem,
+      onReorderItems: handleReorderItems,
+      onReorderFolders: reorderFolders,
+      onOpenSearch: openSearch,
+    }),
+    [
+      handleTab,
+      handlePick,
+      handleSelectFolder,
+      handleNew,
+      handleEditItem,
+      handleDuplicate,
+      handleColorItem,
+      handleDelete,
+      handleRename,
+      handleRevealItem,
+      handleRevealFolder,
+      handleCopyItemPath,
+      handleCopyFolderPath,
+      handleMoveFolder,
+      onShowUpdate,
+      handleOpenTrash,
+      onOpenSettings,
+      addFolder,
+      handleRenameFolder,
+      handleDeleteFolder,
+      handleMoveItem,
+      handleReorderItems,
+      reorderFolders,
+      openSearch,
+    ],
+  );
+
   const renderMain = () => {
     if (loadFailed) {
       return (
@@ -1156,34 +1212,11 @@ function MainApp({
               trashedCount={trashCount}
               trashOpen={mode === "trash"}
               tab={sidebarTab}
-              onTabChange={handleTab}
               tasksPanel={tasksPanel}
               updateAvailable={updateAvailable}
               vaults={vaults}
-              onShowUpdate={onShowUpdate}
               editingItemId={mode === "edit" ? selectedId : null}
-              onSelect={handlePick}
-              onSelectFolder={handleSelectFolder}
-              onNew={handleNew}
-              onEditItem={handleEditItem}
-              onDuplicateItem={handleDuplicate}
-              onColorItem={handleColorItem}
-              onDeleteItem={handleDelete}
-              onRenameItem={handleRename}
-              onRevealItem={handleRevealItem}
-              onRevealFolder={handleRevealFolder}
-              onCopyItemPath={handleCopyItemPath}
-              onCopyFolderPath={handleCopyFolderPath}
-              onMoveFolder={handleMoveFolder}
-              onOpenTrash={handleOpenTrash}
-              onOpenSettings={onOpenSettings}
-              onAddFolder={addFolder}
-              onRenameFolder={handleRenameFolder}
-              onDeleteFolder={handleDeleteFolder}
-              onMoveItem={handleMoveItem}
-              onReorderItems={handleReorderItems}
-              onReorderFolders={reorderFolders}
-              onOpenSearch={openSearch}
+              actions={sidebarActions}
             />
           </div>
           <main

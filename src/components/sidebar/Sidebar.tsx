@@ -50,32 +50,12 @@ import { useNoteMenus } from "./useNoteMenus";
 import { useSidebarOrder } from "./useSidebarOrder";
 import { useTreeKeys } from "./useTreeKeys";
 
-interface SidebarProps {
-  // The notes as the rows need them (see lib/rowItems): the same array, and the same objects, while nothing a row shows has changed,
-  // so a batch of note texts does not render the sidebar. A note here may lack its text: use `getNote` for a note's own text
-  items: Item[];
-  /** The note as it is now, with its text (what a menu copies); `items` may be older. */
-  getNote: (id: string) => Item | undefined;
-  folders: Folder[];
-  selectedId: string | null;
-  selectedFolderId: string | null;
-  unsavedItemId: string | null;
-  /** The first scan has not returned yet: the list is empty because nothing is known, not because the vault is. */
-  loading?: boolean;
-  /** The vault cannot be opened (VaultUnavailable shows): nothing here may write into it, so New note, New code, Add folder and the tree's menu are off. */
-  unavailable?: boolean;
-  trashedCount: number;
-  trashOpen: boolean;
-  tab: SidebarTab;
+/**
+ * What the sidebar asks of the app, in one object so it is one prop. App builds it with useMemo: it changes only when one of the
+ * handlers does, which is when the sidebar had to render for a changed prop before.
+ */
+export interface SidebarActions {
   onTabChange: (tab: SidebarTab) => void;
-  // What the Tasks tab shows in place of the notes (the lists: see TaskLists)
-  tasksPanel: ReactNode;
-  // A phone (see App): Trash and Settings are in the header, and the footer is only the Trash's drop zone while a note is dragged
-  phone?: boolean;
-  updateAvailable: boolean;
-  vaults: Vaults;
-  // Item open in the editor: its title and folder belong to the editor until it closes
-  editingItemId: string | null;
   onSelect: (id: string) => void;
   onSelectFolder: (id: string | null) => void;
   // folderId omitted = wherever the selection is; null = no folder
@@ -109,6 +89,34 @@ interface SidebarProps {
   onOpenSearch: () => void;
 }
 
+interface SidebarProps {
+  // The notes as the rows need them (see lib/rowItems): the same array, and the same objects, while nothing a row shows has changed,
+  // so a batch of note texts does not render the sidebar. A note here may lack its text: use `getNote` for a note's own text
+  items: Item[];
+  /** The note as it is now, with its text (what a menu copies); `items` may be older. */
+  getNote: (id: string) => Item | undefined;
+  folders: Folder[];
+  selectedId: string | null;
+  selectedFolderId: string | null;
+  unsavedItemId: string | null;
+  /** The first scan has not returned yet: the list is empty because nothing is known, not because the vault is. */
+  loading?: boolean;
+  /** The vault cannot be opened (VaultUnavailable shows): nothing here may write into it, so New note, New code, Add folder and the tree's menu are off. */
+  unavailable?: boolean;
+  trashedCount: number;
+  trashOpen: boolean;
+  tab: SidebarTab;
+  // What the Tasks tab shows in place of the notes (the lists: see TaskLists)
+  tasksPanel: ReactNode;
+  // A phone (see App): Trash and Settings are in the header, and the footer is only the Trash's drop zone while a note is dragged
+  phone?: boolean;
+  updateAvailable: boolean;
+  vaults: Vaults;
+  // Item open in the editor: its title and folder belong to the editor until it closes
+  editingItemId: string | null;
+  actions: SidebarActions;
+}
+
 // The tree's own element carries the tint of the unfiled zone. It reads the drag itself, so Sidebar does not render when the pointer
 // crosses into or out of that zone (its children are the same elements as before, so they do not render either)
 function TreeFrame({
@@ -139,37 +147,40 @@ function Sidebar({
   trashedCount,
   trashOpen,
   tab,
-  onTabChange,
   tasksPanel,
   phone = false,
   updateAvailable,
   vaults,
   editingItemId,
-  onSelect,
-  onSelectFolder,
-  onNew,
-  onEditItem,
-  onDuplicateItem,
-  onColorItem,
-  onDeleteItem,
-  onRenameItem,
-  onRevealItem,
-  onRevealFolder,
-  onCopyItemPath,
-  onCopyFolderPath,
-  onMoveFolder,
-  onShowUpdate,
-  onOpenTrash,
-  onOpenSettings,
-  onAddFolder,
-  onRenameFolder,
-  onDeleteFolder,
-  onMoveItem,
-  onReorderItems,
-  onReorderFolders,
-  onOpenSearch,
+  actions,
 }: SidebarProps) {
   perfRender("Sidebar");
+  const {
+    onTabChange,
+    onSelect,
+    onSelectFolder,
+    onNew,
+    onEditItem,
+    onDuplicateItem,
+    onColorItem,
+    onDeleteItem,
+    onRenameItem,
+    onRevealItem,
+    onRevealFolder,
+    onCopyItemPath,
+    onCopyFolderPath,
+    onMoveFolder,
+    onShowUpdate,
+    onOpenTrash,
+    onOpenSettings,
+    onAddFolder,
+    onRenameFolder,
+    onDeleteFolder,
+    onMoveItem,
+    onReorderItems,
+    onReorderFolders,
+    onOpenSearch,
+  } = actions;
   const [showAddFolder, setShowAddFolder] = useState(false);
   const { open, openAt } = useContextMenu();
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
