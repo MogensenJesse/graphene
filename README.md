@@ -42,7 +42,7 @@ A to-do app of its own, apart from your notes: switch between **Notes** and **Ta
 
 ### Editing, window and updates
 - Autosave about a second after you stop typing and before you leave the editor; **Ctrl+S** saves now, **Ctrl+Enter** saves and goes back to reading
-- Light, dark or system theme, the note and code fonts and the text size are in **Settings** (the gear at the bottom of the sidebar, or **Ctrl+,**). The sidebar hides with the button in the top-left corner and starts hidden in a window narrower than 800px. The window remembers its size and position, and a second launch brings the open one forward
+- Light, dark or system theme, the note and code fonts and the text sizes (notes, and the interface) are in **Settings** (the gear at the bottom of the sidebar, or **Ctrl+,**). The sidebar hides with the button in the top-left corner and starts hidden in a window narrower than 800px. The window remembers its size and position, and a second launch brings the open one forward
 - Updates (Windows): Graphene checks a few seconds after launch. The **Update** pill in the sidebar header appears when one exists and shows the changes of every version you are missing, with an **Install and restart** button. **Settings > About** has the version number and checks again on request
 
 ### Keyboard shortcuts

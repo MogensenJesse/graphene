@@ -1,5 +1,6 @@
-// The reading and editing fonts and the text size. They are kept in localStorage and applied as CSS variables on <html>
-// (--font-note, --font-editor, --font-code, --text-scale; see base/_variables.scss), so they take effect before the first render.
+// The reading and editing fonts, the note text size and the interface text size. They are kept in localStorage and applied as CSS
+// variables on <html> (--font-note, --font-editor, --font-code, --text-scale, --ui-scale; see base/_variables.scss), so they take effect
+// before the first render.
 // Also: whether a typed font is installed, and the list of the installed ones.
 import { invoke } from "@tauri-apps/api/core";
 import { readPref, writePref } from "./prefs";
@@ -57,6 +58,7 @@ const FONT_KEY: Record<FontKind, string> = {
   code: "graphene.codeFont",
 };
 const SIZE_KEY = "graphene.textSize";
+const UI_SIZE_KEY = "graphene.uiSize";
 
 export const TEXT_SIZES = [
   { value: "small", label: "Small", scale: 0.9 },
@@ -107,6 +109,14 @@ export const readFontPref = (kind: FontKind): FontPref =>
 export const readTextSize = (): string =>
   TEXT_SIZES.find((s) => s.value === readPref(SIZE_KEY))?.value ?? "default";
 
+/** The size of the interface (sidebar, menus, dialogs, task lists), in the same steps as the note text. */
+export const readUiSize = (): string =>
+  TEXT_SIZES.find((s) => s.value === readPref(UI_SIZE_KEY))?.value ?? "default";
+
+/** What a scale puts in its custom property: nothing at 1, so the variable's own default stays. */
+export const scaleVar = (scale: number): string | null =>
+  scale === 1 ? null : String(scale);
+
 function setVar(name: string, value: string | null): void {
   const style = document.documentElement.style;
   if (value === null) style.removeProperty(name);
@@ -116,11 +126,11 @@ function setVar(name: string, value: string | null): void {
 /** Puts the saved fonts and size on <html>. Once at start, and again after each change. */
 export function applyFontPrefs(): void {
   const note = fontCss("note", readFontPref("note"));
-  const scale = textScale(readTextSize());
   setVar("--font-note", note);
   setVar("--font-editor", note); // the editor follows the note font; with the default it stays in the code font
   setVar("--font-code", fontCss("code", readFontPref("code")));
-  setVar("--text-scale", scale === 1 ? null : String(scale));
+  setVar("--text-scale", scaleVar(textScale(readTextSize())));
+  setVar("--ui-scale", scaleVar(textScale(readUiSize())));
 }
 
 export function setFontPref(kind: FontKind, pref: FontPref): void {
@@ -130,6 +140,11 @@ export function setFontPref(kind: FontKind, pref: FontPref): void {
 
 export function setTextSize(size: string): void {
   writePref(SIZE_KEY, size);
+  applyFontPrefs();
+}
+
+export function setUiSize(size: string): void {
+  writePref(UI_SIZE_KEY, size);
   applyFontPrefs();
 }
 

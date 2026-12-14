@@ -3,6 +3,7 @@ import {
   cleanFontName,
   fontCss,
   parseFontPref,
+  scaleVar,
   serializeFontPref,
   textScale,
 } from "./fontPrefs";
@@ -67,4 +68,6 @@ test("text size is a multiplier, 1 when unknown", () => {
   expect(textScale("default")).toBe(1);
   expect(textScale("huge")).toBe(1);
   expect(textScale(null)).toBe(1);
+  expect(scaleVar(1)).toBeNull(); // the default leaves the variable alone
+  expect(scaleVar(1.15)).toBe("1.15");
 });

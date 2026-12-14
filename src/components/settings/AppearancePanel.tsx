@@ -10,8 +10,10 @@ import {
   listFonts,
   readFontPref,
   readTextSize,
+  readUiSize,
   setFontPref,
   setTextSize,
+  setUiSize,
   TEXT_SIZES,
 } from "../../lib/fontPrefs";
 import { IS_ANDROID } from "../../lib/platform";
@@ -156,6 +158,7 @@ function FontField({
 function AppearancePanel() {
   const [theme, setTheme] = useState<ThemePref>(readThemePref);
   const [size, setSize] = useState(readTextSize);
+  const [uiSize, setUiSizeState] = useState(readUiSize);
   const wrap = useCodeWrap();
 
   const chooseTheme = (next: ThemePref) => {
@@ -167,6 +170,11 @@ function AppearancePanel() {
   const chooseSize = (next: string) => {
     setSize(next);
     setTextSize(next);
+  };
+
+  const chooseUiSize = (next: string) => {
+    setUiSizeState(next);
+    setUiSize(next);
   };
 
   return (
@@ -224,17 +232,31 @@ function AppearancePanel() {
         </section>
 
         <section className="settings__field">
-          <h3 className="settings__label">Text size</h3>
+          <h3 className="settings__label">Note text size</h3>
           <Segmented
-            label="Text size"
+            label="Note text size"
             className="settings__segments"
             value={size}
             options={TEXT_SIZES}
             onChange={chooseSize}
           />
           <p className="settings__muted">
-            Changes note text and code. The sidebar, menus and dialogs stay the
-            same.
+            Changes note text and code. The interface has its own size below.
+          </p>
+        </section>
+
+        <section className="settings__field">
+          <h3 className="settings__label">Interface size</h3>
+          <Segmented
+            label="Interface size"
+            className="settings__segments"
+            value={uiSize}
+            options={TEXT_SIZES}
+            onChange={chooseUiSize}
+          />
+          <p className="settings__muted">
+            Changes the text of the sidebar, menus, dialogs and task lists.
+            Notes have their own size above.
           </p>
         </section>
       </div>

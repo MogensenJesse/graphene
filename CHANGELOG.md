@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Appearance:** an **Interface size** in Settings makes the text of the sidebar, menus, dialogs and task lists smaller or larger (the old **Text size** is now **Note text size**)
 - **Tasks (phone):** an open list has the round **+** too: it starts a task in that list
 
 ### Changed
