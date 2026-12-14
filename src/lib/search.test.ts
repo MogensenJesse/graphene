@@ -10,7 +10,7 @@ import {
   searchLists,
   searchTasks,
 } from "./search";
-import { makeTask } from "./taskStore";
+import { makeTask } from "./tasks/taskStore";
 import { mulberry32 } from "./testRng";
 
 test("search", () => {

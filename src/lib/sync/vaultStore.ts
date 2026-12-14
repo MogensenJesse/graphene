@@ -4,7 +4,6 @@
 // to the vault (it is untrusted text: ids and folder names are checked before they become file names).
 import type { Item } from "../../types";
 import { parseNoteFile } from "../fileFormat";
-import { isSafeFolderPath } from "../folderName";
 import { dirOf, joinPath } from "../paths";
 import {
   changeIndex,
@@ -12,7 +11,7 @@ import {
   dropTasks,
   TASKS_DIR,
   type TaskFs,
-} from "../taskFiles";
+} from "../tasks/taskFiles";
 import {
   DEFAULT_LIST_ID,
   parseIndex,
@@ -20,7 +19,8 @@ import {
   SAFE_ID,
   serializeIndex,
   serializeTasks,
-} from "../taskStore";
+} from "../tasks/taskStore";
+import { isSafeFolderPath } from "../vault/folderName";
 import {
   byDepth,
   type FolderMap,

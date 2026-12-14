@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useCodeWrap } from "../../hooks/useCodeWrap";
-import { type CodeWrap, setCodeWrap } from "../../lib/codeWrap";
+import { type CodeWrap, setCodeWrap } from "../../lib/markdown/codeWrap";
+import { IS_ANDROID } from "../../lib/platform";
 import {
   FONT_CHOICES,
   type FontKind,
@@ -15,14 +16,13 @@ import {
   setTextSize,
   setUiSize,
   TEXT_SIZES,
-} from "../../lib/fontPrefs";
-import { IS_ANDROID } from "../../lib/platform";
+} from "../../lib/ui/fontPrefs";
 import {
   readThemePref,
   setThemePref,
   THEME_PREFS,
   type ThemePref,
-} from "../../lib/theme";
+} from "../../lib/ui/theme";
 import { MonitorIcon, MoonIcon, SunIcon } from "../ui/Icon";
 import Segmented from "../ui/Segmented";
 import Select, { type SelectOption } from "../ui/Select";

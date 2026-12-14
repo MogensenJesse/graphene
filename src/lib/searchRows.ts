@@ -11,7 +11,7 @@ import {
   type TaskEntry,
   type TaskHit,
 } from "./search";
-import { dueLabel } from "./taskDates";
+import { dueLabel } from "./tasks/taskDates";
 import { formatDate, getFolderPath, itemKind } from "./utils";
 
 /** With no query the palette lists this many of the newest notes and tasks. */

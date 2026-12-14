@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
-import { itemFileName } from "../itemPaths";
 import { mulberry32 } from "../testRng";
+import { itemFileName } from "../vault/itemPaths";
 import { syncVault } from "./engine";
 import { isFid } from "./folderIds";
 import { noteJson, parseFolders, parseNotePayload } from "./payload";

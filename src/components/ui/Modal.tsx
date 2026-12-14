@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useEscape } from "../../hooks/useEscape";
-import { lockApp, tabStops, tabTarget } from "../../lib/focusTrap";
 import { isTextField } from "../../lib/textMenu";
+import { lockApp, tabStops, tabTarget } from "../../lib/ui/focusTrap";
 
 interface ModalProps {
   /** Accessible name of the dialog */

@@ -3,11 +3,8 @@ import { useDragValue } from "../../hooks/useDragToFolder";
 import { useEscape } from "../../hooks/useEscape";
 import { taskDragOver } from "../../hooks/useTaskDrag";
 import type { TasksApi } from "../../hooks/useTasks";
-import { VaultPathContext } from "../../lib/attachmentStore";
-import type { DragStore } from "../../lib/dragStore";
 import { perfRender } from "../../lib/perf";
 import { IS_TOUCH } from "../../lib/platform";
-import { pointBelow } from "../../lib/popoverBounds";
 import { isFolderCollapsed, setFolderCollapsed } from "../../lib/prefs";
 import {
   DEFAULT_LIST_ID,
@@ -18,7 +15,10 @@ import {
   type TaskGroup,
   type TaskList,
   topLevel,
-} from "../../lib/taskStore";
+} from "../../lib/tasks/taskStore";
+import type { DragStore } from "../../lib/ui/dragStore";
+import { pointBelow } from "../../lib/ui/popoverBounds";
+import { VaultPathContext } from "../../lib/vault/attachmentStore";
 import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ColorDot from "../ui/ColorDot";
 import ConfirmBar from "../ui/ConfirmBar";

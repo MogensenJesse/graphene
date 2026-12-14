@@ -5,8 +5,8 @@ import {
   useState,
 } from "react";
 import { isTextField } from "../lib/textMenu";
-import { shownWhenGone, type VaultShown } from "../lib/vaultGone";
-import { writeState } from "../lib/writeTracking";
+import { shownWhenGone, type VaultShown } from "../lib/vault/vaultGone";
+import { writeState } from "../lib/vault/writeTracking";
 import type { Folder } from "../types";
 import type { useItems } from "./useItems";
 import { useStable } from "./useLatest";
@@ -26,7 +26,7 @@ interface VaultGoneDeps {
 
 /**
  * The vault folder disappeared while it is open (the rescan found out): VaultUnavailable when nothing would be lost, else the lists and
- * the editor stay and a bar says so until the folder is back (lib/vaultGone)
+ * the editor stay and a bar says so until the folder is back (lib/vault/vaultGone)
  */
 export function useVaultGone({
   loadFailed,

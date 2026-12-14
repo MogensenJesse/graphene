@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { dueLabel } from "../../lib/taskDates";
+import { dueLabel } from "../../lib/tasks/taskDates";
 import DatePick from "../ui/DatePick";
 import { CalendarIcon, PlusIcon } from "../ui/Icon";
 

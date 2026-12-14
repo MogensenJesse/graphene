@@ -2,9 +2,13 @@ import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { reportError } from "../lib/reportError";
-import { rescanDue } from "../lib/rescanGate";
-import { changeIndex, changeTasks, dropTasks, readAll } from "../lib/taskFiles";
-import { tauriTaskFs } from "../lib/taskFsTauri";
+import {
+  changeIndex,
+  changeTasks,
+  dropTasks,
+  readAll,
+} from "../lib/tasks/taskFiles";
+import { tauriTaskFs } from "../lib/tasks/taskFsTauri";
 import type {
   GroupSnapshot,
   ListPatch,
@@ -13,9 +17,10 @@ import type {
   TaskIndex,
   TaskPatch,
   TasksByList,
-} from "../lib/taskStore";
-import * as store from "../lib/taskStore";
-import { DEFAULT_LIST_ID } from "../lib/taskStore";
+} from "../lib/tasks/taskStore";
+import * as store from "../lib/tasks/taskStore";
+import { DEFAULT_LIST_ID } from "../lib/tasks/taskStore";
+import { rescanDue } from "../lib/vault/rescanGate";
 
 interface State {
   index: TaskIndex;
@@ -31,7 +36,7 @@ const nowIso = () => new Date().toISOString();
 
 /**
  * The tasks of one vault. Every action changes the state in memory at once and then repeats the same change on
- * the files (see lib/taskFiles: read, apply, write), so the screen never waits for the disk and a change made by
+ * the files (see lib/tasks/taskFiles: read, apply, write), so the screen never waits for the disk and a change made by
  * an assistant in between is merged. Coming back to the window reads the files again.
  */
 export function useTasks(vaultPath: string) {

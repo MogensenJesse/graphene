@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onAppFocus } from "../lib/appFocus";
-import { rescanDue } from "../lib/rescanGate";
 import { getSession, subscribeSession } from "../lib/sync/account";
 import { cameBack, pollDelay } from "../lib/sync/pollDelay";
 import { syncVaultNow } from "../lib/sync/service";
 import { autoSetUpShares } from "../lib/sync/shareService";
 import { onApplied } from "../lib/sync/syncStatus";
 import type { SyncReport } from "../lib/sync/types";
-import { pathKey } from "../lib/vaultList";
+import { rescanDue } from "../lib/vault/rescanGate";
+import { pathKey } from "../lib/vault/vaultList";
 import { useLatest, useStable } from "./useLatest";
 
 // A change waits this long for more before it is sent, and a window left open asks for news now and then (lib/sync/pollDelay). The

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { modalOpen } from "../../lib/focusTrap";
-import type { ColorKey } from "../../lib/taskStore";
+import type { ColorKey } from "../../lib/tasks/taskStore";
+import { modalOpen } from "../../lib/ui/focusTrap";
 import type { Folder } from "../../types";
 import ColorDot from "../ui/ColorDot";
 import type { MenuEntry } from "../ui/ContextMenu";

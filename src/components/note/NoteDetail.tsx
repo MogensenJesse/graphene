@@ -8,7 +8,7 @@ import {
   useSearchMark,
 } from "../../hooks/useFind";
 import { noteColor } from "../../lib/fileFormat";
-import { doneLast } from "../../lib/markdownFormat";
+import { doneLast } from "../../lib/markdown/markdownFormat";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
 import type { Folder, Item } from "../../types";

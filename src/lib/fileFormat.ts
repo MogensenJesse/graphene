@@ -1,5 +1,5 @@
 import type { Item } from "../types";
-import { COLOR_KEYS, type ColorKey } from "./taskStore";
+import { COLOR_KEYS, type ColorKey } from "./tasks/taskStore";
 
 // Items — YAML frontmatter + markdown body, always stored as .md
 

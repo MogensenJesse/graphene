@@ -5,12 +5,12 @@ import { joinPath } from "../../lib/paths";
 import { IS_ANDROID } from "../../lib/platform";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { expectDownload } from "../../lib/sync/service";
-import { pickVaultPath } from "../../lib/vault";
+import { pickVaultPath } from "../../lib/vault/vault";
 import {
   checkNewVault,
   uniqueName,
   vaultProblemText,
-} from "../../lib/vaultList";
+} from "../../lib/vault/vaultList";
 
 /** What it came to: `added` (the dialog is done), and what to tell the person when it was refused or failed (null: nothing to say). */
 export interface AddResult {

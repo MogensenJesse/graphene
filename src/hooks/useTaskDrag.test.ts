@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { AT_REST, type DragSource, type DragView } from "../lib/dragStore";
-import { parseIndex } from "../lib/taskStore";
+import { parseIndex } from "../lib/tasks/taskStore";
+import { AT_REST, type DragSource, type DragView } from "../lib/ui/dragStore";
 import { taskDragOver } from "./useTaskDrag";
 
 const index = parseIndex({

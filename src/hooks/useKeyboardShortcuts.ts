@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { toggleCodeWrap } from "../lib/codeWrap";
-import { modalOpen } from "../lib/focusTrap";
+import { toggleCodeWrap } from "../lib/markdown/codeWrap";
+import { modalOpen } from "../lib/ui/focusTrap";
 import type { ItemKind } from "../types";
 
 interface Shortcuts {

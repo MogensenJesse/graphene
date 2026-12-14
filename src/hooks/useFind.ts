@@ -248,7 +248,7 @@ function scrollToOffset(el: HTMLTextAreaElement, offset: number): void {
   Object.assign(mirror.style, {
     position: "absolute",
     visibility: "hidden",
-    // From the textarea, so a code note that does not wrap (lib/codeWrap) is measured as it is drawn
+    // From the textarea, so a code note that does not wrap (lib/markdown/codeWrap) is measured as it is drawn
     whiteSpace: style.whiteSpace,
     overflowWrap: style.overflowWrap,
     boxSizing: "border-box",

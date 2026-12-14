@@ -1,7 +1,7 @@
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { copyText } from "../lib/clipboard";
-import { folderAbsPath, itemFilePath } from "../lib/itemPaths";
 import { nativePath } from "../lib/paths";
+import { folderAbsPath, itemFilePath } from "../lib/vault/itemPaths";
 import type { Item } from "../types";
 import { useStable } from "./useLatest";
 

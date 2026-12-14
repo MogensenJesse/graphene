@@ -9,7 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";
-import { placeList } from "../../lib/popoverBounds";
+import { placeList } from "../../lib/ui/popoverBounds";
 import { ChevronDownIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";
 

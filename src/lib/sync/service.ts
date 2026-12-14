@@ -6,7 +6,7 @@
 // each share, over only its folder or list. A share that the server says the person is not in any more (PT410), or whose owner's plan
 // ended (PT411), is not an error: the device lets go of it, and its folder or list is the person's own, with the next run.
 import { nanoid } from "nanoid";
-import { pathKey } from "../vaultList";
+import { pathKey } from "../vault/vaultList";
 import { api, getSession, leave } from "./account";
 import { syncVault } from "./engine";
 import { ApiError, type ScopeInfo } from "./neonApi";

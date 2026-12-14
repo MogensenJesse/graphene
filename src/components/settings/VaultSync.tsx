@@ -12,7 +12,7 @@ import {
 import { clock } from "../../lib/sync/syncMark";
 import { explain } from "../../lib/sync/syncMessages";
 import { getStatus, subscribeStatus } from "../../lib/sync/syncStatus";
-import type { VaultEntry } from "../../lib/vaultList";
+import type { VaultEntry } from "../../lib/vault/vaultList";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
 import ConfirmBar from "../ui/ConfirmBar";

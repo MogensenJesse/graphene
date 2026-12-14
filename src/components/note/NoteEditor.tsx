@@ -17,10 +17,14 @@ import { useImageInsert } from "../../hooks/useImageInsert";
 import type { AddItemFields } from "../../hooks/useItems";
 import { replaceText, useMarkdownFormat } from "../../hooks/useMarkdownFormat";
 import { autosaveDelay } from "../../lib/autosave";
-import { findFenceAt, gutterNumbers, setFenceLang } from "../../lib/codeBlocks";
 import { leaveAction, mapCaret, mergeEdit } from "../../lib/editConflict";
 import { bodyKeyAction, panelKeyAction } from "../../lib/editorKeys";
-import { activeFormats, doneLast } from "../../lib/markdownFormat";
+import {
+  findFenceAt,
+  gutterNumbers,
+  setFenceLang,
+} from "../../lib/markdown/codeBlocks";
+import { activeFormats, doneLast } from "../../lib/markdown/markdownFormat";
 import { perfRender } from "../../lib/perf";
 import { isCodeBody } from "../../lib/utils";
 import type { Folder, Item, ItemKind } from "../../types";

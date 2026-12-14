@@ -6,10 +6,10 @@ import {
   useMemo,
   useState,
 } from "react";
-import { loadVault } from "../lib/itemFiles";
 import { perfMark, perfMarkAfterPaint } from "../lib/perf";
 import { reportNotice } from "../lib/reportError";
 import { conflictCopies } from "../lib/sync/syncMessages";
+import { loadVault } from "../lib/vault/itemFiles";
 import { showWindow } from "../lib/windowShow";
 import type { Folder, Item } from "../types";
 import type { useItems } from "./useItems";

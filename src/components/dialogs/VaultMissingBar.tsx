@@ -7,7 +7,7 @@ interface VaultMissingBarProps {
 }
 
 // Over a working app when the open vault's folder is not there (renamed, deleted, a drive unplugged) and something typed is not saved:
-// nothing is unmounted, what was typed stays, and nothing is saved until the folder is back (see lib/vaultGone). With nothing to lose the
+// nothing is unmounted, what was typed stays, and nothing is saved until the folder is back (see lib/vault/vaultGone). With nothing to lose the
 // app shows VaultUnavailable instead.
 function VaultMissingBar({ name, onRetry, onManage }: VaultMissingBarProps) {
   return (

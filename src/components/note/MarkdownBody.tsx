@@ -2,8 +2,8 @@
 // grammars) is used by the note view, and NoteDetail loads it on demand (`lazy`), so those libraries are not in the first script.
 import { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
-import { REHYPE_PLUGINS, REMARK_PLUGINS } from "../../lib/markdown";
-import { taskRunner } from "../../lib/markdownFormat";
+import { REHYPE_PLUGINS, REMARK_PLUGINS } from "../../lib/markdown/markdown";
+import { taskRunner } from "../../lib/markdown/markdownFormat";
 import { FoldContext, useFolds } from "./MarkdownFolds";
 import {
   NOTE_COMPONENTS,

@@ -1,4 +1,4 @@
-import { pointBelow } from "../../lib/popoverBounds";
+import { pointBelow } from "../../lib/ui/popoverBounds";
 import Button from "./Button";
 import type { MenuEntry } from "./ContextMenu";
 import { useContextMenu } from "./ContextMenuProvider";

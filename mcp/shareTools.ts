@@ -11,7 +11,7 @@ import {
   shareKind,
 } from "../src/lib/sync/shares";
 import { parseSyncState } from "../src/lib/sync/vaultStore";
-import { readIndex } from "../src/lib/taskFiles";
+import { readIndex } from "../src/lib/tasks/taskFiles";
 import { nodeTaskFs } from "./taskFsNode";
 
 async function records(vault: string): Promise<ShareRecord[]> {

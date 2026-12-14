@@ -1,9 +1,13 @@
-// Pictures in a vault: the files in <vault>/attachments that notes link as ![](../attachments/x.png) (src/lib/attachments.ts). An assistant
+// Pictures in a vault: the files in <vault>/attachments that notes link as ![](../attachments/x.png) (src/lib/vault/attachments.ts). An assistant
 // reads one by its file name and adds one as base64 bytes; never by a path, so it cannot pull a file from outside the vault into it.
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { nanoid } from "nanoid";
-import { ATTACH_DIR, attachmentLink, mimeOf } from "../src/lib/attachments";
 import { joinPath } from "../src/lib/paths";
+import {
+  ATTACH_DIR,
+  attachmentLink,
+  mimeOf,
+} from "../src/lib/vault/attachments";
 import { appendToNote, findNote } from "./noteTools";
 import { requireVault } from "./vault";
 

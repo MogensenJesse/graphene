@@ -1,7 +1,7 @@
 import type { TasksApi } from "../../hooks/useTasks";
 import { addDays } from "../../lib/calendar";
 import { placeNear } from "../../lib/order";
-import type { orderedLists, Placed } from "../../lib/taskStore";
+import type { orderedLists, Placed } from "../../lib/tasks/taskStore";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { pickDate } from "../ui/DatePick";
 import {

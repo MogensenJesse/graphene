@@ -10,8 +10,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { test } from "vitest";
 import { serializeItem } from "../src/lib/fileFormat";
-import { itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
+import { itemFilePath } from "../src/lib/vault/itemPaths";
 import type { Item } from "../src/types";
 import {
   appendToNote,

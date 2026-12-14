@@ -1,7 +1,6 @@
 // What dropping a dragged task, to-do list or group comes to. The drag itself is the notes' (useDragToFolder);
 // the rows carry data-sort-kind "task" | "taskList" | "taskGroup" and the sidebar's lists and groups are drop targets.
 import { useCallback } from "react";
-import type { DragView } from "../lib/dragStore";
 import { placeNear } from "../lib/order";
 import {
   compareTasks,
@@ -11,7 +10,8 @@ import {
   type TaskIndex,
   type TaskList,
   topLevel,
-} from "../lib/taskStore";
+} from "../lib/tasks/taskStore";
+import type { DragView } from "../lib/ui/dragStore";
 import { useDragToFolder } from "./useDragToFolder";
 import type { TasksApi } from "./useTasks";
 

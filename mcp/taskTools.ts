@@ -1,5 +1,5 @@
 // What the MCP server can do with a vault's to-do lists. Plain async functions like noteTools.ts; the rules for lists,
-// tasks and their files are the app's own (src/lib/taskStore.ts, src/lib/taskFiles.ts), so both sides agree.
+// tasks and their files are the app's own (src/lib/tasks/taskStore.ts, src/lib/tasks/taskFiles.ts), so both sides agree.
 // No tool deletes a task, a list or a group: an assistant can add, tick, rename, colour and order them and sort lists into groups, and take
 // a step off a task, and that is all it can remove.
 import { nanoid } from "nanoid";
@@ -9,7 +9,7 @@ import {
   changeTasks,
   readAll,
   readIndex,
-} from "../src/lib/taskFiles";
+} from "../src/lib/tasks/taskFiles";
 import {
   addGroup,
   addList,
@@ -39,7 +39,7 @@ import {
   updateStep,
   updateTask,
   withRanks,
-} from "../src/lib/taskStore";
+} from "../src/lib/tasks/taskStore";
 import { checkIds, rankFirst } from "./ranking";
 import { sharedPlaces } from "./shareTools";
 import { nodeTaskFs } from "./taskFsNode";

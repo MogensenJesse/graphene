@@ -11,13 +11,13 @@ pub mod vault_scan;
 
 /// The fs permissions in capabilities/default.json cover the home folder. A vault anywhere else (another drive) is
 /// allowed here instead, at every start: the folder picker only grants it until the app closes.
-/// Reads the vault list the app saved (see src/lib/vaultList.ts); a missing or unreadable file allows nothing.
+/// Reads the vault list the app saved (see src/lib/vault/vaultList.ts); a missing or unreadable file allows nothing.
 fn allow_vault_folders(app: &tauri::App) {
     let Ok(dir) = app.path().app_data_dir() else {
         return;
     };
     let scope = app.fs_scope();
-    // Android: the app's own storage is not under a home folder, and holds both the config and the first vault (src/lib/vault.ts)
+    // Android: the app's own storage is not under a home folder, and holds both the config and the first vault (src/lib/vault/vault.ts)
     #[cfg(mobile)]
     if let Err(err) = scope.allow_directory(&dir, true) {
         eprintln!("could not allow the app's own folder: {err}");

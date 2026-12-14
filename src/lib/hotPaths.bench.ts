@@ -2,7 +2,7 @@
 // performance work on it is decided by numbers.
 import { afterAll, test } from "vitest";
 import type { Item } from "../types";
-import { findFenceAt } from "./codeBlocks";
+import { findFenceAt } from "./markdown/codeBlocks";
 import { searchItems } from "./search";
 import { mulberry32 } from "./testRng";
 import { lineCount, wordCount } from "./wordCount";

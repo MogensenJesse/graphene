@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { navView } from "../lib/phoneNav";
 import { COMPACT_QUERY } from "../lib/platform";
 import { readPref, writePref } from "../lib/prefs";
 import { isTextField } from "../lib/textMenu";
+import { navView } from "../lib/ui/phoneNav";
 import { useBack } from "./useBack";
 import { useEscape } from "./useEscape";
 import { useMediaQuery } from "./useMediaQuery";

@@ -1,7 +1,10 @@
 import type { Update } from "@tauri-apps/plugin-updater";
 import ReactMarkdown from "react-markdown";
 import type { UpdateStatus } from "../../hooks/useUpdater";
-import { MARKDOWN_COMPONENTS, REMARK_PLUGINS } from "../../lib/markdown";
+import {
+  MARKDOWN_COMPONENTS,
+  REMARK_PLUGINS,
+} from "../../lib/markdown/markdown";
 import { openLink } from "../../lib/openLink";
 import { RELEASES_PAGE, type ReleaseNote } from "../../lib/releaseNotes";
 import Button from "../ui/Button";

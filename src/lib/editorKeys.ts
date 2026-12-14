@@ -1,6 +1,10 @@
 // What a key does in the note editor, decided apart from the screen: from the key, the text field and whether the caret is in a code
 // block. NoteEditor carries the result out (the edit, the picker, the format), so each rule is a line here that can be tested.
-import { continueList, shiftListIndent, type TextEdit } from "./markdownFormat";
+import {
+  continueList,
+  shiftListIndent,
+  type TextEdit,
+} from "./markdown/markdownFormat";
 
 /** The parts of a key event the editor looks at (a DOM KeyboardEvent has them all; a React one has `isComposing` on its native event). */
 export interface KeyInfo {

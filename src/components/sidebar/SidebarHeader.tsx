@@ -1,7 +1,7 @@
 import { memo } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { perfRender } from "../../lib/perf";
-import { pointBelow } from "../../lib/popoverBounds";
+import { pointBelow } from "../../lib/ui/popoverBounds";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import { ChevronDownIcon, GearIcon, HexagonIcon, TrashIcon } from "../ui/Icon";

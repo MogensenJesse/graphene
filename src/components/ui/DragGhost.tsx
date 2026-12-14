@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useDragValue } from "../../hooks/useDragToFolder";
-import type { DragStore } from "../../lib/dragStore";
+import type { DragStore } from "../../lib/ui/dragStore";
 
 /**
  * The label that follows the pointer while a row is dragged (styles in _DragDrop.scss). The pointer is written onto the element

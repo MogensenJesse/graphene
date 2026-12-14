@@ -3,15 +3,15 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nanoid } from "nanoid";
-import { writeAtomic } from "../src/lib/atomicWrite";
-import { relinkAttachments } from "../src/lib/attachments";
-import { isSafeFolderPath } from "../src/lib/folderName";
-import { moveProblem, reId } from "../src/lib/folderOps";
-import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/itemPaths";
 import { dirOf, fileName, joinPath } from "../src/lib/paths";
 import { searchItems } from "../src/lib/search";
-import { cleanTitle } from "../src/lib/taskStore";
+import { cleanTitle } from "../src/lib/tasks/taskStore";
 import { compareNames, itemKind } from "../src/lib/utils";
+import { writeAtomic } from "../src/lib/vault/atomicWrite";
+import { relinkAttachments } from "../src/lib/vault/attachments";
+import { isSafeFolderPath } from "../src/lib/vault/folderName";
+import { moveProblem, reId } from "../src/lib/vault/folderOps";
+import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/vault/itemPaths";
 import type { Folder, Item } from "../src/types";
 import { checkIds, rankFirst } from "./ranking";
 import { insideShare, sharedPlaces } from "./shareTools";
@@ -45,7 +45,7 @@ export async function findNote(
 }
 
 /**
- * A folder path the model gave, checked the way the app checks a folder name (lib/folderName): names joined by "/", nothing
+ * A folder path the model gave, checked the way the app checks a folder name (lib/vault/folderName): names joined by "/", nothing
  * absolute, no dot names (so no ".."), no characters or device names Windows refuses, and not the vault's attachments folder.
  */
 export function folderPath(input: string | undefined): string | null {

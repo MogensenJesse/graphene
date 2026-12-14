@@ -2,7 +2,7 @@ import { type RefObject, useMemo } from "react";
 import { noteColor } from "../../lib/fileFormat";
 import { compareFoldersManual } from "../../lib/order";
 import type { ShareInfo } from "../../lib/sync/shareService";
-import type { ColorKey } from "../../lib/taskStore";
+import type { ColorKey } from "../../lib/tasks/taskStore";
 import type { Folder, Item, ItemKind } from "../../types";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { type ShareMarks, shareOf } from "../sharing/ShareContext";

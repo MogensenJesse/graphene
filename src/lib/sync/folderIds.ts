@@ -9,9 +9,10 @@
 //
 // An id looks like `f~` and ten or more letters and digits: a folder name may hold all of those, so an old build that meets one makes a
 // directory of that name and pushes the same id back (ugly, not lost), and a path a person gave a folder is never taken for one.
-import { MAX_FOLDER_DEPTH, validateFolderName } from "../folderName";
+
 import { dirOf, fileName } from "../paths";
 import { byCodeUnit } from "../utils";
+import { MAX_FOLDER_DEPTH, validateFolderName } from "../vault/folderName";
 import type { FolderEntry } from "./payload";
 
 /** The ids of the folders here and the paths they stood at: the paths of the last sync, brought up to date by `reconcile`. */

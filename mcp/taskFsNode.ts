@@ -1,8 +1,8 @@
-// The MCP server's side of src/lib/taskFiles: node's file system.
+// The MCP server's side of src/lib/tasks/taskFiles: node's file system.
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { basename, dirname } from "node:path";
-import { writeAtomic } from "../src/lib/atomicWrite";
-import type { TaskFs } from "../src/lib/taskFiles";
+import type { TaskFs } from "../src/lib/tasks/taskFiles";
+import { writeAtomic } from "../src/lib/vault/atomicWrite";
 import {
   ChangedError,
   fileStamp,

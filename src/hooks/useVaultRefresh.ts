@@ -8,24 +8,24 @@ import {
 } from "react";
 import { onAppFocus } from "../lib/appFocus";
 import { outsideChange } from "../lib/editConflict";
-import { rescanVault } from "../lib/itemFiles";
+import { rescanVault } from "../lib/vault/itemFiles";
 import {
   itemsFromRescan,
   mergeFolders,
   mergeItems,
   sameItem,
   stampsAfter,
-} from "../lib/mergeScan";
+} from "../lib/vault/mergeScan";
 import {
   POLL_MS,
   pollWantsRescan,
   shouldPoll,
   statStamp,
-} from "../lib/noteStamp";
-import { rescanDue } from "../lib/rescanGate";
-import { requireRoot, VaultMissingError } from "../lib/vaultRoot";
-import type { FileStamp } from "../lib/vaultScan";
-import { writeState } from "../lib/writeTracking";
+} from "../lib/vault/noteStamp";
+import { rescanDue } from "../lib/vault/rescanGate";
+import { requireRoot, VaultMissingError } from "../lib/vault/vaultRoot";
+import type { FileStamp } from "../lib/vault/vaultScan";
+import { writeState } from "../lib/vault/writeTracking";
 import type { Folder, Item } from "../types";
 import { useLatest } from "./useLatest";
 
@@ -58,7 +58,7 @@ interface VaultRefreshOptions {
   unavailable: boolean;
   /** The bar about a missing vault folder is showing over a working app (there were unsaved edits): the scan is tried again on the poll's beat until the folder is back. */
   missing: boolean;
-  /** A rescan failed and the vault folder is not there (see lib/vaultGone for what the app does). Called on every such rescan. */
+  /** A rescan failed and the vault folder is not there (see lib/vault/vaultGone for what the app does). Called on every such rescan. */
   onVaultGone: () => void;
   /** A rescan worked while `missing` was set: the folder is back. */
   onVaultBack: () => void;
@@ -68,12 +68,12 @@ interface VaultRefreshOptions {
 
 /**
  * Notes changed outside Graphene (another editor, Dropbox, git) show up when the window gets focus, and a change to the note open in
- * the editor also while the window stays focused: every POLL_MS one stat of its file (lib/noteStamp; none while no note is open, the
+ * the editor also while the window stays focused: every POLL_MS one stat of its file (lib/vault/noteStamp; none while no note is open, the
  * window is hidden or a rescan runs), which asks for a rescan only when the file is not what Graphene last saved or read (our own
  * writes refresh that stamp, useItems). Only the notes whose file is new or changed since the last scan (path, time or size) are read.
  * The editor copies its note when it opens: one with unsaved typing keeps its own text and, when the file is not what Graphene last
  * saved, the person is asked which to keep (`onConflict`); a clean one is reopened on the file. A note whose write failed keeps its
- * text until a write lands. A rescan that fails because the vault folder is gone is reported (`onVaultGone`, lib/vaultGone).
+ * text until a write lands. A rescan that fails because the vault folder is gone is reported (`onVaultGone`, lib/vault/vaultGone).
  * Returns the function that runs a rescan now, for the missing-folder bar's "Try again".
  */
 export function useVaultRefresh(

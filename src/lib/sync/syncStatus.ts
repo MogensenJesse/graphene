@@ -1,4 +1,4 @@
-import { pathKey } from "../vaultList";
+import { pathKey } from "../vault/vaultList";
 import type { SyncReport } from "./types";
 
 /** What the app shows of a vault's sync, and who is told when it changes. */

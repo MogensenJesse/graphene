@@ -1,7 +1,7 @@
 // Entries that more than one menu has, so each is written once.
 import type { ReactNode } from "react";
 import { IS_ANDROID } from "../../lib/platform";
-import { COLOR_KEYS, type ColorKey } from "../../lib/taskStore";
+import { COLOR_KEYS, type ColorKey } from "../../lib/tasks/taskStore";
 import { flattenFolders } from "../../lib/utils";
 import type { Folder } from "../../types";
 import ColorDot from "../ui/ColorDot";

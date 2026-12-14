@@ -1,7 +1,7 @@
 // Small per-user preferences kept in localStorage. It can be missing or throw (blocked storage), and a
 // preference is only a convenience, so every access falls back quietly.
 import { parseJson } from "./utils";
-import { pathKey } from "./vaultList";
+import { pathKey } from "./vault/vaultList";
 
 export function readPref(key: string): string | null {
   try {

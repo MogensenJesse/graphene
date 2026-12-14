@@ -1,8 +1,8 @@
 import { memo } from "react";
 import type { TasksApi } from "../../hooks/useTasks";
 import { perfRender } from "../../lib/perf";
-import { dueLabel } from "../../lib/taskDates";
-import { dueStatus, type Task } from "../../lib/taskStore";
+import { dueLabel } from "../../lib/tasks/taskDates";
+import { dueStatus, type Task } from "../../lib/tasks/taskStore";
 import Checkbox from "../ui/Checkbox";
 import { CalendarIcon, NoteIcon, StarIcon, SunIcon } from "../ui/Icon";
 import IconButton from "../ui/IconButton";

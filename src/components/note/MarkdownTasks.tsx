@@ -5,7 +5,7 @@ import {
   useContext,
 } from "react";
 import type { Components, ExtraProps } from "react-markdown";
-import { MARKDOWN_COMPONENTS } from "../../lib/markdown";
+import { MARKDOWN_COMPONENTS } from "../../lib/markdown/markdown";
 import Checkbox from "../ui/Checkbox";
 import { GripVerticalIcon } from "../ui/Icon";
 import { FoldHeading, FoldSection } from "./MarkdownFolds";

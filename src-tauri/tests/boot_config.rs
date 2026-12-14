@@ -1,5 +1,5 @@
 // Tests of src/boot.rs, the one call the page makes to learn the vault list at start. It reads a file and looks at folders and judges
-// nothing: parsing and every rule about vaults stay in src/lib/vault.ts (and its test). These are integration tests, not unit tests,
+// nothing: parsing and every rule about vaults stay in src/lib/vault/vault.ts (and its test). These are integration tests, not unit tests,
 // because build.rs gives only test targets of their own the manifest the library's imports need on Windows.
 
 use graphene_lib::boot::*;

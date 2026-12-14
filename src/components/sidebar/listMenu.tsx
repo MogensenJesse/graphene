@@ -10,7 +10,7 @@ import {
   type Task,
   type TaskList,
   topLevel,
-} from "../../lib/taskStore";
+} from "../../lib/tasks/taskStore";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
   ChevronDownIcon,

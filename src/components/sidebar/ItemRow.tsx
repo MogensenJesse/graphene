@@ -1,9 +1,9 @@
 import { memo } from "react";
 import { perfRender } from "../../lib/perf";
 import { IS_TOUCH } from "../../lib/platform";
-import { pointBelow } from "../../lib/popoverBounds";
-import type { ColorKey } from "../../lib/taskStore";
+import type { ColorKey } from "../../lib/tasks/taskStore";
 import { treeItemId } from "../../lib/treeNav";
+import { pointBelow } from "../../lib/ui/popoverBounds";
 import type { ItemKind } from "../../types";
 import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ColorDot from "../ui/ColorDot";

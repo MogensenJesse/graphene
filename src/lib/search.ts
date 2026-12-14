@@ -1,5 +1,5 @@
 import type { Item } from "../types";
-import type { Task } from "./taskStore";
+import type { Task } from "./tasks/taskStore";
 import { itemKind } from "./utils";
 
 // ── Query language ────────────────────────────────────────────────────────────

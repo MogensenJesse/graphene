@@ -3,7 +3,7 @@ import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { perfMark } from "../lib/perf";
 import { IS_ANDROID } from "../lib/platform";
-import { startVault } from "../lib/startVault";
+import { startVault } from "../lib/vault/startVault";
 import {
   deletePrivateVaultFolder,
   loadVaultConfig,
@@ -11,7 +11,7 @@ import {
   saveVaultConfig,
   vaultFolderExists,
   withPrivateVault,
-} from "../lib/vault";
+} from "../lib/vault/vault";
 import {
   addVault,
   EMPTY_CONFIG,
@@ -26,7 +26,7 @@ import {
   type VaultConfig,
   type VaultEntry,
   type VaultProblem,
-} from "../lib/vaultList";
+} from "../lib/vault/vaultList";
 import { useLatest } from "./useLatest";
 
 type CreateResult = "created" | "empty" | "taken" | "unsaved" | "failed";

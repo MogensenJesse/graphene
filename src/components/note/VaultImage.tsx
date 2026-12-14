@@ -7,9 +7,9 @@ import {
   useState,
 } from "react";
 import type { ExtraProps } from "react-markdown";
-import { VaultPathContext } from "../../lib/attachmentStore";
-import { mimeOf, resolveAttachment } from "../../lib/attachments";
 import { createImageCache } from "../../lib/imageCache";
+import { VaultPathContext } from "../../lib/vault/attachmentStore";
+import { mimeOf, resolveAttachment } from "../../lib/vault/attachments";
 
 // A picture is read once its place is within this far of the scroll pane's edge, so a long note does
 // not read every picture on opening

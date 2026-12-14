@@ -1,6 +1,6 @@
-// The texts of the notes the scan listed without them (lib/itemFiles loadVault, `Item.unloaded`). The sidebar paints from the metadata;
+// The texts of the notes the scan listed without them (lib/vault/itemFiles loadVault, `Item.unloaded`). The sidebar paints from the metadata;
 // this hook brings the texts in afterwards, and at once for a note that is needed now.
-//   - Background: after each scan the notes still `unloaded` are read in batches (lib/vaultScan batchSize), one readNotes call at a time,
+//   - Background: after each scan the notes still `unloaded` are read in batches (lib/vault/vaultScan batchSize), one readNotes call at a time,
 //     each applied with ONE state update, in a transition so typing and clicks stay ahead. A read that failed is tried once more; what
 //     still fails stays unloaded and is reported once, not per note.
 //   - Now: `loadBodies(ids)` reads those notes straight away, in a call of its own. A note that is open, renamed, moved or trashed goes
@@ -16,10 +16,10 @@ import {
   useEffect,
   useState,
 } from "react";
-import { applyBodies } from "../lib/mergeScan";
 import { perfMark } from "../lib/perf";
 import { reportError } from "../lib/reportError";
-import { batchSize, type FileStamp, readBodies } from "../lib/vaultScan";
+import { applyBodies } from "../lib/vault/mergeScan";
+import { batchSize, type FileStamp, readBodies } from "../lib/vault/vaultScan";
 import type { Item } from "../types";
 
 interface BodiesOptions {

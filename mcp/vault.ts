@@ -1,5 +1,5 @@
 // The vault as the MCP server sees it: scan, read and write notes on disk with node:fs. The app does the same through
-// Tauri's fs plugin in src/lib/itemFiles.ts; keep the scan rules (what is skipped, where a note's folder comes from) in step.
+// Tauri's fs plugin in src/lib/vault/itemFiles.ts; keep the scan rules (what is skipped, where a note's folder comes from) in step.
 import {
   mkdir,
   readdir,
@@ -11,18 +11,18 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
-import { type AtomicFs, writeAtomic } from "../src/lib/atomicWrite";
-import { ATTACH_DIR } from "../src/lib/attachments";
 import { parseNoteFile, serializeItem } from "../src/lib/fileFormat";
 import { fileName, joinPath, relativePath } from "../src/lib/paths";
 import { sleep } from "../src/lib/utils";
+import { type AtomicFs, writeAtomic } from "../src/lib/vault/atomicWrite";
+import { ATTACH_DIR } from "../src/lib/vault/attachments";
 import {
   assistantVaults,
   folderName,
   parseVaultConfig,
   pathKey,
   type VaultConfig,
-} from "../src/lib/vaultList";
+} from "../src/lib/vault/vaultList";
 import type { Item } from "../src/types";
 
 /** A note and the file it was read from (which is not always the name the app would give it). */
@@ -229,7 +229,7 @@ export const nodeFs: AtomicFs = {
 
 /**
  * The error of a write into a vault whose folder is not there (renamed, deleted, a drive disconnected). A recursive `mkdir` would make
- * the folder again, as an empty vault with the note in it, so the writes check first (src/lib/vaultRoot.ts does the same in the app).
+ * the folder again, as an empty vault with the note in it, so the writes check first (src/lib/vault/vaultRoot.ts does the same in the app).
  */
 export const vaultMissingError = (vault: string): Error =>
   new Error(
@@ -248,7 +248,7 @@ export async function requireVault(vault: string): Promise<void> {
 }
 
 /**
- * Writes the note through a temp file next to it (src/lib/atomicWrite, the same helper as the app), so a crash never leaves half a note; the scan skips dot files.
+ * Writes the note through a temp file next to it (src/lib/vault/atomicWrite, the same helper as the app), so a crash never leaves half a note; the scan skips dot files.
  * The folders below the vault that it sits in are made as needed; the vault's own folder is never made (`requireVault`).
  * With `expected` (the stamp of the read the note came from) the file is checked first and a changed one is not written over: ChangedError.
  * ponytail: a stat, then the rename: that shrinks the window from a whole scan to a few milliseconds but is no lock, and a
@@ -287,7 +287,7 @@ export interface VaultRef {
   path: string;
 }
 
-/** Where Graphene keeps its list of vaults (src/lib/vaultList.ts). */
+/** Where Graphene keeps its list of vaults (src/lib/vault/vaultList.ts). */
 export const configFile = (env: NodeJS.ProcessEnv): string =>
   joinPath(appDataDir(env), "com.graphene.app", "graphene", "config.json");
 
@@ -318,7 +318,7 @@ export function singleVault(path: string): VaultSource {
 }
 
 /**
- * The vaults in the app's config (see src/lib/vaultList.ts), those AI assistants may use. If the file cannot be read for a moment
+ * The vaults in the app's config (see src/lib/vault/vaultList.ts), those AI assistants may use. If the file cannot be read for a moment
  * the list from the last good read stays in use.
  */
 export function configVaults(env: NodeJS.ProcessEnv): VaultSource {

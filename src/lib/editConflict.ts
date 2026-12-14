@@ -7,8 +7,8 @@
 // The question comes last: first the typing and their version are merged (mergeEdit, the same three-way merge sync uses), and it
 // is only asked when they changed the same words, or the title or folder in different ways.
 import type { Item } from "../types";
-import { sameItem } from "./mergeScan";
 import { mergeText } from "./sync/merge";
+import { sameItem } from "./vault/mergeScan";
 
 /**
  * The version on disk of the open note when it was changed outside while the editor has typing that is not saved, else null.

@@ -1,5 +1,4 @@
 import { type KeyboardEvent, type RefObject, useContext } from "react";
-import { VaultPathContext } from "../../lib/attachmentStore";
 import { isFolderCollapsed, setFolderCollapsed } from "../../lib/prefs";
 import type { NotesByFolder } from "../../lib/rowItems";
 import {
@@ -9,6 +8,7 @@ import {
   treeStep,
   visibleRows,
 } from "../../lib/treeNav";
+import { VaultPathContext } from "../../lib/vault/attachmentStore";
 import type { Folder, Item } from "../../types";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";

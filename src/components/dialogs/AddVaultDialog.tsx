@@ -6,8 +6,8 @@ import { getSession, subscribeSession } from "../../lib/sync/account";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { pairedScope, remoteVaults } from "../../lib/sync/service";
 import { explain } from "../../lib/sync/syncMessages";
-import { pickVaultPath } from "../../lib/vault";
-import { newVaultNameProblem } from "../../lib/vaultList";
+import { pickVaultPath } from "../../lib/vault/vault";
+import { newVaultNameProblem } from "../../lib/vault/vaultList";
 import {
   type AddResult,
   createVault,

@@ -6,14 +6,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useDragValue } from "../../hooks/useDragToFolder";
-import { VaultPathContext } from "../../lib/attachmentStore";
-import type { DragStore } from "../../lib/dragStore";
 import { noteColor } from "../../lib/fileFormat";
-import { namesUnder, validateFolderName } from "../../lib/folderName";
-import { isInside } from "../../lib/folderOps";
 import { perfRender } from "../../lib/perf";
 import { IS_TOUCH } from "../../lib/platform";
-import { pointBelow } from "../../lib/popoverBounds";
 import {
   isFolderCollapsed,
   setFolderCollapsed,
@@ -21,7 +16,12 @@ import {
 } from "../../lib/prefs";
 import { type NotesByFolder, notesUnder } from "../../lib/rowItems";
 import { folderLevel, treeItemId } from "../../lib/treeNav";
+import type { DragStore } from "../../lib/ui/dragStore";
+import { pointBelow } from "../../lib/ui/popoverBounds";
 import { itemKind, plural } from "../../lib/utils";
+import { VaultPathContext } from "../../lib/vault/attachmentStore";
+import { namesUnder, validateFolderName } from "../../lib/vault/folderName";
+import { isInside } from "../../lib/vault/folderOps";
 import type { Folder, Item, ItemKind } from "../../types";
 import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ConfirmBar from "../ui/ConfirmBar";

@@ -1,7 +1,8 @@
 // What a drop of files from Explorer can do, decided from the file names alone (hooks/useFileDrop does the reading and writing).
-import { isImagePath } from "./attachments";
+
 import { CODE_EXTS } from "./fileFormat";
 import { extOf, fileName, joinPath } from "./paths";
+import { isImagePath } from "./vault/attachments";
 
 /** What a dropped file becomes: a note (.md), a code note (a code file), a picture for the open note, or nothing. */
 type DropKind = "note" | "code" | "image" | "other";

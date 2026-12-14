@@ -12,7 +12,7 @@ import { createRoot } from "react-dom/client";
 import { useAnchorRect } from "../../hooks/useAnchorRect";
 import { useEscape } from "../../hooks/useEscape";
 import { usePopoverDismiss } from "../../hooks/usePopoverDismiss";
-import { placeBelow, visibleBounds } from "../../lib/popoverBounds";
+import { placeBelow, visibleBounds } from "../../lib/ui/popoverBounds";
 import Calendar from "./Calendar";
 import Tooltip from "./Tooltip";
 

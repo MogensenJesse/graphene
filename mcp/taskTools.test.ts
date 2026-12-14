@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { joinPath } from "../src/lib/paths";
-import { localDate } from "../src/lib/taskStore";
+import { localDate } from "../src/lib/tasks/taskStore";
 import {
   addTaskTo,
   completeTaskIn,

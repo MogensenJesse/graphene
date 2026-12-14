@@ -6,7 +6,7 @@ import {
   reportError,
   reportNotice,
 } from "./reportError";
-import { VaultMissingError } from "./vaultRoot";
+import { VaultMissingError } from "./vault/vaultRoot";
 
 test("a reported error reaches every listener with a fresh id and its retry", () => {
   vi.spyOn(console, "error").mockImplementation(() => {});

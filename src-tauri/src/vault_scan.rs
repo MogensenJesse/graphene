@@ -1,5 +1,5 @@
 // The startup path in Rust: `scan_vault` lists a vault's notes, metadata only, in one call, and `read_notes` reads note bodies in
-// batches. The TypeScript side is src/lib/vaultScan.ts, which documents the result shapes and the rules.
+// batches. The TypeScript side is src/lib/vault/vaultScan.ts, which documents the result shapes and the rules.
 //
 // The rules are those of mcp/vault.ts, and the frontmatter is the subset `parseNoteFile` reads (src/lib/fileFormat.ts). All three are
 // tested against fixtures/vault and fixtures/vault.expected.json (see the tests at the end): change a rule in one, change the others.
@@ -27,7 +27,7 @@ const FOLDER_ORDER_FILE: &str = ".folder-order.json";
 /// the kind) does not fit.
 const HEAD_CHUNK: usize = 4096;
 
-// What the commands return (camelCase on the wire; src/lib/vaultScan.ts has the same shapes)
+// What the commands return (camelCase on the wire; src/lib/vault/vaultScan.ts has the same shapes)
 
 /// What `itemKind` (src/lib/utils.ts) says of the body: "code" starts with a fenced block, else "note".
 #[derive(Serialize, Debug, PartialEq, Clone, Copy)]
@@ -88,7 +88,7 @@ pub enum NoteRead {
 // The commands
 
 /// Walks the vault once and returns every note's metadata, the folders (with their ranks from `.folder-order.json`) and the number
-/// of notes in `.trash`, in one call. The rules and the order are written down in src/lib/vaultScan.ts. A vault root that cannot be
+/// of notes in `.trash`, in one call. The rules and the order are written down in src/lib/vault/vaultScan.ts. A vault root that cannot be
 /// read is an error, never an empty vault. It runs on a pool of threads, off the main thread.
 #[tauri::command]
 pub async fn scan_vault(app: tauri::AppHandle, path: String) -> Result<ScanResult, String> {

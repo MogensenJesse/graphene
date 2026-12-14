@@ -4,15 +4,15 @@
 // A note's `folderId` and the entries of the folder list use folder ids (folderIds.ts); a `folderId` that is a path, and a list entry with
 // no `name`, are the format of before ids and are still read.
 import type { Item } from "../../types";
-import { ownImagesIn } from "../attachments";
 import { isExtraLine, parseNoteFile, serializeItem } from "../fileFormat";
 import {
   parseIndex,
   parseTasks,
   serializeIndex,
   serializeTasks,
-} from "../taskStore";
+} from "../tasks/taskStore";
 import { byCodeUnit, isStr } from "../utils";
+import { ownImagesIn } from "../vault/attachments";
 import type { DocKind } from "./types";
 
 /** What a scope id may look like where it is a file name or comes from another device: the server's ids are UUIDs, and nothing else gets near the disk. */

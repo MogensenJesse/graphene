@@ -15,7 +15,7 @@ import { useEscape } from "../../hooks/useEscape";
 import { usePopoverDismiss } from "../../hooks/usePopoverDismiss";
 import { filterOptions } from "../../lib/optionFilter";
 import { IS_TOUCH } from "../../lib/platform";
-import { placeList } from "../../lib/popoverBounds";
+import { placeList } from "../../lib/ui/popoverBounds";
 import { ChevronDownIcon } from "./Icon";
 
 const PAGE = 8; // rows Page Up and Page Down jump

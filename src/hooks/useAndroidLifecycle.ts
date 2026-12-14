@@ -1,7 +1,7 @@
 import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import { useEffect } from "react";
-import { runBack } from "../lib/backStack";
 import { IS_ANDROID } from "../lib/platform";
+import { runBack } from "../lib/ui/backStack";
 
 /**
  * What only Android asks of the app. The Back key closes the innermost thing that is open (see backStack), and with nothing open it

@@ -1,6 +1,6 @@
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { conflictCopyTitle } from "../lib/editConflict";
-import { sameItem } from "../lib/mergeScan";
+import { sameItem } from "../lib/vault/mergeScan";
 import type { Item } from "../types";
 import type { AddItemFields } from "./useItems";
 import { useStable } from "./useLatest";

@@ -1,25 +1,25 @@
 import { nanoid } from "nanoid";
 import { useCallback, useRef, useState } from "react";
-import { ownImagesIn, relinkAttachments } from "../lib/attachments";
+import { reportError } from "../lib/reportError";
+import { ownImagesIn, relinkAttachments } from "../lib/vault/attachments";
 import {
   moveItemFile,
   replaceItemFile,
   saveItem,
   type VaultLoad,
-} from "../lib/itemFiles";
-import { applyBodies, mergeTrash } from "../lib/mergeScan";
-import { noteStamp } from "../lib/noteStamp";
-import { reportError } from "../lib/reportError";
+} from "../lib/vault/itemFiles";
+import { applyBodies, mergeTrash } from "../lib/vault/mergeScan";
+import { noteStamp } from "../lib/vault/noteStamp";
 import {
   emptyTrashFiles,
   loadTrash,
   restoreItemFile,
   sweepUnusedImages,
   trashItemFile,
-} from "../lib/trash";
-import { type FileStamp, readBodies } from "../lib/vaultScan";
-import { createWriteQueue } from "../lib/writeQueue";
-import { writeState } from "../lib/writeTracking";
+} from "../lib/vault/trash";
+import { type FileStamp, readBodies } from "../lib/vault/vaultScan";
+import { createWriteQueue } from "../lib/vault/writeQueue";
+import { writeState } from "../lib/vault/writeTracking";
 import type { Item } from "../types";
 import { useBodies } from "./useBodies";
 import { useListRef } from "./useListRef";
@@ -137,7 +137,7 @@ export function useItems(vaultPath: string) {
   );
 
   // After a write of ours the stamp of the note's file is read again (one stat), so the next rescan takes the file for what it is, our
-  // own, and reads only what changed outside; an outside write after this has another time or size and is still read (lib/noteStamp)
+  // own, and reads only what changed outside; an outside write after this has another time or size and is still read (lib/vault/noteStamp)
   const restamp = useCallback(
     async (item: Item) => {
       const stamp = await noteStamp(vaultPath, item);

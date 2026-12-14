@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
-import { pointBelow } from "../../lib/popoverBounds";
+import { pointBelow } from "../../lib/ui/popoverBounds";
 import AddVaultDialog from "../dialogs/AddVaultDialog";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { useContextMenu } from "../ui/ContextMenuProvider";

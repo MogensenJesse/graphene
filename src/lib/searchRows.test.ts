@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Folder, Item } from "../types";
 import { RECENT_COUNT, rowView, searchResults } from "./searchRows";
-import { dueLabel } from "./taskDates";
-import { makeTask } from "./taskStore";
+import { dueLabel } from "./tasks/taskDates";
+import { makeTask } from "./tasks/taskStore";
 import { formatDate } from "./utils";
 
 const at = (day: number) =>

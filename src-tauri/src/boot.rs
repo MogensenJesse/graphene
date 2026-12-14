@@ -1,7 +1,7 @@
 // The first call the page makes at start: `boot_config` gives in one IPC call what three file-plugin calls in a row gave
 // (does config.json exist, what is in it, does each vault's folder exist). It only does I/O: parsing the text, the migration of the old
-// `{ "vaultPath" }` file, the `.bak` copy of a file that does not parse and every rule about vaults stay in src/lib/vaultList.ts and
-// src/lib/vault.ts, which the MCP server shares. The page's side of the contract is `loadVaultConfig` in src/lib/vault.ts.
+// `{ "vaultPath" }` file, the `.bak` copy of a file that does not parse and every rule about vaults stay in src/lib/vault/vaultList.ts and
+// src/lib/vault/vault.ts, which the MCP server shares. The page's side of the contract is `loadVaultConfig` in src/lib/vault/vault.ts.
 //
 // It takes no path from the page (it reads one fixed file), so unlike the vault commands it needs no scope check. The folders it
 // looks at are the ones `allow_vault_folders` (lib.rs) already grants at start, found by the same function, `vault_paths`.
@@ -26,7 +26,7 @@ pub struct BootConfig {
     pub exists: HashMap<String, bool>,
 }
 
-/// `<AppData>/graphene/config.json`, where the app saves its vault list (`BaseDirectory.AppData` in src/lib/vault.ts).
+/// `<AppData>/graphene/config.json`, where the app saves its vault list (`BaseDirectory.AppData` in src/lib/vault/vault.ts).
 pub fn config_file(app_data: &Path) -> PathBuf {
     app_data.join("graphene").join("config.json")
 }

@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useContext, useEffect } from "react";
-import { saveImage, VaultPathContext } from "../lib/attachmentStore";
-import { attachmentLink, extForMime } from "../lib/attachments";
+import { saveImage, VaultPathContext } from "../lib/vault/attachmentStore";
+import { attachmentLink, extForMime } from "../lib/vault/attachments";
 import { replaceText } from "./useMarkdownFormat";
 
 /**

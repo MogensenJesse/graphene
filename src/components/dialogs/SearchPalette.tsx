@@ -15,7 +15,7 @@ import {
   type TaskFind,
 } from "../../lib/search";
 import { type Result, rowView, searchResults } from "../../lib/searchRows";
-import { localDate } from "../../lib/taskStore";
+import { localDate } from "../../lib/tasks/taskStore";
 import type { Folder, Item } from "../../types";
 import {
   CircleCheckIcon,

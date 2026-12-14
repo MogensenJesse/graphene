@@ -9,8 +9,8 @@ import {
 } from "node:fs";
 import { test } from "vitest";
 import { serializeItem } from "../src/lib/fileFormat";
-import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/itemPaths";
 import { joinPath } from "../src/lib/paths";
+import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/vault/itemPaths";
 import type { Item } from "../src/types";
 import {
   createFolder,

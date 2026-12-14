@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pickVaultPath } from "../../lib/vault";
+import { pickVaultPath } from "../../lib/vault/vault";
 import AppBand from "../ui/AppBand";
 import Button from "../ui/Button";
 import { HexagonIcon } from "../ui/Icon";

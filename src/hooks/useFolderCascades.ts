@@ -1,5 +1,5 @@
 import { type RefObject, useCallback } from "react";
-import type { RestorePlan } from "../lib/folderOps";
+import type { RestorePlan } from "../lib/vault/folderOps";
 import type { Item } from "../types";
 import type { UpdateItemFields } from "./useItems";
 

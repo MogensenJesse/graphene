@@ -2,7 +2,7 @@
 // from the server may and may not do to the vault.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "vitest";
-import { itemFileName } from "../itemPaths";
+import { itemFileName } from "../vault/itemPaths";
 import { sha256, syncVault } from "./engine";
 import { imagesOf, noteJson, parseNotePayload } from "./payload";
 import { FakeIo } from "./testing/fakeIo";

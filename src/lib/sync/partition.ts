@@ -13,7 +13,7 @@
 import type { Item } from "../../types";
 import { parseNoteFile, serializeItem } from "../fileFormat";
 import { dirOf, fileName, joinPath } from "../paths";
-import { TASKS_DIR, type TaskFs } from "../taskFiles";
+import { TASKS_DIR, type TaskFs } from "../tasks/taskFiles";
 import type { SyncState } from "./types";
 import { type NoteFile, safeFolder, type VaultIo } from "./vaultStore";
 

@@ -87,12 +87,12 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 
 // Imported after the mock is registered
 const storage = {
-  ...(await import("./itemFiles")),
-  ...(await import("./trash")),
-  ...(await import("./folderDirs")),
+  ...(await import("./vault/itemFiles")),
+  ...(await import("./vault/trash")),
+  ...(await import("./vault/folderDirs")),
 };
 const { serializeItem } = await import("./fileFormat");
-const { rootLost } = await import("./vaultRoot");
+const { rootLost } = await import("./vault/vaultRoot");
 
 const V = "/v";
 const item = (over: Partial<Item> = {}): Item => ({

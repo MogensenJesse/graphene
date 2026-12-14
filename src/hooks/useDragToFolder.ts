@@ -5,8 +5,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { clearDropMarks, markDrop, swallowNextClick } from "../lib/dragDrop";
-import { edgeStep, scrollParentOf } from "../lib/dragScroll";
+import { clearDropMarks, markDrop, swallowNextClick } from "../lib/ui/dragDrop";
+import { edgeStep, scrollParentOf } from "../lib/ui/dragScroll";
 import {
   AT_REST,
   createDragStore,
@@ -14,7 +14,7 @@ import {
   type DragSource,
   type DragStore,
   type DragView,
-} from "../lib/dragStore";
+} from "../lib/ui/dragStore";
 import { useLatest } from "./useLatest";
 
 // A folder or group is judged by its header; a checklist item by its own box. All three land only among their siblings
@@ -131,7 +131,7 @@ export function useDragValue<T>(
 }
 
 /**
- * The drag of a row (note, folder, task, to-do list, group). Its state is a store (see lib/dragStore), not React state: the
+ * The drag of a row (note, folder, task, to-do list, group). Its state is a store (see lib/ui/dragStore), not React state: the
  * pointer moves are written onto the ghost directly and the drop line is a data attribute, so a frame of the drag renders nothing;
  * only a row that gains or loses the drop tint does, through `useDragValue`.
  */

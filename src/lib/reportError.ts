@@ -31,7 +31,7 @@ export function reportError(
   retry?: AppError["retry"],
 ): void {
   console.error(message, cause);
-  // A cause that says why in plain words (the vault folder is gone, see lib/vaultRoot) goes into the toast; any other stays in the console
+  // A cause that says why in plain words (the vault folder is gone, see lib/vault/vaultRoot) goes into the toast; any other stays in the console
   const why =
     cause instanceof Error && cause.name === "VaultMissingError"
       ? `: ${cause.message}`

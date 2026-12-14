@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseNoteFile, serializeItem } from "../fileFormat";
-import { itemFileName } from "../itemPaths";
 import {
   addList,
   makeTask,
@@ -12,8 +11,9 @@ import {
   parseTasks,
   serializeIndex,
   serializeTasks,
-} from "../taskStore";
+} from "../tasks/taskStore";
 import { mulberry32 } from "../testRng";
+import { itemFileName } from "../vault/itemPaths";
 import { syncVault } from "./engine";
 import {
   checkMount,

@@ -4,10 +4,15 @@
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 import { parseNoteFile, serializeItem } from "../fileFormat";
-import { itemFileName } from "../itemPaths";
-import { changeIndex, changeTasks, readIndex, readTasks } from "../taskFiles";
-import { addList, makeTask } from "../taskStore";
+import {
+  changeIndex,
+  changeTasks,
+  readIndex,
+  readTasks,
+} from "../tasks/taskFiles";
+import { addList, makeTask } from "../tasks/taskStore";
 import { mulberry32 } from "../testRng";
+import { itemFileName } from "../vault/itemPaths";
 import { parseNotePayload } from "./payload";
 import { addDirs, edit, FakeIo, move, PartIo } from "./testing/fakeIo";
 import { FakeServer } from "./testing/fakeServer";

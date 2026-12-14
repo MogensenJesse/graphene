@@ -14,7 +14,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { TasksApi } from "../../hooks/useTasks";
 import { perfRender } from "../../lib/perf";
 import type { TaskFind } from "../../lib/search";
-import { longDay } from "../../lib/taskDates";
+import { longDay } from "../../lib/tasks/taskDates";
 import {
   compareTasks,
   DEFAULT_LIST_ID,
@@ -23,7 +23,7 @@ import {
   type SmartList,
   smartList,
   type Task,
-} from "../../lib/taskStore";
+} from "../../lib/tasks/taskStore";
 import { isTextField } from "../../lib/textMenu";
 import { useShareMarks } from "../sharing/ShareContext";
 import {

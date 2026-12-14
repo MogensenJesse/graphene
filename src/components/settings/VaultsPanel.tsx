@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
-import { exportVault } from "../../lib/vaultExport";
-import type { VaultEntry } from "../../lib/vaultList";
+import { exportVault } from "../../lib/vault/vaultExport";
+import type { VaultEntry } from "../../lib/vault/vaultList";
 import AddVaultDialog from "../dialogs/AddVaultDialog";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";

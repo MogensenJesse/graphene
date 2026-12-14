@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { SidebarTab } from "../components/sidebar/sidebarTabs";
 import { readPref, writePref } from "../lib/prefs";
 import type { TaskFind } from "../lib/search";
-import { DEFAULT_LIST_ID, orderedLists } from "../lib/taskStore";
+import { DEFAULT_LIST_ID, orderedLists } from "../lib/tasks/taskStore";
 import { useStable } from "./useLatest";
 import type { useTasks } from "./useTasks";
 

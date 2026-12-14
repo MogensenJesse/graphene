@@ -4,7 +4,7 @@ import {
   type FormatType,
   formatText,
   type TextEdit,
-} from "../lib/markdownFormat";
+} from "../lib/markdown/markdownFormat";
 
 /**
  * Puts `next` into the textarea as one typed-in edit. Assigning `el.value` (what a controlled

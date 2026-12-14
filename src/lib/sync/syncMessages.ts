@@ -1,4 +1,4 @@
-import { VaultMissingError } from "../vaultRoot";
+import { VaultMissingError } from "../vault/vaultRoot";
 import { SyncIncomplete } from "./engine";
 import { ApiError } from "./neonApi";
 import { AuthError } from "./neonAuth";

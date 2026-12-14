@@ -1,7 +1,11 @@
 import { withColor } from "../lib/fileFormat";
-import { doneLast, moveTaskItem, toggleTaskAt } from "../lib/markdownFormat";
+import {
+  doneLast,
+  moveTaskItem,
+  toggleTaskAt,
+} from "../lib/markdown/markdownFormat";
 import { reportError } from "../lib/reportError";
-import type { ColorKey } from "../lib/taskStore";
+import type { ColorKey } from "../lib/tasks/taskStore";
 import type { Item } from "../types";
 import type { useItems } from "./useItems";
 import { useStable } from "./useLatest";

@@ -6,8 +6,8 @@
 //   options: --notes <n> (instead of a preset; the total in the tree, huge ones included), --big <count> (3: notes of
 //            1 to 5 MB), --trash <n> (500), --tasks <n> (2000), --force (replace a vault this script made earlier)
 //
-// The format is the app's: src/lib/fileFormat.ts (frontmatter), src/lib/itemPaths.ts (file names), src/lib/taskStore.ts and
-// src/lib/taskFiles.ts (.tasks). Never point --out into the repo or at a vault you care about.
+// The format is the app's: src/lib/fileFormat.ts (frontmatter), src/lib/vault/itemPaths.ts (file names), src/lib/tasks/taskStore.ts and
+// src/lib/tasks/taskFiles.ts (.tasks). Never point --out into the repo or at a vault you care about.
 import {
   existsSync,
   mkdirSync,
@@ -228,7 +228,7 @@ function title() {
     : base;
 }
 
-// Same as slugify in src/lib/itemPaths.ts
+// Same as slugify in src/lib/vault/itemPaths.ts
 function slugify(text) {
   const slug = (text.trim() || "untitled")
     .toLowerCase()
@@ -322,7 +322,7 @@ if (process.platform === "win32" && longest > MAX_WINDOWS_PATH)
     `the longest path would be ${longest} characters (Windows allows ${MAX_WINDOWS_PATH}); pick a shorter --out`,
   );
 
-// ── Tasks, in the JSON of src/lib/taskStore.ts ────────────────────────────────
+// ── Tasks, in the JSON of src/lib/tasks/taskStore.ts ────────────────────────────────
 
 const local = (ms) => {
   const d = new Date(ms);
@@ -335,7 +335,7 @@ const pretty = (value) =>
 const COLORS = ["red", "orange", "yellow", "green", "blue", "purple"];
 
 const groups = ["Work", "Home"].map((name) => ({ id: newId(), name }));
-const lists = [{ id: "tasks", name: "Tasks" }]; // the default list of src/lib/taskStore.ts
+const lists = [{ id: "tasks", name: "Tasks" }]; // the default list of src/lib/tasks/taskStore.ts
 for (const name of [
   "Inbox",
   "Groceries",

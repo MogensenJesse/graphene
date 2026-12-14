@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../package.json";
-import { COLOR_KEYS } from "../src/lib/taskStore";
+import { COLOR_KEYS } from "../src/lib/tasks/taskStore";
 import { compareVersions } from "../src/lib/version";
 import {
   appendToNote,

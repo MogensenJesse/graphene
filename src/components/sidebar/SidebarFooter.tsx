@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { TRASH_DROP_ID, useDragValue } from "../../hooks/useDragToFolder";
-import type { DragStore } from "../../lib/dragStore";
+import type { DragStore } from "../../lib/ui/dragStore";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import { GearIcon, TrashIcon } from "../ui/Icon";

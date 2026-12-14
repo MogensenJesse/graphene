@@ -1,4 +1,4 @@
-// The app's disk side of the vault store: the note and folder writes are the ones the editor uses (lib/itemFiles, so they queue with
+// The app's disk side of the vault store: the note and folder writes are the ones the editor uses (lib/vault/itemFiles, so they queue with
 // the app's own writes and a scan is not trusted while one runs), the tasks go through the task file layer, and the sync state and
 // the images are plain files.
 import {
@@ -12,25 +12,25 @@ import {
   writeFile,
 } from "@tauri-apps/plugin-fs";
 import type { Folder, Item } from "../../types";
-import { writeAtomic } from "../atomicWrite";
-import { ATTACH_DIR } from "../attachments";
 import { serializeItem } from "../fileFormat";
+import { fileName, joinPath, relativePath } from "../paths";
+import { tauriTaskFs } from "../tasks/taskFsTauri";
+import { sleep } from "../utils";
+import { writeAtomic } from "../vault/atomicWrite";
+import { ATTACH_DIR } from "../vault/attachments";
 import {
   createFolderDir,
   deleteFolderDir,
   moveFolderDir,
   writeFolderOrder,
-} from "../folderDirs";
-import { loadVault, removeNoteFile, saveItem } from "../itemFiles";
-import { itemFileName, itemFilePath } from "../itemPaths";
-import { fileName, joinPath, relativePath } from "../paths";
-import { tauriTaskFs } from "../taskFsTauri";
-import { tauriFs } from "../tauriFs";
-import { loadTrash, saveTrashedItem } from "../trash";
-import { sleep } from "../utils";
-import { requireRoot } from "../vaultRoot";
-import { readBodies } from "../vaultScan";
-import { writeState } from "../writeTracking";
+} from "../vault/folderDirs";
+import { loadVault, removeNoteFile, saveItem } from "../vault/itemFiles";
+import { itemFileName, itemFilePath } from "../vault/itemPaths";
+import { tauriFs } from "../vault/tauriFs";
+import { loadTrash, saveTrashedItem } from "../vault/trash";
+import { requireRoot } from "../vault/vaultRoot";
+import { readBodies } from "../vault/vaultScan";
+import { writeState } from "../vault/writeTracking";
 import { fromBase64, toBase64 } from "./base64";
 import type { ShareDisk } from "./shares";
 import type { NoteFile, VaultIo } from "./vaultStore";
@@ -51,7 +51,7 @@ async function dropIfEmpty(trashed: string | null): Promise<void> {
 const STATE_DIR = ".graphene";
 const STATE_FILE = "sync.json";
 const SHARES_DIR = "shares"; // under STATE_DIR: one file per share (shares.ts)
-const TRASH = ".trash"; // where lib/trash keeps trashed notes
+const TRASH = ".trash"; // where lib/vault/trash keeps trashed notes
 const IMAGE_NAME = /^[\w-]{1,64}\.\w{1,8}$/;
 
 const asFolder = (f: { id: string; order?: number }): Folder => ({

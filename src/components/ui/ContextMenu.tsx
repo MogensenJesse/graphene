@@ -12,7 +12,7 @@ import {
   placeAtPoint,
   placeBeside,
   visibleBounds,
-} from "../../lib/popoverBounds";
+} from "../../lib/ui/popoverBounds";
 import { CheckIcon, ChevronRightIcon } from "./Icon";
 
 interface ActionEntry {

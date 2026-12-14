@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useLatest } from "../../hooks/useLatest";
 import { useToastLife } from "../../hooks/useToastLife";
-import { modalOpen } from "../../lib/focusTrap";
 import { isTextField } from "../../lib/textMenu";
+import { modalOpen } from "../../lib/ui/focusTrap";
 import Button from "./Button";
 
 const SHOW_MS = 6000;

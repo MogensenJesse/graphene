@@ -1,5 +1,5 @@
 import { type ComponentType, Fragment, type ReactNode } from "react";
-import type { FormatType } from "../../lib/markdownFormat";
+import type { FormatType } from "../../lib/markdown/markdownFormat";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
   BoldIcon,
