@@ -27,6 +27,17 @@
     color: var(--color-text-secondary);
   }
 
+  // On the Tasks tab the rows above the lists are the first rows of the scrolling list (TaskLists, `scrollNav`), which has its
+  // own side padding and starts right under the header
+  .sidebar__folders:has(> .sidebar__nav) {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .sidebar__folders .sidebar__nav {
+    padding-inline: 0;
+  }
+
   // The list is a screen of its own, not a panel beside what is open: what was opened last is not "selected" on it, and a row that
   // stays lit after a tap and a Back looks like a hover that got stuck. (As a drawer or on a computer the row still marks what is open.)
   .item-row--selected,
@@ -56,6 +67,11 @@
 // The note's header: the folder is in its "…" menu (Move to), so the title has the room
 .app--phone .item-header .folder-picker {
   display: none;
+}
+
+// An open to-do list has the "+" too (NewFab): its last task scrolls clear of it, as the end of the sidebar's list does
+.app--phone .tasks-pane__body {
+  padding-bottom: 88px;
 }
 
 // The Undo bar of a delete: the list takes over after it, and the bar is above that

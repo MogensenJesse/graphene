@@ -550,10 +550,12 @@ function MainApp({
         onListPointerDown={taskDrag.startList}
         onGroupPointerDown={taskDrag.startGroup}
         drag={taskDrag.drag}
+        scrollNav={phone}
       />
     ),
     [
       tasksApi,
+      phone,
       taskView,
       handleSelectTaskView,
       openSearch,
@@ -1127,6 +1129,10 @@ function MainApp({
                 startNew("note");
               }}
             />
+          )}
+          {/* In an open to-do list the "+" starts a task in that list: the Add a task box takes the focus. Not over a task's details */}
+          {phone && inTasks && !onList && !loadFailed && !openTaskId && (
+            <NewFab label="New task" onClick={() => startNew("note")} />
           )}
           <div
             className={`app__sidebar${compact ? " app__sidebar--float" : ""}${phone ? " app__sidebar--screen" : ""}${sidebarHidden ? " app__sidebar--hidden" : ""}`}

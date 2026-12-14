@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+### New
+- **Tasks (phone):** an open list has the round **+** too: it starts a task in that list
+
 ### Changed
+- **Tasks (phone):** Search, My Day, Important and Tasks scroll away with the lists, so more lists fit the screen
 - **Editor:** **Tab** in a note's title moves to the text, not to the folder picker and the buttons
 
 ## v2.2.0

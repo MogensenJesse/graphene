@@ -63,6 +63,8 @@ interface TaskListsProps {
   onGroupPointerDown?: (e: React.PointerEvent, group: TaskGroup) => void;
   /** The drag of a list or group: which row it is over is read from here, so a frame of the drag renders nothing. */
   drag: DragStore;
+  /** A phone: Search, My Day, Important and the default list scroll away with the lists instead of staying above them. */
+  scrollNav?: boolean;
 }
 
 /** The Tasks tab of the sidebar: My Day, Important and the default list, then the other lists, some of them in groups. */
@@ -75,6 +77,7 @@ function TaskLists({
   onListPointerDown,
   onGroupPointerDown,
   drag,
+  scrollNav = false,
 }: TaskListsProps) {
   perfRender("TaskLists");
   const { index, tasks, today } = api;
@@ -387,26 +390,25 @@ function TaskLists({
     );
   };
 
+  const nav = (
+    <nav className="sidebar__nav">
+      <SearchNavItem onClick={onOpenSearch} />
+      {navRow("my-day", <SunIcon size={16} />, "My Day", smartCount("my-day"))}
+      {navRow(
+        "important",
+        <StarIcon size={16} />,
+        "Important",
+        smartCount("important"),
+      )}
+      {/* The default list: where a task goes that is not added to a list. A task can be dropped on it, like on a list */}
+      {home &&
+        navRow(home.id, <HouseIcon size={16} />, home.name, countOf(home))}
+    </nav>
+  );
+
   return (
     <>
-      <nav className="sidebar__nav">
-        <SearchNavItem onClick={onOpenSearch} />
-        {navRow(
-          "my-day",
-          <SunIcon size={16} />,
-          "My Day",
-          smartCount("my-day"),
-        )}
-        {navRow(
-          "important",
-          <StarIcon size={16} />,
-          "Important",
-          smartCount("important"),
-        )}
-        {/* The default list: where a task goes that is not added to a list. A task can be dropped on it, like on a list */}
-        {home &&
-          navRow(home.id, <HouseIcon size={16} />, home.name, countOf(home))}
-      </nav>
+      {!scrollNav && nav}
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: right-click is a mouse shortcut; the buttons in the header do the same */}
       <div
@@ -415,6 +417,7 @@ function TaskLists({
         data-scrollbar
         onContextMenu={(e) => open(e, emptyEntries())}
       >
+        {scrollNav && nav}
         <div className="sidebar__folders-header">
           <span className="sidebar__folders-label">Lists</span>
           <div className="sidebar__folders-tools">
