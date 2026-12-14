@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import AppDialogs from "./components/app/AppDialogs";
 import type {
   OpenSettings,
   SettingsTab,
@@ -22,13 +23,7 @@ import VaultUnavailable from "./components/dialogs/VaultUnavailable";
 import NoteDetail from "./components/note/NoteDetail";
 import NoteEditor from "./components/note/NoteEditor";
 import NotePending from "./components/note/NotePending";
-import {
-  type ShareChange,
-  ShareProvider,
-  type ShareTarget,
-  shareChange,
-  shareOf,
-} from "./components/sharing/ShareContext";
+import { ShareProvider, shareOf } from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
 import {
   colorEntry,
@@ -79,15 +74,15 @@ import { useStable } from "./hooks/useLatest";
 import { usePathActions } from "./hooks/usePathActions";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
-import { useShares } from "./hooks/useShares";
+import { useShareUi } from "./hooks/useShareUi";
 import { useSync } from "./hooks/useSync";
-import { useSyncedScope } from "./hooks/useSyncedScope";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
 import { useUpdater } from "./hooks/useUpdater";
 import { useVaultGone } from "./hooks/useVaultGone";
 import { useVaultRefresh } from "./hooks/useVaultRefresh";
 import { useVaults, type Vaults } from "./hooks/useVaults";
+import { useVersionHistory } from "./hooks/useVersionHistory";
 import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import { noteColor, withColor } from "./lib/fileFormat";
@@ -102,7 +97,6 @@ import { readPref, writePref } from "./lib/prefs";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
 import type { TaskFind } from "./lib/search";
-import type { NoteVersion } from "./lib/sync/history";
 import { conflictCopies } from "./lib/sync/syncMessages";
 import {
   type ColorKey,
@@ -114,19 +108,11 @@ import { showWindow } from "./lib/windowShow";
 import type { Item, ItemKind } from "./types";
 
 // Dialogs that open on demand are scripts of their own, so they are not in the first one; the first open waits for one small file
-const SearchPalette = lazy(() => import("./components/dialogs/SearchPalette"));
 const SettingsDialog = lazy(
   () => import("./components/dialogs/SettingsDialog"),
 );
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
-const ShareDialog = lazy(() => import("./components/dialogs/ShareDialog"));
 const SignInDialog = lazy(() => import("./components/dialogs/SignInDialog"));
-const MoveShareDialog = lazy(
-  () => import("./components/dialogs/MoveShareDialog"),
-);
-const VersionHistory = lazy(
-  () => import("./components/dialogs/VersionHistory"),
-);
 
 type Mode = "new" | "detail" | "edit" | "trash";
 
@@ -697,50 +683,12 @@ function MainApp({
     },
   });
 
-  // Version history of the open note (only a vault that syncs has one): the dialog is a script of its own, opened in a transition
-  const syncedScope = useSyncedScope(vaultPath);
-
-  // Shared folders and lists: the marks in the sidebar and the Share dialog, which is a script of its own
-  const shares = useShares(vaultPath);
-  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
-  const shareMarks = useMemo(
-    () => ({
-      shares,
-      open: (t: ShareTarget) => startTransition(() => setShareTarget(t)),
-    }),
-    [shares],
-  );
-  // A note that moves into or out of a shared folder changes who can see it: ask first
-  const [moveAsk, setMoveAsk] = useState<{
-    id: string;
-    title: string;
-    folderId: string | null;
-    change: ShareChange;
-  } | null>(null);
-  const handleMoveItem = useStable((id: string, folderId: string | null) => {
-    const item = itemsRef.current.find((i) => i.id === id);
-    if (!item || item.folderId === folderId) return;
-    const change = shareChange(shares, id, item.folderId, folderId);
-    if (change) setMoveAsk({ id, title: item.title, folderId, change });
-    else moveItem(id, folderId);
-  });
-  const [historyId, setHistoryId] = useState<string | null>(null);
-  const openHistory = useCallback(
-    (id: string) => startTransition(() => setHistoryId(id)),
-    [],
-  );
-  const closeHistory = useCallback(() => setHistoryId(null), []);
-  // The note whose history is open; it is gone from the list when a sync deleted it meanwhile, and the dialog goes with it
-  const historyItem = historyId
-    ? items.find((i) => i.id === historyId)
-    : undefined;
-  // A version is brought back as an ordinary edit of the note (the next sync sends it as a new version). The editor is left first, so
-  // it neither keeps the old text nor saves it over the restored one; the note opens in the reading view.
-  const handleRestoreVersion = useStable((id: string, version: NoteVersion) => {
-    handleSelect(id);
-    updateItem(id, { title: version.title, body: version.body });
-    setHistoryId(null);
-  });
+  // The version history of the open note (a vault that syncs has one), and the shares: the marks in the sidebar, the Share dialog and
+  // the question asked before a note moves into or out of a shared folder
+  const history = useVersionHistory(vaultPath, items, handleSelect, updateItem);
+  const { syncedScope, openHistory } = history;
+  const share = useShareUi(vaultPath, itemsRef, moveItem);
+  const { shares, shareMarks, handleMoveItem } = share;
 
   // Pictures dropped on the window are copied into the vault's attachments folder and linked at the
   // cursor of the open editor; with no editor open there is nowhere to put them
@@ -1276,68 +1224,37 @@ function MainApp({
         )}
         {!IS_ANDROID && <WindowControls />}
         <SyncLine vaultPath={vaultPath} onOpenSettings={onOpenSettings} />
-        {/* The boundary stays mounted (only its content comes and goes), so the transition in openSearch can wait for the script */}
-        <Suspense fallback={null}>
-          {searchOpen && (
-            <SearchPalette
-              items={items}
-              folders={folders}
-              tasks={taskEntries}
-              lists={listEntries}
-              indexing={indexing}
-              onOpen={(id, text) => {
-                setSearchOpen(false);
-                setSearchMark(text ? { id, text } : null);
-                handlePick(id); // a phone: the note is a screen above the list
-              }}
-              onOpenTask={(listId, taskId, find) => {
-                setSearchOpen(false);
-                setTaskFind(find ? { ...find, taskId } : null);
-                closeFloating();
-                handleTab("tasks");
-                setTaskView(listId);
-                writePref(TASK_VIEW_KEY, listId);
-                setOpenTaskId(null);
-              }}
-              onOpenList={(listId) => {
-                setSearchOpen(false);
-                handleTab("tasks");
-                handleSelectTaskView(listId); // also closes the floating panels
-              }}
-              onClose={closeSearch}
-            />
-          )}
-          {historyItem && syncedScope && (
-            <VersionHistory
-              vaultPath={vaultPath}
-              scope={syncedScope}
-              item={historyItem}
-              onRestore={(version) =>
-                handleRestoreVersion(historyItem.id, version)
-              }
-              onClose={closeHistory}
-            />
-          )}
-          {moveAsk && (
-            <MoveShareDialog
-              title={moveAsk.title}
-              change={moveAsk.change}
-              onConfirm={() => {
-                moveItem(moveAsk.id, moveAsk.folderId);
-                setMoveAsk(null);
-              }}
-              onCancel={() => setMoveAsk(null)}
-            />
-          )}
-          {shareTarget && (
-            <ShareDialog
-              vaultPath={vaultPath}
-              target={shareTarget}
-              shares={shares}
-              onClose={() => setShareTarget(null)}
-            />
-          )}
-        </Suspense>
+        <AppDialogs
+          vaultPath={vaultPath}
+          items={items}
+          folders={folders}
+          searchOpen={searchOpen}
+          tasks={taskEntries}
+          lists={listEntries}
+          indexing={indexing}
+          onOpenNote={(id, text) => {
+            setSearchOpen(false);
+            setSearchMark(text ? { id, text } : null);
+            handlePick(id); // a phone: the note is a screen above the list
+          }}
+          onOpenTask={(listId, taskId, find) => {
+            setSearchOpen(false);
+            setTaskFind(find ? { ...find, taskId } : null);
+            closeFloating();
+            handleTab("tasks");
+            setTaskView(listId);
+            writePref(TASK_VIEW_KEY, listId);
+            setOpenTaskId(null);
+          }}
+          onOpenList={(listId) => {
+            setSearchOpen(false);
+            handleTab("tasks");
+            handleSelectTaskView(listId); // also closes the floating panels
+          }}
+          onCloseSearch={closeSearch}
+          history={history}
+          share={share}
+        />
       </div>
     </ShareProvider>
   );
