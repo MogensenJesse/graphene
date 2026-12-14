@@ -23,7 +23,7 @@ automatically: try a change on a Neon branch (and run the tests below there), th
 | 010 | shared trash, activity feed, PT411 |
 | 011 | a fifth doc kind, `meta` (a share of one note says so), in the `docs` check and in `push` |
 
-010 and the ones before are applied to `main` (008 and 009 on 2026-12-07, 010 on 2026-12-08). **011 is not applied to `main` yet**: it goes there before an app that shares notes is released (an app that has it, against a database that has not, cannot make a note share: PT400, nothing left behind).
+011 and the ones before are applied to `main` (008 and 009 on 2026-12-07, 010 on 2026-12-08, 011 on 2026-12-14, after `note_share.test.sql` passed on a branch of `main`). 011 had to be there before an app that shares notes was released: an app that has it, against a database that has not, cannot make a note share (PT400, nothing left behind).
 
 **Schema cache.** A migration that adds or changes a function leaves the Data API answering 404 ("Could not find the function ... in the schema
 cache") until its cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
