@@ -10,7 +10,7 @@ export interface ShareTarget {
   name: string;
 }
 
-interface ShareMarks {
+export interface ShareMarks {
   shares: readonly ShareInfo[];
   open: (target: ShareTarget) => void;
 }

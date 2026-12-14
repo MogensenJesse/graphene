@@ -12,6 +12,8 @@ import {
   useState,
 } from "react";
 import AppDialogs from "./components/app/AppDialogs";
+import { appEntries, useMoreEntries } from "./components/app/appMenus";
+import type { Mode } from "./components/app/appMode";
 import type {
   OpenSettings,
   SettingsTab,
@@ -23,36 +25,20 @@ import VaultUnavailable from "./components/dialogs/VaultUnavailable";
 import NoteDetail from "./components/note/NoteDetail";
 import NoteEditor from "./components/note/NoteEditor";
 import NotePending from "./components/note/NotePending";
-import { ShareProvider, shareOf } from "./components/sharing/ShareContext";
+import { ShareProvider } from "./components/sharing/ShareContext";
 import BottomBar from "./components/sidebar/BottomBar";
-import {
-  colorEntry,
-  duplicateEntry,
-  moveToEntry,
-  revealEntries,
-  shareEntry,
-  trashEntry,
-} from "./components/sidebar/menuEntries";
 import NewFab from "./components/sidebar/NewFab";
-import { newItemEntries } from "./components/sidebar/newKinds";
 import Sidebar, { type SidebarActions } from "./components/sidebar/Sidebar";
 import type { SidebarTab } from "./components/sidebar/sidebarTabs";
 import TaskLists from "./components/sidebar/TaskLists";
 import { commitTaskFields } from "./components/tasks/TaskDetail";
 import TasksPane from "./components/tasks/TasksPane";
-import type { MenuEntry } from "./components/ui/ContextMenu";
 import ContextMenuProvider, {
   useContextMenu,
 } from "./components/ui/ContextMenuProvider";
 import DragGhost from "./components/ui/DragGhost";
 import ErrorToast from "./components/ui/ErrorToast";
 import HeaderActions from "./components/ui/HeaderActions";
-import {
-  GearIcon,
-  HistoryIcon,
-  PlusIcon,
-  SearchIcon,
-} from "./components/ui/Icon";
 import SidebarToggle from "./components/ui/SidebarToggle";
 import SyncLine from "./components/ui/SyncLine";
 import UndoBars from "./components/ui/UndoBars";
@@ -85,9 +71,7 @@ import { useVaults, type Vaults } from "./hooks/useVaults";
 import { useVersionHistory } from "./hooks/useVersionHistory";
 import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
-import { noteColor } from "./lib/fileFormat";
 import { leaveGate } from "./lib/leaveGate";
-import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
 import { perfRender } from "./lib/perf";
 import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
@@ -103,8 +87,6 @@ const SettingsDialog = lazy(
 );
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
 const SignInDialog = lazy(() => import("./components/dialogs/SignInDialog"));
-
-type Mode = "new" | "detail" | "edit" | "trash";
 
 // The longest the window waits for pending writes before it closes (or the updater installs)
 const FLUSH_CAP_MS = 2000;
@@ -658,84 +640,24 @@ function MainApp({
     handleCopyFolderPath,
   } = usePathActions(vaultPath);
 
-  // The "…" button of the open item, and the end of its right-click menu. A draft that is not saved yet has no item to act on.
-  const moreEntries = useMemo<MenuEntry[]>(
-    () => [
-      // A phone's header has no folder chip (the title needs the room): the folder is moved from here, in the reading view
-      ...(phone && mode === "detail" && selectedItem
-        ? [
-            // The order of the note header's own folder list on a computer
-            moveToEntry({
-              folders,
-              compare: compareFoldersManual,
-              rootLabel: "No folder",
-              currentId: selectedItem.folderId,
-              onPick: (id) => handleMoveItem(selectedItem.id, id),
-            }),
-          ]
-        : []),
-      ...(selectedItem
-        ? [
-            colorEntry(noteColor(selectedItem), (color) =>
-              handleColorItem(selectedItem.id, color),
-            ),
-            shareEntry(
-              shareOf(shares, "note", selectedItem.id) !== undefined,
-              () =>
-                shareMarks.open({
-                  kind: "note",
-                  id: selectedItem.id,
-                  name: selectedItem.title,
-                }),
-            ),
-          ]
-        : []),
-      duplicateEntry(() => {
-        if (!selectedId) return;
-        flushRef.current?.(); // the copy includes what was typed a moment ago
-        handleDuplicate(selectedId);
-      }, !selectedItem),
-      ...(syncedScope
-        ? [
-            {
-              label: "Version history…",
-              icon: <HistoryIcon size={14} />,
-              disabled: !selectedItem,
-              onSelect: () => {
-                if (!selectedId) return;
-                flushRef.current?.(); // the note as it is now, with what was typed a moment ago
-                openHistory(selectedId);
-              },
-            },
-          ]
-        : []),
-      ...revealEntries(
-        () => selectedItem && handleRevealItem(selectedItem),
-        () => selectedItem && handleCopyItemPath(selectedItem),
-        !selectedItem,
-      ),
-      "separator",
-      trashEntry(() => selectedId && handleDelete(selectedId), !selectedItem),
-    ],
-    [
-      phone,
-      mode,
-      folders,
-      handleMoveItem,
-      selectedItem,
-      selectedId,
-      flushRef,
-      syncedScope,
-      openHistory,
-      shares,
-      shareMarks,
-      handleDuplicate,
-      handleColorItem,
-      handleRevealItem,
-      handleCopyItemPath,
-      handleDelete,
-    ],
-  );
+  const moreEntries = useMoreEntries({
+    phone,
+    mode,
+    folders,
+    selectedItem,
+    selectedId,
+    flushRef,
+    syncedScope,
+    openHistory,
+    shares,
+    shareMarks,
+    onMove: handleMoveItem,
+    onDuplicate: handleDuplicate,
+    onColor: handleColorItem,
+    onReveal: handleRevealItem,
+    onCopyPath: handleCopyItemPath,
+    onDelete: handleDelete,
+  });
 
   const { handleDeleteFolder, handleMoveFolder, handleRenameFolder } =
     useFolderActions({
@@ -919,37 +841,14 @@ function MainApp({
     );
   };
 
-  // Right-click on any part of the window that has no menu of its own. The Tasks tab has tasks to add, not notes
-  const appEntries: MenuEntry[] = [
-    // Nothing new while the vault cannot be opened
-    ...(loadFailed
-      ? []
-      : [
-          ...(inTasks
-            ? [
-                {
-                  label: "New task",
-                  icon: <PlusIcon size={14} />,
-                  keys: "Ctrl+N",
-                  onSelect: addTask,
-                },
-              ]
-            : newItemEntries(handleNew)),
-          "separator" as const,
-        ]),
-    {
-      label: "Search…",
-      icon: <SearchIcon size={14} />,
-      keys: "Ctrl+K",
-      onSelect: openSearch,
-    },
-    {
-      label: "Settings…",
-      icon: <GearIcon size={14} />,
-      keys: "Ctrl+,",
-      onSelect: () => onOpenSettings(),
-    },
-  ];
+  const rootEntries = appEntries({
+    loadFailed,
+    inTasks,
+    onAddTask: addTask,
+    onNew: handleNew,
+    onSearch: openSearch,
+    onSettings: onOpenSettings,
+  });
 
   const toasts = (
     <UndoBars
@@ -968,7 +867,7 @@ function MainApp({
       <div
         className={`app${phone ? " app--phone" : ""}`}
         data-tauri-drag-region
-        onContextMenu={(e) => open(e, appEntries)}
+        onContextMenu={(e) => open(e, rootEntries)}
       >
         {isDraggingOver && (
           <div className="drop-overlay" aria-hidden="true">
