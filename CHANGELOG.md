@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.3.0
+
 ### New
 - **Vaults:** **Add vault…** (in the vault menu and in Settings) makes a new vault, opens a folder, or brings a synced vault from your account to this device, in one dialog, on the phone too
 - **Appearance:** an **Interface size** in Settings makes the text of the sidebar, menus, dialogs and task lists smaller or larger (the old **Text size** is now **Note text size**)
