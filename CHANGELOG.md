@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.2.0
+
 ### New
 - **Editor:** **Tab** and **Shift+Tab** move every selected line: list items by a level, other lines by two spaces
 - **Sharing:** pick **Share…** in a note's menu to share just that note; it stays where it is, and the person who joins puts it in a folder of their own
