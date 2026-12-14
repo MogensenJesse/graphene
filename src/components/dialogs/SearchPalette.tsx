@@ -7,22 +7,15 @@ import {
   useState,
 } from "react";
 import {
-  type Hit,
   holdSearchCache,
   type ListEntry,
-  type ListHit,
   noResultsMessage,
   releaseSearchCache,
-  searchItems,
-  searchLists,
-  searchTasks,
   type TaskEntry,
   type TaskFind,
-  type TaskHit,
 } from "../../lib/search";
-import { dueLabel } from "../../lib/taskDates";
+import { type Result, rowView, searchResults } from "../../lib/searchRows";
 import { localDate } from "../../lib/taskStore";
-import { formatDate, getFolderPath, itemKind } from "../../lib/utils";
 import type { Folder, Item } from "../../types";
 import {
   CircleCheckIcon,
@@ -34,8 +27,6 @@ import {
 import IconButton from "../ui/IconButton";
 import Modal from "../ui/Modal";
 import Tooltip from "../ui/Tooltip";
-
-const RECENT_COUNT = 12;
 
 interface SearchPaletteProps {
   items: Item[];
@@ -52,34 +43,6 @@ interface SearchPaletteProps {
   onOpenList: (listId: string) => void;
   onClose: () => void;
 }
-
-/** A note, a task or a task list, as one row of the results. */
-type Result =
-  | { kind: "note"; id: string; updatedAt: string; hit: Hit }
-  | { kind: "task"; id: string; updatedAt: string; hit: TaskHit }
-  | { kind: "list"; id: string; updatedAt: string; hit: ListHit };
-
-const noteResult = (hit: Hit): Result => ({
-  kind: "note",
-  id: hit.item.id,
-  updatedAt: hit.item.updatedAt,
-  hit,
-});
-const taskResult = (hit: TaskHit): Result => ({
-  kind: "task",
-  id: hit.entry.task.id,
-  updatedAt: hit.entry.task.updatedAt,
-  hit,
-});
-// A list has no date: it ranks by its score, which is one above an equal note or task
-const listResult = (hit: ListHit): Result => ({
-  kind: "list",
-  id: hit.entry.id,
-  updatedAt: "",
-  hit,
-});
-const byRecent = (a: Result, b: Result) =>
-  b.updatedAt.localeCompare(a.updatedAt);
 
 /** `text` with the letters at `marks` highlighted. */
 function Marked({ text, marks }: { text: string; marks: number[] }) {
@@ -123,22 +86,10 @@ function SearchPalette({
   // Typing stays responsive in a big vault: the list catches up when it can
   const deferred = useDeferredValue(query);
 
-  const results = useMemo<Result[]>(() => {
-    if (deferred.trim())
-      return [
-        ...searchItems(items, deferred).map(noteResult),
-        ...searchTasks(tasks, deferred).map(taskResult),
-        ...searchLists(lists, deferred).map(listResult),
-      ].sort((a, b) => b.hit.score - a.hit.score || byRecent(a, b));
-    // No query: the newest few of each kind, taken in one pass (the search itself lists newest first when it has no terms),
-    // then merged, so a vault of thousands of notes is not sorted whole
-    return [
-      ...searchItems(items, "", RECENT_COUNT).map(noteResult),
-      ...searchTasks(tasks, "", RECENT_COUNT).map(taskResult),
-    ]
-      .sort(byRecent)
-      .slice(0, RECENT_COUNT);
-  }, [items, tasks, lists, deferred]);
+  const results = useMemo(
+    () => searchResults(items, tasks, lists, deferred),
+    [items, tasks, lists, deferred],
+  );
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -235,15 +186,7 @@ function SearchPalette({
           aria-label="Results"
         >
           {results.map((r, i) => {
-            const isTask = r.kind === "task";
-            const title =
-              r.kind === "note"
-                ? r.hit.item.title
-                : r.kind === "task"
-                  ? r.hit.entry.task.title
-                  : r.hit.entry.name;
-            const { titleMarks, snippet } = r.hit;
-            const done = r.kind === "task" && r.hit.entry.task.done;
+            const v = rowView(r, folders, today);
             return (
               <div
                 key={r.id}
@@ -251,7 +194,7 @@ function SearchPalette({
                 role="option"
                 aria-selected={i === active}
                 tabIndex={-1}
-                className={`search-palette__row${i === active ? " search-palette__row--active" : ""}${isTask ? " search-palette__row--task" : ""}${done ? " search-palette__row--done" : ""}`}
+                className={`search-palette__row${i === active ? " search-palette__row--active" : ""}${v.isTask ? " search-palette__row--task" : ""}${v.done ? " search-palette__row--done" : ""}`}
                 onMouseMove={() => setActive(i)}
                 onClick={() => open(r)}
                 onKeyDown={(e) => {
@@ -259,50 +202,34 @@ function SearchPalette({
                 }}
               >
                 <span className="search-palette__icon" aria-hidden="true">
-                  {r.kind === "note" ? (
-                    <KindIcon kind={itemKind(r.hit.item)} size={16} />
-                  ) : r.kind === "task" ? (
+                  {v.icon === "task" ? (
                     <CircleCheckIcon size={16} />
-                  ) : (
+                  ) : v.icon === "list" ? (
                     <ListIcon size={16} />
+                  ) : (
+                    <KindIcon kind={v.icon} size={16} />
                   )}
                 </span>
                 <div className="search-palette__text">
                   <div className="search-palette__line">
                     <span className="search-palette__title">
-                      {title ? (
-                        <Marked text={title} marks={titleMarks} />
+                      {v.title ? (
+                        <Marked text={v.title} marks={v.titleMarks} />
                       ) : (
                         "Untitled"
                       )}
                     </span>
-                    {r.kind !== "note" && (
-                      <span className="search-palette__tag">
-                        {isTask ? "Task" : "List"}
-                      </span>
+                    {v.tag && (
+                      <span className="search-palette__tag">{v.tag}</span>
                     )}
-                    <span className="search-palette__path">
-                      {r.kind === "note"
-                        ? getFolderPath(folders, r.hit.item.folderId).join(
-                            " / ",
-                          )
-                        : r.kind === "task"
-                          ? r.hit.entry.listName
-                          : r.hit.entry.groupName}
-                    </span>
-                    <span className="search-palette__date">
-                      {r.kind === "note"
-                        ? formatDate(r.hit.item.updatedAt)
-                        : r.kind === "task" && r.hit.entry.task.due
-                          ? dueLabel(r.hit.entry.task.due, today)
-                          : ""}
-                    </span>
+                    <span className="search-palette__path">{v.path}</span>
+                    <span className="search-palette__date">{v.date}</span>
                   </div>
-                  {snippet && (
+                  {v.snippet && (
                     <div className="search-palette__snippet">
-                      {snippet.before}
-                      <mark>{snippet.match}</mark>
-                      {snippet.after}
+                      {v.snippet.before}
+                      <mark>{v.snippet.match}</mark>
+                      {v.snippet.after}
                     </div>
                   )}
                 </div>
