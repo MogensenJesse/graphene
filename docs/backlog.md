@@ -21,7 +21,8 @@ Item ids (K1, A2, ...) are kept so `AGENTS.md` and the audits can still point he
   - moving a task to another list by drag (the menu's "Move to list" does it);
   - a drag with a pen on a tablet, and landscape;
   - the `FORTIFY: pthread_mutex_lock` abort in the crash log when Back leaves the app (in every exit, not investigated);
-  - the "Download" rows of "Add synced vault" sit loosely beside the vault name at 354 px;
+  - the "From your account" rows of the Add vault dialog at 354 px (the old "Add synced vault" button is gone; the dialog was checked only in a
+    desktop browser, not on a phone);
   - when the keyboard opens the editor takes its final height at once while the keyboard slides in, so a blank band shows between the toolbar and the
     rising keyboard for about a quarter second (Gboard, OnePlus; nothing is covered; going back is the same in reverse).
 - **A2. A search field in the list that filters in place** (it opens the palette now).
@@ -38,9 +39,9 @@ Item ids (K1, A2, ...) are kept so `AGENTS.md` and the audits can still point he
 - **K4. On a 20k vault:** the search palette finds text in the last batch of bodies about 0.9 s after `bodies-read`, rename and move take 1.3 to 3 s each
   during the load, the task store makes about 22 `exists` and 18 `read_text_file` calls per focus rescan, and the sweep of unused pictures after Empty trash
   lands a few seconds later.
-- **K5. Same-named vaults look the same in "Add synced vault"** [S]: the list shows only the server's name, so two vaults called "Notes" cannot be told
+- **K5. Same-named vaults look the same in the Add vault dialog** [S]: the list shows only the server's name, so two vaults called "Notes" cannot be told
   apart (found 2026-12-07). The download itself gets a free name, "Notes 2" (since v2.0.0). `list_scopes` would have to give the date it
-  was made and the number of notes (a migration; the next free number is 011); a vault renamed on one device keeps its old name on the server and on
+  was made and the number of notes (a migration; the next free number is 012); a vault renamed on one device keeps its old name on the server and on
   every other device.
 - **M1. A hosted MCP server for synced vaults** [L]: ChatGPT and Claude in a browser or on a phone can only use a remote MCP server (HTTPS with
   OAuth), so with sync they could reach a vault if one ran for it. Researched 2026-12-09, nothing built. Neon Auth (managed Better Auth, beta, on the free
@@ -48,7 +49,7 @@ Item ids (K1, A2, ...) are kept so `AGENTS.md` and the audits can still point he
   profile, email, offline_access, so there is no read-only scope), and the login and consent pages are ours to host. The MCP server itself would be a
   stateless Streamable HTTP endpoint (`api/mcp.js` in the website on Vercel, or a Neon Function). Three blockers. (1) The OAuth token probably has no
   `role` claim, which the Data API needs (one live token would tell), so the server would hold a database credential and a low-privilege role with
-  wrapper functions (migration 011), where today no server holds one. (2) There is no read or search function (`pull` is the only way to list notes), and
+  wrapper functions (a new migration, 012 or later), where today no server holds one. (2) There is no read or search function (`pull` is the only way to list notes), and
   the free plan's 5 GB egress and 100 CU-hours would suspend sync for everyone if an agent loops. (3) The privacy policy says "we do not read your notes"
   and "no cookies", and a shared folder would hand other people's text to the user's AI. Smallest version: read only (list, search, read) first.
 - **M2. A Gemini CLI button** [S]: Settings > AI assistants has Add to buttons for the other command-line clients; Gemini's docs page says the CLI was
