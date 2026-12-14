@@ -1,12 +1,13 @@
 import { memo } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { perfRender } from "../../lib/perf";
+import { pointBelow } from "../../lib/popoverBounds";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
-import { HexagonIcon } from "../ui/Icon";
+import { useContextMenu } from "../ui/ContextMenuProvider";
+import { ChevronDownIcon, GearIcon, HexagonIcon, TrashIcon } from "../ui/Icon";
 import Tooltip from "../ui/Tooltip";
-import PhoneActions from "./PhoneActions";
 import type { SidebarTab } from "./Sidebar";
-import SyncMark from "./SyncMark";
+import { trashLabel } from "./trashLabel";
 import VaultSwitcher from "./VaultSwitcher";
 
 interface SidebarHeaderProps {
@@ -14,18 +15,18 @@ interface SidebarHeaderProps {
   vaults: Vaults;
   onShowUpdate: () => void;
   onOpenSettings: OpenSettings;
-  /** A phone: Trash and Settings are here, not in the footer */
+  /** A phone: the brand is a button for Trash and Settings, which are not in the footer there */
   phone: boolean;
   tab: SidebarTab;
-  trashOpen: boolean;
   trashedCount: number;
   unavailable: boolean;
   onOpenTrash: () => void;
 }
 
-// Brand on the left; on the right the "Update" pill (only while a new version exists), the sync mark (only while the open vault syncs)
-// and the vault switcher (and, on a phone,
-// Trash and Settings). The version number and the update check live in Settings > About. The strip also drags the window.
+// Brand on the left; on the right the "Update" pill (only while a new version exists) and the vault switcher. On a phone the brand is
+// a button: Trash (Notes only) and Settings are behind it, and with only Settings to offer (Tasks) it goes straight there. The sync
+// status is the line along the top of the window (SyncLine). The version number and the update check live in Settings > About. The
+// strip also drags the window.
 function SidebarHeader({
   updateAvailable,
   vaults,
@@ -33,18 +34,53 @@ function SidebarHeader({
   onOpenSettings,
   phone,
   tab,
-  trashOpen,
   trashedCount,
   unavailable,
   onOpenTrash,
 }: SidebarHeaderProps) {
   perfRender("SidebarHeader");
+  const { openAt } = useContextMenu();
+  const hasMenu = tab === "notes";
+
+  const openMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!hasMenu) return onOpenSettings();
+    openAt(...pointBelow(e.currentTarget), [
+      {
+        label: trashLabel(unavailable, trashedCount),
+        icon: <TrashIcon size={14} />,
+        disabled: unavailable,
+        onSelect: onOpenTrash,
+      },
+      {
+        label: "Settings",
+        icon: <GearIcon size={14} />,
+        onSelect: () => onOpenSettings(),
+      },
+    ]);
+  };
+
   return (
     <div className="sidebar__header" data-tauri-drag-region>
-      <div className="sidebar__brand" data-tauri-drag-region>
-        <HexagonIcon size={14} />
-        <span>Graphene</span>
-      </div>
+      {phone ? (
+        <button
+          type="button"
+          className="sidebar__brand sidebar__brand--menu"
+          aria-haspopup={hasMenu ? "menu" : undefined}
+          aria-label={
+            hasMenu ? "Graphene menu: Trash and Settings" : "Settings"
+          }
+          onClick={openMenu}
+        >
+          <HexagonIcon size={14} />
+          <span>Graphene</span>
+          {hasMenu && <ChevronDownIcon size={12} />}
+        </button>
+      ) : (
+        <div className="sidebar__brand" data-tauri-drag-region>
+          <HexagonIcon size={14} />
+          <span>Graphene</span>
+        </div>
+      )}
       <div className="sidebar__header-end">
         {updateAvailable && (
           <Tooltip label="A new version is available">
@@ -57,20 +93,7 @@ function SidebarHeader({
             </button>
           </Tooltip>
         )}
-        {vaults.active && (
-          <SyncMark vaultPath={vaults.active} onOpenSettings={onOpenSettings} />
-        )}
         <VaultSwitcher vaults={vaults} onOpenSettings={onOpenSettings} />
-        {phone && (
-          <PhoneActions
-            tab={tab}
-            trashOpen={trashOpen}
-            trashedCount={trashedCount}
-            unavailable={unavailable}
-            onOpenTrash={onOpenTrash}
-            onOpenSettings={onOpenSettings}
-          />
-        )}
       </div>
     </div>
   );

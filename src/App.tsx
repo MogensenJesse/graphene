@@ -57,6 +57,7 @@ import {
   TrashIcon,
 } from "./components/ui/Icon";
 import SidebarToggle from "./components/ui/SidebarToggle";
+import SyncLine from "./components/ui/SyncLine";
 import UndoBars from "./components/ui/UndoBars";
 import WindowControls from "./components/ui/WindowControls";
 import { useAndroidLifecycle } from "./hooks/useAndroidLifecycle";
@@ -1238,6 +1239,7 @@ function MainApp({
           />
         )}
         {!IS_ANDROID && <WindowControls />}
+        <SyncLine vaultPath={vaultPath} onOpenSettings={onOpenSettings} />
         {/* The boundary stays mounted (only its content comes and goes), so the transition in openSearch can wait for the script */}
         <Suspense fallback={null}>
           {searchOpen && (

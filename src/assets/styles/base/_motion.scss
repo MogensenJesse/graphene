@@ -66,6 +66,16 @@
   }
 }
 
+// The sync line's bar: from clear of the left end to clear of the right one (the bar is 40% of the line, so 250% of its own width)
+@keyframes sync-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

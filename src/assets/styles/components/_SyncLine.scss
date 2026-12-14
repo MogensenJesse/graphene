@@ -1,0 +1,48 @@
+// The thin line along the top of the window while the open vault syncs (ui/SyncLine.tsx): a bar slides across it; red when syncing stopped.
+// With reduced motion the animation does not run and the bar stays a short stretch at the left.
+@use '../base/variables' as v;
+
+.sync-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: v.z('sidebar-toast');
+  pointer-events: none;
+
+  &__track {
+    height: 2px;
+    overflow: hidden;
+  }
+
+  &__bar {
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: var(--color-text-info);
+    border-radius: 1px;
+    animation: sync-slide 1.2s ease-in-out infinite;
+  }
+
+  &--error &__track {
+    background: var(--color-text-danger);
+  }
+
+  &--error &__bar {
+    display: none;
+  }
+
+  // A tap on the red line: a strip as tall as a finger needs, invisible, over what is under the line
+  &__hit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+}

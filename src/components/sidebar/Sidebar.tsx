@@ -810,7 +810,6 @@ function Sidebar({
         onOpenSettings={onOpenSettings}
         phone={phone}
         tab={tab}
-        trashOpen={trashOpen}
         trashedCount={trashedCount}
         unavailable={unavailable}
         onOpenTrash={onOpenTrash}
