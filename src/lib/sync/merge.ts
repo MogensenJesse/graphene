@@ -22,7 +22,7 @@ const isRecList = (v: unknown): v is Rec[] =>
   v.every((x) => typeof x === "object" && x !== null && "id" in x);
 
 /** A record changed on both sides, field by field. A list of records (a task's steps) merges by id. */
-export function mergeRecord<T extends object>(base: T | null, l: T, r: T): T {
+function mergeRecord<T extends object>(base: T | null, l: T, r: T): T {
   const out: Record<string, unknown> = {};
   const keys = new Set([...Object.keys(l), ...Object.keys(r)]);
   for (const k of keys) {

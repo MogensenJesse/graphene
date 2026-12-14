@@ -151,7 +151,7 @@ export async function shareFolder(
  * tell it from a folder), and the note goes into it with the next sync, out of the person's own scope. It stays where it is on the disk.
  * Gives the share's id.
  */
-export async function shareNote(
+async function shareNote(
   vault: string,
   note: string,
   name: string,
@@ -579,7 +579,7 @@ export async function stopSharing(vault: string, scope: string) {
  * Invites an address to a share and asks the website to mail it. The invitation is made either way: `mailed` false means the person is not
  * told yet, and the screen says to tell them to sign in with that address.
  */
-export async function inviteByEmail(
+async function inviteByEmail(
   scope: string,
   email: string,
 ): Promise<{ id: string; mailed: boolean }> {

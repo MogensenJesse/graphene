@@ -147,10 +147,7 @@ export async function retryChanged<T>(run: () => Promise<T>): Promise<T> {
 export type StampedNote = Note & { stamp: Stamp };
 
 /** The note in this file, read now, with the stamp the file had just before. ChangedError when the file is gone or is no longer a note. */
-export async function readNoteAt(
-  vault: string,
-  path: string,
-): Promise<StampedNote> {
+async function readNoteAt(vault: string, path: string): Promise<StampedNote> {
   const gone = () => new ChangedError(`The note file "${fileName(path)}"`);
   const stamp = await stampOf(path).catch(() => {
     throw gone();

@@ -7,9 +7,9 @@
 // make the key `${path}|${mtime}|${size}` to fix it.
 
 /** The most pictures the cache keeps. */
-export const IMAGE_CACHE_MAX_ENTRIES = 64;
+const IMAGE_CACHE_MAX_ENTRIES = 64;
 /** The most bytes (of the picture files) the cache keeps. */
-export const IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 
 interface Entry {
   url: string;

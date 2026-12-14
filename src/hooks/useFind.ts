@@ -57,7 +57,7 @@ function useCursor(count: number, query: string) {
 }
 
 /** One Range per occurrence of `query` inside a single text node. ponytail: a match split by formatting ("**bo**ld") is not found. */
-export function findRanges(root: HTMLElement, query: string): Range[] {
+function findRanges(root: HTMLElement, query: string): Range[] {
   const q = query.toLowerCase();
   const ranges: Range[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
