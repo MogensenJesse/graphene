@@ -21,6 +21,8 @@ interface ItemHeaderProps {
   isDirty?: boolean;
   /** The note's colour: a dot after its title */
   color?: ColorKey | null;
+  /** Tab in the title field commits it and then calls this (the editor puts the focus in the text) */
+  onTabOut?: () => void;
   actions?: ReactNode;
   // Right-click menu of the bar, below its own "Rename"
   menuEntries?: MenuEntry[];
@@ -35,6 +37,7 @@ function ItemHeader({
   onFolderChange,
   isDirty = false,
   color,
+  onTabOut,
   actions,
   menuEntries = [],
 }: ItemHeaderProps) {
@@ -82,6 +85,7 @@ function ItemHeader({
             placeholder="Untitled"
             ariaLabel="Title"
             onInput={liveTitle ? onTitleChange : undefined}
+            onTab={onTabOut}
             onCommit={(text) => {
               setEditing(false);
               if (!liveTitle && text !== title) onTitleChange(text);

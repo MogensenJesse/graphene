@@ -479,6 +479,7 @@ function NoteEditor({
         title={title}
         onTitleChange={setTitle}
         liveTitle
+        onTabOut={() => textareaRef.current?.focus()}
         folders={folders}
         folderId={folderId}
         onFolderChange={setFolderId}

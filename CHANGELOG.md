@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- **Editor:** **Tab** in a note's title moves to the text, not to the folder picker and the buttons
+
 ## v2.2.0
 
 ### New

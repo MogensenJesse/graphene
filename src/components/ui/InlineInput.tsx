@@ -12,6 +12,8 @@ interface InlineInputProps {
   onCancel: () => void;
   /** Every change as it is typed, for a title that updates live. */
   onInput?: (value: string) => void;
+  /** Tab (alone, without Shift) commits as Enter does and then calls this, so the focus goes on where the caller wants it. */
+  onTab?: () => void;
   /** Keep every key from reaching the parents (a row that selects on Enter and Space). */
   isolate?: boolean;
   /**
@@ -33,6 +35,7 @@ function InlineInput({
   onCommit,
   onCancel,
   onInput,
+  onTab,
   isolate = false,
   validate,
 }: InlineInputProps) {
@@ -86,6 +89,16 @@ function InlineInput({
       onKeyDown={(e) => {
         if (isolate) e.stopPropagation();
         if (e.key === "Enter") finish("enter");
+        if (
+          e.key === "Tab" &&
+          onTab &&
+          !(e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
+        ) {
+          e.preventDefault();
+          finish("enter");
+          // A name the field refuses stays open, and keeps the focus
+          if (done.current) onTab();
+        }
         if (e.key === "Escape") {
           // The editor's own Escape handler must not also close the editor
           e.stopPropagation();
