@@ -1,5 +1,23 @@
 import type { Folder, Item, ItemKind } from "../types";
 
+/** "1 note", "2 notes". */
+export const plural = (n: number, word: string) =>
+  `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export const isStr = (v: unknown): v is string => typeof v === "string";
+
+/** The value in a JSON text; null when there is no text or it does not parse (a corrupt value counts as none). */
+export const parseJson = (text: string | null): unknown => {
+  try {
+    return text === null ? null : JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+export const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** A code body starts with a fenced block; its note gets the code icon, the "code" filter and a line count. */
 export function isCodeBody(body: string): boolean {
   return /^\s*```/.test(body);

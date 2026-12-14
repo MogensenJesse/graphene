@@ -12,7 +12,7 @@ import {
 import {
   addVault,
   EMPTY_CONFIG,
-  isInside,
+  isInsidePath,
   parseVaultConfig,
   pathKey,
   serializeVaultConfig,
@@ -145,7 +145,7 @@ export async function deletePrivateVaultFolder(path: string): Promise<void> {
   // A ".." would leave the storage while still starting with its name
   if (
     /(^|[\\/])\.\.([\\/]|$)/.test(path) ||
-    !isInside(path, await appDataDir())
+    !isInsidePath(path, await appDataDir())
   )
     throw new Error(`not in the app's own storage: ${path}`);
   await remove(path, { recursive: true });

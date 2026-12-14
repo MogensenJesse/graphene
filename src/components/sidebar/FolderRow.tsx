@@ -21,7 +21,7 @@ import {
 } from "../../lib/prefs";
 import { type NotesByFolder, notesUnder } from "../../lib/rowItems";
 import { folderLevel, treeItemId } from "../../lib/treeNav";
-import { itemKind } from "../../lib/utils";
+import { itemKind, plural } from "../../lib/utils";
 import type { Folder, Item, ItemKind } from "../../types";
 import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ConfirmBar from "../ui/ConfirmBar";
@@ -93,8 +93,6 @@ interface FolderRowProps {
 }
 
 const NO_NOTES: Item[] = [];
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // What the delete banner says. It must match what deleteFolder (hooks/useFolders) does: every note under
 // the folder, at any depth, moves up to the folder's parent; the subfolders are removed, not moved. The Undo bar that follows

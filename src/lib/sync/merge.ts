@@ -4,6 +4,7 @@
 //   - Note text merges by line, and by word inside the lines both sides changed; when both changed the same words the local text
 //     is kept and the other side's becomes a copy.
 import { diff3Merge } from "node-diff3";
+import { parseJson } from "../utils";
 import {
   type NotePayload,
   normalizePayload,
@@ -157,14 +158,6 @@ export function mergeNote(
       : null;
   return { merged, copy };
 }
-
-const parseJson = (text: string | null): unknown => {
-  try {
-    return text === null ? null : JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
 
 /** What a clash of one doc becomes: the merged payload, and the notes (payloads) to add beside it. */
 export function mergeDoc(

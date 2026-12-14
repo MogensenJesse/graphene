@@ -27,6 +27,7 @@ import { fileName, joinPath, relativePath } from "../paths";
 import { tauriTaskFs } from "../taskFsTauri";
 import { tauriFs } from "../tauriFs";
 import { loadTrash, saveTrashedItem } from "../trash";
+import { sleep } from "../utils";
 import { requireRoot } from "../vaultRoot";
 import { readBodies } from "../vaultScan";
 import { writeState } from "../writeTracking";
@@ -52,8 +53,6 @@ const STATE_FILE = "sync.json";
 const SHARES_DIR = "shares"; // under STATE_DIR: one file per share (shares.ts)
 const TRASH = ".trash"; // where lib/trash keeps trashed notes
 const IMAGE_NAME = /^[\w-]{1,64}\.\w{1,8}$/;
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const asFolder = (f: { id: string; order?: number }): Folder => ({
   id: f.id,

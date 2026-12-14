@@ -5,9 +5,9 @@ import { writeAtomic } from "../src/lib/atomicWrite";
 import type { TaskFs } from "../src/lib/taskFiles";
 import {
   ChangedError,
+  fileStamp,
   nodeFs,
   type Stamp,
-  stampOf,
   vaultMissingError,
 } from "./vault";
 
@@ -33,7 +33,7 @@ const readStamps = new Map<string, Stamp | null>();
 
 export const nodeTaskFs: TaskFs = {
   async read(path) {
-    readStamps.set(path, await stampOf(path).catch(() => null)); // before the read: a change after it only makes a write refuse
+    readStamps.set(path, await fileStamp(path).catch(() => null)); // before the read: a change after it only makes a write refuse
     try {
       return await readFile(path, "utf8");
     } catch (e) {
@@ -46,7 +46,7 @@ export const nodeTaskFs: TaskFs = {
     if (readStamps.has(path)) {
       const before = readStamps.get(path);
       readStamps.delete(path);
-      if ((await stampOf(path).catch(() => null)) !== before)
+      if ((await fileStamp(path).catch(() => null)) !== before)
         throw new ChangedError(`The task file "${basename(path)}"`);
     }
     await writeAtomic(nodeFs, path, text);

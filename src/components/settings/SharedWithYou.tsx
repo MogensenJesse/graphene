@@ -16,11 +16,10 @@ import {
 } from "../../lib/sync/shareService";
 import { explain } from "../../lib/sync/syncMessages";
 import { subscribeShares } from "../../lib/sync/syncStatus";
+import { plural } from "../../lib/utils";
 import Button from "../ui/Button";
 
 type Places = Awaited<ReturnType<typeof placesFor>>;
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Accept({
   vault,

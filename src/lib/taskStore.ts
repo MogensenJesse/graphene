@@ -2,6 +2,7 @@
 // ids and timestamps come in as arguments), shared by the app and the MCP server. The files are in taskFiles.ts.
 // Every reducer returns its input as it is when nothing matches, so callers can tell nothing happened.
 import { manualBy } from "./order";
+import { isStr } from "./utils";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -82,7 +83,6 @@ const EPOCH = "1970-01-01T00:00:00.000Z";
 type Raw = Record<string, unknown>;
 const isRecord = (v: unknown): v is Raw =>
   v !== null && typeof v === "object" && !Array.isArray(v);
-const isStr = (v: unknown): v is string => typeof v === "string";
 const isNum = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";

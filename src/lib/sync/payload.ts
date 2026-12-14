@@ -12,7 +12,7 @@ import {
   serializeIndex,
   serializeTasks,
 } from "../taskStore";
-import { byCodeUnit } from "../utils";
+import { byCodeUnit, isStr } from "../utils";
 import type { DocKind } from "./types";
 
 /** What a scope id may look like where it is a file name or comes from another device: the server's ids are UUIDs, and nothing else gets near the disk. */
@@ -30,8 +30,6 @@ export interface NotePayload {
   /** In the vault's trash. The note's id is the doc's id, so it is not in here. */
   trashed?: boolean;
 }
-
-const isStr = (v: unknown): v is string => typeof v === "string";
 
 /** The JSON of a note payload, keys in one fixed order and the long text last. */
 export function noteJson(p: NotePayload): string {

@@ -115,7 +115,7 @@ export class VaultLooksWiped extends Error {
   }
 }
 
-const stampOf = (n: NoteFile) =>
+const noteStampKey = (n: NoteFile) =>
   `${n.path}|${n.mtimeMs}|${n.size}|${n.trashed ? 1 : 0}`;
 
 /** The directory a note's file was in at the last sync, from the stamp it was left with (`path|mtime|size|trashed`); undefined when not known. */
@@ -353,7 +353,7 @@ export function createVaultStore(
       // Notes: a file whose stamp is the one seen at the last sync is not read again
       const stale = s.notes.filter((n) => {
         const d = known(n.id);
-        return !d || d.hash === "" || d.stamp !== stampOf(n);
+        return !d || d.hash === "" || d.stamp !== noteStampKey(n);
       });
       const texts = await io.readNotes(stale);
       for (const n of stale) {
@@ -362,7 +362,7 @@ export function createVaultStore(
         const payload = notePayload(n, text);
         const d = known(n.id);
         if (d && d.hash !== "" && (await hash(payload)) === d.hash)
-          d.stamp = stampOf(n);
+          d.stamp = noteStampKey(n);
         else changed.push({ id: n.id, kind: "note", payload });
       }
       const present = new Set(s.notes.map((n) => n.id));

@@ -15,6 +15,7 @@ import { type AtomicFs, writeAtomic } from "../src/lib/atomicWrite";
 import { ATTACH_DIR } from "../src/lib/attachments";
 import { parseNoteFile, serializeItem } from "../src/lib/fileFormat";
 import { fileName, joinPath, relativePath } from "../src/lib/paths";
+import { sleep } from "../src/lib/utils";
 import {
   assistantVaults,
   folderName,
@@ -119,7 +120,7 @@ export async function countNoteFiles(vault: string): Promise<number> {
 /** What a file looked like: its modified time and size. A different one at write time means someone else changed the file. */
 export type Stamp = string;
 
-export async function stampOf(path: string): Promise<Stamp> {
+export async function fileStamp(path: string): Promise<Stamp> {
   const { mtimeMs, size } = await stat(path);
   return `${mtimeMs}:${size}`;
 }
@@ -149,7 +150,7 @@ export type StampedNote = Note & { stamp: Stamp };
 /** The note in this file, read now, with the stamp the file had just before. ChangedError when the file is gone or is no longer a note. */
 async function readNoteAt(vault: string, path: string): Promise<StampedNote> {
   const gone = () => new ChangedError(`The note file "${fileName(path)}"`);
-  const stamp = await stampOf(path).catch(() => {
+  const stamp = await fileStamp(path).catch(() => {
     throw gone();
   });
   const note = await loadNote(vault, path);
@@ -197,7 +198,6 @@ export async function updateNoteAt(
 // ── Busy files ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const BUSY = new Set(["EBUSY", "EPERM", "EACCES"]);
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Runs a file operation again, up to three times with a growing pause, while the system says the file is in use (EBUSY, EPERM,
@@ -213,7 +213,7 @@ export async function retryBusy<T>(
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (attempt >= 3 || code === undefined || !BUSY.has(code)) throw err;
-      await pause(delayMs * 2 ** attempt);
+      await sleep(delayMs * 2 ** attempt);
     }
   }
 }
@@ -264,7 +264,7 @@ export async function writeNote(
   await mkdir(dirname(path), { recursive: true });
   if (
     expected !== undefined &&
-    (await stampOf(path).catch(() => null)) !== expected
+    (await fileStamp(path).catch(() => null)) !== expected
   )
     throw new ChangedError(`The note "${item.title || "Untitled"}"`);
   await writeAtomic(nodeFs, path, serializeItem(item));

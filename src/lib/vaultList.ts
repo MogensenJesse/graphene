@@ -36,7 +36,7 @@ export const pathKey = (path: string): string => joinPath(path).toLowerCase();
 
 const samePath = (a: string, b: string) => pathKey(a) === pathKey(b);
 
-export const isInside = (child: string, parent: string) =>
+export const isInsidePath = (child: string, parent: string) =>
   pathKey(child).startsWith(`${pathKey(parent)}/`);
 
 /** The folder's own name; "Vault" for a bare drive such as D:\ */
@@ -165,8 +165,8 @@ export function checkNewVault(
 ): VaultProblem | null {
   for (const vault of config.vaults) {
     if (samePath(vault.path, path)) return { kind: "duplicate", vault };
-    if (isInside(path, vault.path)) return { kind: "inside", vault };
-    if (isInside(vault.path, path)) return { kind: "contains", vault };
+    if (isInsidePath(path, vault.path)) return { kind: "inside", vault };
+    if (isInsidePath(vault.path, path)) return { kind: "contains", vault };
   }
   return null;
 }

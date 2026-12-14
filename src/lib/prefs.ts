@@ -1,5 +1,6 @@
 // Small per-user preferences kept in localStorage. It can be missing or throw (blocked storage), and a
 // preference is only a convenience, so every access falls back quietly.
+import { parseJson } from "./utils";
 import { pathKey } from "./vaultList";
 
 export function readPref(key: string): string | null {
@@ -24,14 +25,6 @@ const stringsOf = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((v): v is string => typeof v === "string")
     : [];
-
-function parseJson(raw: string | null): unknown {
-  try {
-    return JSON.parse(raw ?? "null");
-  } catch {
-    return null; // Corrupt value: start with none collapsed
-  }
-}
 
 // Read once: every folder row asks when it appears. A folder path means something only inside its own vault.
 let collapsed: Map<string, Set<string>> | undefined;
