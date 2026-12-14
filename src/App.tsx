@@ -79,6 +79,7 @@ import { useShareUi } from "./hooks/useShareUi";
 import { useSync } from "./hooks/useSync";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
+import { useTasksView } from "./hooks/useTasksView";
 import { useUpdater } from "./hooks/useUpdater";
 import { useVaultGone } from "./hooks/useVaultGone";
 import { useVaultRefresh } from "./hooks/useVaultRefresh";
@@ -93,12 +94,10 @@ import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
 import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
-import { readPref, writePref } from "./lib/prefs";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
-import type { TaskFind } from "./lib/search";
 import { conflictCopies } from "./lib/sync/syncMessages";
-import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
+import { DEFAULT_LIST_ID, type Task } from "./lib/taskStore";
 import { showWindow } from "./lib/windowShow";
 import type { ItemKind } from "./types";
 
@@ -111,8 +110,6 @@ const SignInDialog = lazy(() => import("./components/dialogs/SignInDialog"));
 
 type Mode = "new" | "detail" | "edit" | "trash";
 
-const SIDEBAR_TAB_KEY = "graphene.sidebarTab";
-const TASK_VIEW_KEY = "graphene.taskView";
 // The longest the window waits for pending writes before it closes (or the updater installs)
 const FLUSH_CAP_MS = 2000;
 
@@ -235,10 +232,6 @@ function MainApp({
   const [searchMark, setSearchMark] = useState<
     (SearchMark & { id: string }) | null
   >(null);
-  // The same for a task a result found: its row is lit in the list (the details stay shut)
-  const [taskFind, setTaskFind] = useState<
-    (TaskFind & { taskId: string }) | null
-  >(null);
   const [mode, setMode] = useState<Mode>("new");
 
   // The to-do half of the app: its own sidebar tab, lists and tasks, apart from the notes
@@ -265,16 +258,6 @@ function MainApp({
     };
   }, [flushRef, notesSettled, tasksSettled, unsaved, tasksUnsaved]);
 
-  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() =>
-    readPref(SIDEBAR_TAB_KEY) === "tasks" ? "tasks" : "notes",
-  );
-  // "my-day", "important" or a list id; a list that is gone shows the default one (see TasksPane)
-  const [taskView, setTaskView] = useState(
-    () => readPref(TASK_VIEW_KEY) ?? DEFAULT_LIST_ID,
-  );
-  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-  // Goes up when "Add a task" should take the focus
-  const [addTaskSignal, setAddTaskSignal] = useState(0);
   // A wide window keeps the sidebar the way the user left it; a small one hides it, and the toggle opens it for as long as the window
   // stays small; on a phone it is the list screen (see usePhoneNav)
   const {
@@ -288,6 +271,24 @@ function MainApp({
     showList,
     toggleSidebar,
   } = usePhoneNav(selectedId, mode);
+  // The Notes and Tasks tabs, and what the Tasks half shows
+  const {
+    sidebarTab,
+    inTasks,
+    showNotes,
+    showTasks,
+    taskView,
+    showTaskView,
+    handleSelectTaskView,
+    openTaskId,
+    setOpenTaskId,
+    addTaskSignal,
+    addTask,
+    taskFind,
+    setTaskFind,
+    taskEntries,
+    listEntries,
+  } = useTasksView(tasksApi, closeFloating);
   // A folder picked in the sidebar owns the Del key and asks its question in the sidebar: no folder stays picked
   // while that is out of sight
   useEffect(() => {
@@ -443,12 +444,6 @@ function MainApp({
     setMode("detail");
   });
 
-  const showNotes = () => {
-    if (sidebarTab === "notes") return;
-    setSidebarTab("notes");
-    writePref(SIDEBAR_TAB_KEY, "notes");
-  };
-
   const handleTab = useStable((tab: SidebarTab) => {
     if (tab === sidebarTab) return;
     if (tab === "notes") {
@@ -473,16 +468,7 @@ function MainApp({
         setDraft((d) => ({ ...d, key: d.key + 1, focus: true }));
       }
     }
-    setSidebarTab("tasks");
-    writePref(SIDEBAR_TAB_KEY, "tasks");
-  });
-
-  const handleSelectTaskView = useStable((view: string) => {
-    setTaskView(view);
-    writePref(TASK_VIEW_KEY, view);
-    setOpenTaskId(null);
-    setTaskFind(null);
-    closeFloating();
+    showTasks();
   });
 
   const {
@@ -509,8 +495,6 @@ function MainApp({
   const handleTaskDeleted = useStable((listId: string, task: Task) =>
     showUndo("", task.title, () => tasksApi.restoreTask(listId, task)),
   );
-
-  const inTasks = sidebarTab === "tasks";
 
   // The Tasks tab's lists, as one element that stays the same until a prop of it changes (Sidebar is memoised and takes it as a prop)
   const tasksPanel = useMemo(
@@ -546,35 +530,12 @@ function MainApp({
     closeFloating();
   });
 
-  // Every task with its list, for Ctrl+K
-  const taskEntries = useMemo(
-    () =>
-      orderedLists(tasksApi.index).flatMap((l) =>
-        (tasksApi.tasks[l.id] ?? []).map((task) => ({
-          listId: l.id,
-          listName: l.name,
-          task,
-        })),
-      ),
-    [tasksApi.index, tasksApi.tasks],
-  );
-
-  // Every task list with its group's name, for Ctrl+K
-  const listEntries = useMemo(() => {
-    const groups = new Map(tasksApi.index.groups.map((g) => [g.id, g.name]));
-    return orderedLists(tasksApi.index).map((l) => ({
-      id: l.id,
-      name: l.name,
-      groupName: (l.groupId && groups.get(l.groupId)) || "",
-    }));
-  }, [tasksApi.index]);
-
   // New, from Ctrl+N and from the buttons beside the sidebar toggle. In the Tasks tab it goes to the "Add a task" box; there is no code
   // task. Nothing is started in a vault that cannot be opened
   const startNew = useStable((kind: ItemKind) => {
     if (loadFailed) return;
     if (!inTasks) handleNew(kind);
-    else if (kind === "note") setAddTaskSignal((n) => n + 1);
+    else if (kind === "note") addTask();
   });
 
   useKeyboardShortcuts({
@@ -1018,7 +979,7 @@ function MainApp({
                   label: "New task",
                   icon: <PlusIcon size={14} />,
                   keys: "Ctrl+N",
-                  onSelect: () => setAddTaskSignal((n) => n + 1),
+                  onSelect: addTask,
                 },
               ]
             : newItemEntries(handleNew)),
@@ -1184,9 +1145,7 @@ function MainApp({
             setTaskFind(find ? { ...find, taskId } : null);
             closeFloating();
             handleTab("tasks");
-            setTaskView(listId);
-            writePref(TASK_VIEW_KEY, listId);
-            setOpenTaskId(null);
+            showTaskView(listId);
           }}
           onOpenList={(listId) => {
             setSearchOpen(false);
