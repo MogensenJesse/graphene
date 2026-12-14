@@ -5,12 +5,12 @@ import type { DragView } from "../lib/dragStore";
 import { placeNear } from "../lib/order";
 import {
   compareTasks,
-  sortedGroups,
   sortedLists,
   type Task,
   type TaskGroup,
   type TaskIndex,
   type TaskList,
+  topLevel,
 } from "../lib/taskStore";
 import { useDragToFolder } from "./useDragToFolder";
 import type { TasksApi } from "./useTasks";
@@ -60,19 +60,25 @@ export function useTaskDrag(api: TasksApi) {
       const moved = index.lists.find((l) => l.id === source.id);
       if (!moved) return;
       if (near) {
-        // Next to another list: it takes that list's group
+        // Next to another list: it takes that list's group. Outside any group it is placed among the groups too (`topLevel`)
         const anchor = index.lists.find((l) => l.id === near.id);
         if (!anchor) return;
         const groupId = anchor.groupId ?? null;
-        const ranks = placeNear(
-          sortedLists(index, groupId),
-          source.id,
-          near.id,
-          near.after,
+        const place = (siblings: { id: string; order?: number }[]) =>
+          placeNear(
+            siblings,
+            source.id,
+            near.id,
+            near.after,
+            groupId === null && !index.mixed,
+          );
+        const ranks = place(
+          groupId === null ? topLevel(index) : sortedLists(index, groupId),
         );
         if ((moved.groupId ?? null) !== groupId)
           api.updateList(source.id, { groupId });
-        api.rankLists(ranks);
+        if (groupId === null) api.rankTop(ranks);
+        else api.rankLists(ranks);
       } else if (
         target === null ||
         (typeof target === "string" &&
@@ -82,8 +88,15 @@ export function useTaskDrag(api: TasksApi) {
         api.updateList(source.id, { groupId: target });
       }
     } else if (source.kind === "taskGroup" && near) {
-      api.rankGroups(
-        placeNear(sortedGroups(index), source.id, near.id, near.after),
+      // Next to a group or to a list outside any group
+      api.rankTop(
+        placeNear(
+          topLevel(index),
+          source.id,
+          near.id,
+          near.after,
+          !index.mixed,
+        ),
       );
     }
   });

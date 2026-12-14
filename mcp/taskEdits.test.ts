@@ -1,6 +1,8 @@
 // To-do tools, part 2: searching tasks, editing and removing steps, colouring and ordering lists, and ordering tasks.
 import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "vitest";
+import { joinPath } from "../src/lib/paths";
 import {
   addTaskTo,
   createTaskGroup,
@@ -190,4 +192,33 @@ test("lists go first among the lists of their group, groups among the groups; th
       orderTaskGroups(vault, { ids: ["G9"] }),
       /no group called/,
     );
+  }));
+
+test("once a group sits among the lists, ordering puts the named ones first of all of them, and the flag is kept", () =>
+  withVault(async (vault) => {
+    const dir = joinPath(vault, ".tasks");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      joinPath(dir, "index.json"),
+      JSON.stringify({
+        version: 1,
+        mixed: true,
+        groups: [{ id: "g1", name: "G1", order: 2048 }],
+        lists: [
+          { id: "tasks", name: "Tasks" },
+          { id: "x", name: "X", order: 1024 },
+          { id: "y", name: "Y", order: 3072 },
+        ],
+      }),
+    );
+    await createTaskList(vault, { name: "In", group: "G1" });
+    const names = async () =>
+      (await listTaskLists(vault)).lists.map((l) => l.name);
+    assert.deepEqual(await names(), ["Tasks", "X", "In", "Y"]); // G1 sits between X and Y
+    await orderTaskLists(vault, { ids: ["Y"] });
+    assert.deepEqual(await names(), ["Tasks", "Y", "X", "In"]);
+    await orderTaskGroups(vault, { ids: ["G1"] });
+    assert.deepEqual(await names(), ["Tasks", "In", "Y", "X"]);
+    const saved = JSON.parse(readFileSync(joinPath(dir, "index.json"), "utf8"));
+    assert.equal(saved.mixed, true);
   }));

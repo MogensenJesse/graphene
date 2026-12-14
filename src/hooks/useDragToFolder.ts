@@ -65,14 +65,22 @@ function locate(
     if (target === undefined && drop !== undefined)
       target = drop === "unfiled" ? null : drop;
     const id = el.dataset.sortId;
+    const kind = el.dataset.sortKind;
+    // A group lands among the lists outside any group too (they share its parent, "")
+    const alike =
+      kind === source.kind ||
+      (source.kind === "taskGroup" && kind === "taskList");
     if (
       !near &&
       id !== undefined &&
       id !== source.id &&
-      el.dataset.sortKind === source.kind &&
+      alike &&
       (!siblingsOnly(source.kind) || el.dataset.sortParent === source.parent)
     ) {
-      const row = byHeader(source.kind) ? (el.firstElementChild ?? el) : el;
+      const row =
+        byHeader(source.kind) && kind === source.kind
+          ? (el.firstElementChild ?? el)
+          : el;
       const r = row.getBoundingClientRect();
       near = { id, after: y > r.top + r.height / 2 };
       mark = el;

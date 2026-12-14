@@ -88,3 +88,20 @@ test("a folder's share link is kept by the folder list, round trips, and is read
     [undefined, undefined, undefined],
   );
 });
+
+test("the task index keeps whether groups and lists share one order, so a pull does not undo a drag", () => {
+  const index = {
+    version: 1,
+    groups: [{ id: "g1", name: "G1", order: 2048 }],
+    lists: [
+      { id: "tasks", name: "Tasks" },
+      { id: "a", name: "A", order: 1024 },
+    ],
+    mixed: true,
+  };
+  const text = `${JSON.stringify(index, null, 2)}\n`;
+  assert.equal(normalizePayload("taskindex", text), text);
+  const plain = { ...index, mixed: undefined };
+  const without = `${JSON.stringify(plain, null, 2)}\n`;
+  assert.equal(normalizePayload("taskindex", without), without); // no flag in, none out
+});

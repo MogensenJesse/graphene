@@ -34,6 +34,7 @@ import {
   type TaskGroup,
   type TaskIndex,
   type TaskList,
+  topLevel,
   updateList,
   updateStep,
   updateTask,
@@ -472,9 +473,12 @@ export async function orderTaskLists(
     place ? `the lists of "${place.name}"` : "the lists outside any group",
   );
   const named = new Set(picked);
+  // Once groups and lists share one order, "first" means first of all of them
+  const pool: { id: string; order?: number }[] =
+    place || !index.mixed ? siblings : topLevel(index);
   const ranks = rankFirst(
     picked,
-    siblings.filter((l) => !named.has(l.id)).map((l) => l.order),
+    pool.filter((l) => !named.has(l.id)).map((l) => l.order),
   );
   await changeIndex(fs, vault, (i) => ({
     ...i,
@@ -496,9 +500,12 @@ export async function orderTaskGroups(
     "the groups",
   );
   const named = new Set(picked);
+  const pool: { id: string; order?: number }[] = index.mixed
+    ? topLevel(index)
+    : index.groups;
   const ranks = rankFirst(
     picked,
-    index.groups.filter((g) => !named.has(g.id)).map((g) => g.order),
+    pool.filter((g) => !named.has(g.id)).map((g) => g.order),
   );
   await changeIndex(fs, vault, (i) => ({
     ...i,

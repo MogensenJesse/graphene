@@ -397,11 +397,9 @@ export function useTasks(vaultPath: string) {
         `the group "${group.name}"`,
       );
 
-    const rankGroups = (ranks: Record<string, number>) =>
-      editIndex((i) => {
-        const groups = store.withRanks(i.groups, ranks);
-        return groups === i.groups ? i : { ...i, groups };
-      });
+    /** Ranks for the groups and the lists outside any group, which are one order once a group has been put among the lists. */
+    const rankTop = (ranks: Record<string, number>) =>
+      editIndex((i) => store.withTopRanks(i, ranks));
 
     return {
       addTask,
@@ -423,7 +421,7 @@ export function useTasks(vaultPath: string) {
       renameGroup,
       deleteGroup,
       restoreGroup,
-      rankGroups,
+      rankTop,
     };
   }, [vaultPath, reload, unsaved]);
 

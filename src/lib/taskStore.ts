@@ -59,6 +59,11 @@ export interface TaskGroup {
 export interface TaskIndex {
   groups: TaskGroup[];
   lists: TaskList[];
+  /**
+   * Set once a group was put among the lists outside any group: the ranks of the groups and of those lists are then one order
+   * (see `topLevel`). Absent, the groups come first. A build that does not know it drops it, and shows the groups first again.
+   */
+  mixed?: true;
 }
 
 export type TasksByList = Record<string, Task[]>;
@@ -186,7 +191,7 @@ export function parseIndex(value: unknown): TaskIndex {
   );
   if (!lists.some((l) => l.id === DEFAULT_LIST_ID))
     lists.unshift({ id: DEFAULT_LIST_ID, name: "Tasks" });
-  return { groups, lists };
+  return { groups, lists, ...(root.mixed === true ? { mixed: true } : {}) };
 }
 
 export function serializeIndex(index: TaskIndex): string {
@@ -452,6 +457,7 @@ export function renameGroup(
 export function removeGroup(index: TaskIndex, id: string): TaskIndex {
   if (!index.groups.some((g) => g.id === id)) return index;
   return {
+    ...index,
     groups: index.groups.filter((g) => g.id !== id),
     lists: index.lists.map((l) =>
       l.groupId === id ? (withoutKey(l, "groupId") as TaskList) : l,
@@ -505,6 +511,7 @@ export function restoreGroup(
 ): TaskIndex {
   if (index.groups.some((g) => g.id === group.id)) return index;
   return {
+    ...index,
     groups: [...index.groups, group],
     lists: index.lists.map((l) =>
       listIds.includes(l.id) && l.groupId === undefined
@@ -539,11 +546,57 @@ export const sortedLists = (
     .filter((l) => l.id !== DEFAULT_LIST_ID && (l.groupId ?? null) === groupId)
     .sort(compareListsManual);
 
-/** Every list as the sidebar shows them: the default list, then the groups' lists, then those outside any group. */
+/** A row of the sidebar outside every group: a group (its lists follow it) or a list. */
+export type TopEntry =
+  | { kind: "group"; id: string; order?: number; group: TaskGroup }
+  | { kind: "list"; id: string; order?: number; list: TaskList };
+
+const compareTop = manualBy<TopEntry>((e) =>
+  e.kind === "group" ? e.group.name : e.list.name,
+);
+
+/**
+ * The groups and the lists outside any group, as the sidebar shows them. Until a group has been put among the lists (`index.mixed`) the
+ * groups come first, then the lists, each by its own ranks; after that all of them are one order by rank.
+ */
+export function topLevel(index: TaskIndex): TopEntry[] {
+  const groups: TopEntry[] = sortedGroups(index).map((group) => ({
+    kind: "group",
+    id: group.id,
+    order: group.order,
+    group,
+  }));
+  const lists: TopEntry[] = sortedLists(index, null).map((list) => ({
+    kind: "list",
+    id: list.id,
+    order: list.order,
+    list,
+  }));
+  return index.mixed
+    ? [...groups, ...lists].sort(compareTop)
+    : [...groups, ...lists];
+}
+
+/**
+ * Writes ranks onto the groups and lists they name (the ones `topLevel` gives) and marks the index mixed, as their ranks are one order
+ * from now on. No ranks, no change: the index comes back as it was.
+ */
+export function withTopRanks(
+  index: TaskIndex,
+  ranks: Record<string, number>,
+): TaskIndex {
+  const groups = withRanks(index.groups, ranks);
+  const lists = withRanks(index.lists, ranks);
+  if (groups === index.groups && lists === index.lists) return index;
+  return { ...index, groups, lists, mixed: true };
+}
+
+/** Every list as the sidebar shows them: the default list, then the rest in the order of `topLevel`, a group's lists after it. */
 export const orderedLists = (index: TaskIndex): TaskList[] => [
   ...index.lists.filter((l) => l.id === DEFAULT_LIST_ID),
-  ...sortedGroups(index).flatMap((g) => sortedLists(index, g.id)),
-  ...sortedLists(index, null),
+  ...topLevel(index).flatMap((e) =>
+    e.kind === "group" ? sortedLists(index, e.id) : [e.list],
+  ),
 ];
 
 export const openCount = (tasks: Task[]): number =>

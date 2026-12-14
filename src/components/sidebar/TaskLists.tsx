@@ -14,10 +14,10 @@ import {
   openCount,
   orderedLists,
   smartList,
-  sortedGroups,
   sortedLists,
   type TaskGroup,
   type TaskList,
+  topLevel,
 } from "../../lib/taskStore";
 import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import ColorDot from "../ui/ColorDot";
@@ -100,8 +100,7 @@ function TaskLists({
   const countOf = (l: TaskList) => openCount(tasks[l.id] ?? []);
   const smartCount = (key: "my-day" | "important") =>
     openCount(smartList(key, all, tasks, today).map((p) => p.task));
-  const groups = sortedGroups(index);
-  const ungrouped = sortedLists(index, null);
+  const top = topLevel(index);
   const home = index.lists.find((l) => l.id === DEFAULT_LIST_ID);
 
   // A row above the lists: My Day, Important and the default list. Only a list is a drop target
@@ -158,7 +157,7 @@ function TaskLists({
       icon: <TextCursorInputIcon size={14} />,
       onSelect: () => setRenaming(group.id),
     },
-    ...shiftEntries(groups, group.id, api.rankGroups),
+    ...shiftEntries(top, group.id, api.rankTop, !index.mixed),
     "separator",
     {
       label: "Delete group",
@@ -438,9 +437,10 @@ function TaskLists({
         </div>
 
         {adding?.kind === "group" && addRow("group")}
-        {groups.map(groupRow)}
+        {top.map((e) =>
+          e.kind === "group" ? groupRow(e.group) : listRow(e.list),
+        )}
         {adding?.kind === "list" && !adding.groupId && addRow("list")}
-        {ungrouped.map(listRow)}
       </div>
     </>
   );

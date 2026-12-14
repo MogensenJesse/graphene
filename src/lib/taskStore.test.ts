@@ -29,10 +29,12 @@ import {
   sortedLists,
   type Task,
   type TaskIndex,
+  topLevel,
   updateList,
   updateStep,
   updateTask,
   withRanks,
+  withTopRanks,
 } from "./taskStore";
 
 /** A list's tasks as its view shows them: the open ones in order, then the finished, last ticked first. */
@@ -454,4 +456,81 @@ test("a deleted group comes back with its rank and takes its lists back, unless 
   );
   // a group that is there again is left alone
   assert.equal(restoreGroup(back, group, listIds), back);
+});
+
+// ── Groups among the lists ────────────────────────────────────────────────────
+
+const mixedIndex = (extra: object = {}) =>
+  parseIndex({
+    groups: [
+      { id: "g1", name: "G1", order: 2048 },
+      { id: "g2", name: "G2", order: 4096 },
+    ],
+    lists: [
+      { id: "tasks", name: "Tasks" },
+      { id: "a", name: "A", order: 1024 },
+      { id: "b", name: "B", order: 3072 },
+      { id: "in1", name: "In1", groupId: "g1" },
+    ],
+    ...extra,
+  });
+const top = (index: TaskIndex) => topLevel(index).map((e) => e.id);
+
+test("without the flag the groups come first, then the lists; with it, all by rank", () => {
+  assert.deepEqual(top(mixedIndex()), ["g1", "g2", "a", "b"]);
+  assert.deepEqual(top(mixedIndex({ mixed: true })), ["a", "g1", "b", "g2"]);
+  assert.deepEqual(
+    orderedLists(mixedIndex({ mixed: true })).map((l) => l.id),
+    ["tasks", "a", "in1", "b"], // a group's lists follow its row; the default list is first
+  );
+  assert.deepEqual(
+    orderedLists(mixedIndex()).map((l) => l.id),
+    ["tasks", "in1", "a", "b"],
+  );
+});
+
+test("the flag survives parsing and saving, and only true counts", () => {
+  const mixed = mixedIndex({ mixed: true });
+  assert.equal(mixed.mixed, true);
+  assert.equal(parseIndex(JSON.parse(serializeIndex(mixed))).mixed, true);
+  assert.equal("mixed" in mixedIndex({ mixed: "yes" }), false);
+  assert.equal("mixed" in mixedIndex({ mixed: false }), false);
+  assert.equal("mixed" in parseIndex(undefined), false);
+});
+
+test("the first move among groups and lists numbers them all and sets the flag; later ones write one rank", () => {
+  const index = mixedIndex();
+  // the list A dropped before the group G1
+  const first = withTopRanks(
+    index,
+    placeNear(topLevel(index), "a", "g1", false, !index.mixed),
+  );
+  assert.equal(first.mixed, true);
+  assert.deepEqual(top(first), ["a", "g1", "g2", "b"]);
+  // the list B dropped before the group G1: one rank, between its new neighbours
+  const ranks = placeNear(topLevel(first), "b", "g1", false, !first.mixed);
+  assert.deepEqual(Object.keys(ranks), ["b"]);
+  const second = withTopRanks(first, ranks);
+  assert.deepEqual(top(second), ["a", "b", "g1", "g2"]);
+  // the group G2 dropped before the list B
+  const third = withTopRanks(
+    second,
+    placeNear(topLevel(second), "g2", "b", false, !second.mixed),
+  );
+  assert.deepEqual(top(third), ["a", "g2", "b", "g1"]);
+  // a move to where it is changes nothing, and does not set the flag
+  const same = placeNear(topLevel(index), "a", "g2", true, true);
+  assert.equal(withTopRanks(index, same), index);
+});
+
+test("a list that leaves its group lands among the others outside, and the flag stays through delete and undo", () => {
+  const mixed = mixedIndex({ mixed: true });
+  const out = updateList(mixed, "in1", { groupId: null });
+  assert.deepEqual(top(out).sort(), ["a", "b", "g1", "g2", "in1"]);
+  const gone = removeGroup(mixed, "g1");
+  assert.equal(gone.mixed, true);
+  assert.equal(
+    restoreGroup(gone, { id: "g1", name: "G1", order: 2048 }, ["in1"]).mixed,
+    true,
+  );
 });

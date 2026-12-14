@@ -9,6 +9,7 @@ import {
   sortedLists,
   type Task,
   type TaskList,
+  topLevel,
 } from "../../lib/taskStore";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
@@ -28,11 +29,12 @@ export function shiftEntries(
   siblings: { id: string; order?: number }[],
   id: string,
   write: (ranks: Record<string, number>) => void,
+  renumber = false,
 ): MenuEntry[] {
   const at = siblings.findIndex((s) => s.id === id);
   const shift = (delta: 1 | -1) => {
     const near = siblings[at + delta];
-    if (near) write(placeNear(siblings, id, near.id, delta > 0));
+    if (near) write(placeNear(siblings, id, near.id, delta > 0, renumber));
   };
   return [
     {
@@ -79,11 +81,19 @@ export function listEntries(
         ]
       : []),
     colorEntry(list.color, (color) => api.updateList(list.id, { color })),
-    ...shiftEntries(
-      sortedLists(api.index, list.groupId ?? null),
-      list.id,
-      api.rankLists,
-    ),
+    // Outside any group a list moves among the groups too
+    ...(list.groupId
+      ? shiftEntries(
+          sortedLists(api.index, list.groupId),
+          list.id,
+          api.rankLists,
+        )
+      : shiftEntries(
+          topLevel(api.index),
+          list.id,
+          api.rankTop,
+          !api.index.mixed,
+        )),
     ...(groups.length > 0 || list.groupId
       ? [
           {

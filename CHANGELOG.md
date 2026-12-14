@@ -7,6 +7,7 @@
 - **Tasks (phone):** an open list has the round **+** too: it starts a task in that list
 
 ### Changed
+- **Tasks:** a group can be put between lists that are not in a group, by dragging it or with **Move up** and **Move down** (update every device: an older version shows the groups first again)
 - **Sync:** a thin line along the top of the window shows while a vault syncs (red when it stopped; tap it for the details), instead of the ring in the sidebar's header
 - **Phone:** Trash and Settings are behind the Graphene logo at the top of the list, which leaves room for the vault name
 - **Tasks (phone):** Search, My Day, Important and Tasks scroll away with the lists, so more lists fit the screen
