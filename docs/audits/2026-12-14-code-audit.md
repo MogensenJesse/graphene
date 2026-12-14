@@ -14,10 +14,10 @@ Evidence below is from the tree at `b5ace21`, the commit before the audit starte
   wrong or smaller (see "Corrections").
 - **How a split was checked.** A split must not change what the app does, so every one of them was compared before and after, in headless
   Edge over the DevTools protocol, with the real components and the real compiled CSS and Tauri replaced by an in-memory vault:
-  the sidebar (49 scripted records: keys, F2, menus, sort, drags, new folder, delete banner, tabs, render counts), the whole `App` (57 records:
+  the sidebar (49 scripted records: keys, F2, menus, sort, drags, new folder, delete banner, tabs, render counts), the whole `App` (65 records:
   open, edit, new draft, typing and autosave to the file, Tab to Tasks and back, Trash and Escape, delete and Undo, Ctrl+K for a note and a
   task, Settings, a note added outside, a vault that cannot be opened and then retried, the editor's keys, the note's "…" menu, the window's
-  menu, a task's menu, a 354 px phone with its back stack; render counts per component) and the Share dialog (19 records against a fake
+  menu, a task's menu, the sidebar's Edit, a 354 px phone with its back stack, a new note and the Trash; render counts per component) and the Share dialog (19 records against a fake
   server). A record is the text, classes, focus, toasts, files written and render counts; the runs are deterministic (repeated runs are
   identical), and the old and the new code gave identical records after every commit. One thing is not compared: the render count of
   `NoteEditor` while keys are being typed, which follows the timing of the keys.
@@ -31,7 +31,7 @@ broken, and no bug was found; this was structure.
 
 | Measure | At `b5ace21` | Now |
 |---|---|---|
-| `src/App.tsx` | 1,501 lines | 1,187 lines (`MainApp` about 1,170 → about 900, complexity 35 → 27) |
+| `src/App.tsx` | 1,501 lines | 998 lines (`MainApp` about 1,170 → about 715, complexity 35 → 27) |
 | `Sidebar.tsx` | 1,021 lines, 41 props | 611 lines, 17 props (the 24 callbacks are one `actions` object) |
 | Tree keyboard handler (`handleTreeKeyDown` → `useTreeKeys`) | complexity 48 | 25 |
 | `ShareDialog.tsx` | 655 lines, six components | 51 lines; one file per tab in `dialogs/share/` |
@@ -48,7 +48,7 @@ Status: **Refactor** and **Fixed** are done, with the commit; **Retracted** was 
 
 | # | Sev | Finding and evidence | Status |
 |---|---|---|---|
-| 1 | Med | `MainApp` (`App.tsx:157-1327`) was one 1,170-line function with about 90 hook calls and six jobs in it: the vault's load and rescan, the note navigation and editor session, the Tasks tab's state, what a note's menus do, the share and history dialogs, and the menus and layout | **Refactor, partly** `7765e21` (the dialogs, share state and version history: `AppDialogs`, `useShareUi`, `useVersionHistory`), `6b891ca` (`useNoteActions`), `2c3dbec` (`useTasksView`), `2161b6f` (`useVaultLoad`, `useVaultLive`), `db39922` (`appMenus`). The rest is **Left**, see below |
+| 1 | Med | `MainApp` (`App.tsx:157-1327`) was one 1,170-line function with about 90 hook calls and six jobs in it: the vault's load and rescan, the note navigation and editor session, the Tasks tab's state, what a note's menus do, the share and history dialogs, and the menus and layout | **Refactor, partly** `7765e21` (the dialogs, share state and version history: `AppDialogs`, `useShareUi`, `useVersionHistory`), `6b891ca` (`useNoteActions`), `2c3dbec` (`useTasksView`), `2161b6f` (`useVaultLoad`, `useVaultLive`), `db39922` (`appMenus`), `029dd70` (`useSelection`, `useNoteSession`: the selection, the draft and every move between a note, a draft, the editor, the Trash and the tabs). `renderMain` is **Left**, see below |
 | 2 | Med | `Sidebar` was a 710-line function with 41 props (24 of them callbacks); sorting and ranking, the tree's keyboard, the note menus and drag all lived in it | **Refactor** `a123882` (tabs, sort tables and footer into files), `71b910d` (`useSidebarOrder`, `useTreeKeys`, `useNoteMenus`), `f31d69e` (one `actions` prop). The `Sidebar` ↔ `SidebarHeader` import cycle is gone |
 | 3 | Med | 28 or more functions over Biome's cap: `SearchPalette` 47, `NoteEditor`'s handlers 34 and 20, `VaultsPanel` 32, `TasksPane` 30, `ShareDialog` 28, `ContextMenu` 26 | **Refactor, partly**: `36362fa` (`searchRows.ts`: results and row words, 47 → 21), `b47f230` (`editorKeys.ts`), `c9ee3bc` (`ShareDialog` split by tab; `ManageShare` is still 28, it only moved), `96e774e` (`taskMenu.tsx`; `TasksPane` stays 30). The others are **Left** |
 | 4 | Low | The note's menu was built twice (`Sidebar.itemEntries`, `App.moreEntries`) | **Refactor** `26fb115`. Smaller than estimated: the colour, share and reveal entries already had builders; only Move to, Duplicate and Move to trash needed `moveToEntry`, `duplicateEntry`, `trashEntry` |
@@ -64,12 +64,10 @@ Status: **Refactor** and **Fixed** are done, with the commit; **Retracted** was 
 
 ## Left alone, and why
 
-- **`MainPane` (`renderMain`) and `useNoteSession` (finding 1).** `renderMain` is a view of everything `MainApp` holds: as a component it takes about
-  45 props. The note session (`selectedId`, `mode`, `draft`, the editor's flush, and the handlers for select, new, edit, done, Trash and tab) is a
-  state machine that `usePhoneNav` reads and the Tasks tab's state calls back into; as a hook it needs about 25 inputs and the order
-  `usePhoneNav` → `useTasksView` → session cannot be a straight line. Neither gets simpler by being moved. `MainApp` stays the place where a vault's
-  screen is put together (about 900 lines, now mostly wiring and one JSX tree). If it is done later, split the state (`selectedId`, `mode`,
-  `selectedFolderId`) from the handlers first, and keep the scripted `App` run as the check.
+- **`MainPane` (`renderMain`, finding 1).** `renderMain` is a view of everything `MainApp` holds: as a component it takes about 45 props, and
+  moving it would not make it simpler. `MainApp` stays the place where a vault's screen is put together (about 715 lines, mostly wiring and one
+  JSX tree). If it is done later, group what it reads by pane (Tasks, Trash, note, editor) before moving anything, and keep the scripted `App`
+  run as the check.
 - **Other functions over the cap** that the audit did not take: `useVaultRefresh` 68, `useTaskDrag` 59, `vaultStore` 58, `folderIds` 48,
   `VaultsPanel` 32, `ContextMenu` 26. They are cohesive and tested or checked in the browser; split them when one of them has to change.
 - **`Icon.tsx`, `markdownFormat.ts`, `taskStore.ts`, `shareService.ts`**: long but one idea each.
@@ -82,6 +80,9 @@ Status: **Refactor** and **Fixed** are done, with the commit; **Retracted** was 
 - **#4** was about a third of the estimate (the builders for colour, share and reveal already existed).
 - **`TasksPane`:** the plan said "handlers into `useTasksKeys`", but the component has no key handlers. The 110-line menu builder was the hotspot,
   and moving it cut the file, not the component's score (30 before and after: the rest of its logic is in the body).
+- **`useNoteSession` was first left out** (the report of this audit said it needed about 25 inputs and a circular order) and then done on
+  request: the selection's three states are made first (`useSelection`), `usePhoneNav` and `useTasksView` read them, and the session takes
+  the selection, the screens and the tabs as three objects, so the order is a straight line and the hook has 13 inputs.
 - **`useVaultSession`** became two hooks, `useVaultLoad` and `useVaultLive`: `loadFailed` is needed by the handlers early in `MainApp`, and the
   rescan and sync need values from the editor session, which comes later.
 
