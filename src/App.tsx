@@ -71,6 +71,7 @@ import type { AddItemFields, UpdateItemFields } from "./hooks/useItems";
 import { useItems } from "./hooks/useItems";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useStable } from "./hooks/useLatest";
+import { useNoteActions } from "./hooks/useNoteActions";
 import { usePathActions } from "./hooks/usePathActions";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
@@ -85,10 +86,9 @@ import { useVaults, type Vaults } from "./hooks/useVaults";
 import { useVersionHistory } from "./hooks/useVersionHistory";
 import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
-import { noteColor, withColor } from "./lib/fileFormat";
+import { noteColor } from "./lib/fileFormat";
 import { loadVault } from "./lib/itemFiles";
 import { leaveGate } from "./lib/leaveGate";
-import { doneLast, moveTaskItem, toggleTaskAt } from "./lib/markdownFormat";
 import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
 import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
@@ -98,14 +98,9 @@ import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
 import type { TaskFind } from "./lib/search";
 import { conflictCopies } from "./lib/sync/syncMessages";
-import {
-  type ColorKey,
-  DEFAULT_LIST_ID,
-  orderedLists,
-  type Task,
-} from "./lib/taskStore";
+import { DEFAULT_LIST_ID, orderedLists, type Task } from "./lib/taskStore";
 import { showWindow } from "./lib/windowShow";
-import type { Item, ItemKind } from "./types";
+import type { ItemKind } from "./types";
 
 // Dialogs that open on demand are scripts of their own, so they are not in the first one; the first open waits for one small file
 const SettingsDialog = lazy(
@@ -196,19 +191,6 @@ function MainApp({
     moveFolder,
     reorderFolders,
   } = useFolders(vaultPath, onDeleteCascade, onRenameCascade, onRestoreNotes);
-
-  // Notes put in a new order: each rank is saved with the note (no new "edited" date); the dragged one
-  // may also have landed in another folder
-  const handleReorderItems = useStable(
-    (
-      ranks: Record<string, number>,
-      movedId: string,
-      folderId: string | null,
-    ) => {
-      for (const [id, order] of Object.entries(ranks))
-        updateItem(id, id === movedId ? { folderId, order } : { order }, false);
-    },
-  );
 
   // List the vault from the Rust scan on mount: every note without its text, so the sidebar paints at once; the texts follow in the
   // background (useBodies) and the trash is only counted (it is listed when its view opens). A folder that cannot be opened is shown
@@ -728,33 +710,21 @@ function MainApp({
     syncSoon(); // the trash is not in `syncKey`
   };
 
-  const handleRename = useStable((id: string, title: string) => {
-    updateItem(id, { title });
+  const {
+    handleReorderItems,
+    handleRename,
+    handleToggleTask,
+    handleSortChecklist,
+    handleMoveChecklistItem,
+    handleColorItem,
+    handleDuplicate,
+  } = useNoteActions({
+    itemsRef,
+    updateItem,
+    addItem,
+    loadBodies,
+    handleSelect,
   });
-
-  // Ticks the checkbox whose marker starts at `offset` in the note. The offset comes from the page that
-  // was drawn, so it is re-checked against the current text: a stale one changes nothing.
-  const handleToggleTask = useStable((id: string, offset: number) => {
-    const item = itemsRef.current.find((i) => i.id === id);
-    const body = item && toggleTaskAt(item.body, offset);
-    if (body) updateItem(id, { body });
-  });
-
-  // Puts the checklist that has an item at `offset` in order (ticked items last); the offset is checked against the current text like a tick's
-  const handleSortChecklist = useStable((id: string, offset: number) => {
-    const item = itemsRef.current.find((i) => i.id === id);
-    const body = item && doneLast(item.body, offset);
-    if (body) updateItem(id, { body });
-  });
-
-  // A checklist item dragged to a new place among its checklist's items: the offsets are checked against the current text, like a tick's
-  const handleMoveChecklistItem = useStable(
-    (id: string, from: number, to: number, after: boolean) => {
-      const item = itemsRef.current.find((i) => i.id === id);
-      const body = item && moveTaskItem(item.body, from, to, after);
-      if (body) updateItem(id, { body });
-    },
-  );
 
   // Open an item straight in the editor (sidebar menu). The editor may already be open on
   // something else, so bump the key to remount it on this item.
@@ -766,34 +736,6 @@ function MainApp({
     editingIdRef.current = id;
     setDraft((d) => ({ ...d, key: d.key + 1 }));
     setMode("edit");
-  });
-
-  // A note's colour is a line in its frontmatter (lib/fileFormat `noteColor`): changing it is an edit like any other, so it syncs
-  const handleColorItem = useStable((id: string, color: ColorKey | null) => {
-    const source = itemsRef.current.find((i) => i.id === id);
-    if (source) updateItem(id, { extra: withColor(source.extra, color) });
-  });
-
-  const handleDuplicate = useStable((id: string) => {
-    const copyOf = (source: Item) =>
-      handleSelect(
-        addItem({
-          title: `${source.title} copy`,
-          body: source.body,
-          folderId: source.folderId,
-        }),
-      );
-    const source = itemsRef.current.find((i) => i.id === id);
-    if (!source) return;
-    if (!source.unloaded) return copyOf(source);
-    // Its text has not been read yet: a copy made now would be empty
-    loadBodies([id]).then(
-      () => {
-        const read = itemsRef.current.find((i) => i.id === id);
-        if (read && !read.unloaded) copyOf(read);
-      },
-      (err) => reportError(`Could not duplicate "${source.title}"`, err),
-    );
   });
 
   const {
