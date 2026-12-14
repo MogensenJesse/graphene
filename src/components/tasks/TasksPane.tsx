@@ -12,8 +12,6 @@ import { useFoundTask } from "../../hooks/useFind";
 import { useStable } from "../../hooks/useLatest";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { TasksApi } from "../../hooks/useTasks";
-import { addDays } from "../../lib/calendar";
-import { placeNear } from "../../lib/order";
 import { perfRender } from "../../lib/perf";
 import type { TaskFind } from "../../lib/search";
 import { longDay } from "../../lib/taskDates";
@@ -34,28 +32,15 @@ import {
   listEntries,
 } from "../sidebar/listMenu";
 import ConfirmBar from "../ui/ConfirmBar";
-import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
-import { pickDate } from "../ui/DatePick";
-import {
-  CalendarIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
-  CircleCheckIcon,
-  CopyIcon,
-  FolderInputIcon,
-  StarIcon,
-  SunIcon,
-  TextCursorInputIcon,
-  TrashIcon,
-} from "../ui/Icon";
+import { ChevronRightIcon } from "../ui/Icon";
 import InlineInput from "../ui/InlineInput";
 import MoreButton from "../ui/MoreButton";
 import Tooltip from "../ui/Tooltip";
 import AddTask from "./AddTask";
 import TaskDetail from "./TaskDetail";
 import TaskRow from "./TaskRow";
+import { taskMenuEntries } from "./taskMenu";
 
 interface TasksPaneProps {
   /** "my-day", "important", or a list id */
@@ -262,128 +247,6 @@ function TasksPane({
     });
   };
 
-  // A task's right-click menu: what the star, the checkbox and the details pane do, within reach of the row. `row` is the row it
-  // was opened on (the date picker opens beside it)
-  const taskEntries = (p: Placed, row: Element | null = null): MenuEntry[] => {
-    const { task, listId: from } = p;
-    const inMyDay = task.myDay === today;
-    // Only the open tasks of a list's own view have an order to change (as for a drag)
-    const at =
-      smart || task.done ? -1 : open.findIndex((o) => o.task.id === task.id);
-    const shift = (delta: 1 | -1) => {
-      const near = open[at + delta];
-      if (near)
-        api.rankTasks(
-          from,
-          placeNear(
-            open.map((o) => o.task),
-            task.id,
-            near.task.id,
-            delta > 0,
-          ),
-        );
-    };
-    return [
-      {
-        label: "Open details",
-        icon: <ChevronRightIcon size={14} />,
-        // The pane takes the focus, as it does for the keyboard
-        onSelect: () => openTask(task.id, true),
-      },
-      {
-        label: "Rename",
-        icon: <TextCursorInputIcon size={14} />,
-        onSelect: () => renameTask(task.id),
-      },
-      "separator",
-      {
-        label: task.done ? "Mark as not done" : "Mark as done",
-        icon: <CircleCheckIcon size={14} />,
-        onSelect: () => api.setDone(from, task.id, !task.done),
-      },
-      {
-        label: task.important ? "Mark as not important" : "Mark as important",
-        icon: <StarIcon size={14} filled={!!task.important} />,
-        onSelect: () =>
-          api.updateTask(from, task.id, { important: !task.important }),
-      },
-      {
-        label: inMyDay ? "Remove from My Day" : "Add to My Day",
-        icon: <SunIcon size={14} />,
-        onSelect: () =>
-          api.updateTask(from, task.id, { myDay: inMyDay ? null : today }),
-      },
-      {
-        label: "Due date",
-        icon: <CalendarIcon size={14} />,
-        submenu: [
-          {
-            label: "Today",
-            checked: task.due === today,
-            onSelect: () => api.updateTask(from, task.id, { due: today }),
-          },
-          {
-            label: "Tomorrow",
-            checked: task.due === addDays(today, 1),
-            onSelect: () =>
-              api.updateTask(from, task.id, { due: addDays(today, 1) }),
-          },
-          {
-            label: "Pick a date…",
-            onSelect: () =>
-              pickDate(row, task.due ?? "", today, (due) =>
-                api.updateTask(from, task.id, { due }),
-              ),
-          },
-          "separator",
-          {
-            label: "Remove due date",
-            disabled: !task.due,
-            onSelect: () => api.updateTask(from, task.id, { due: null }),
-          },
-        ],
-      },
-      ...(at === -1
-        ? []
-        : [
-            {
-              label: "Move up",
-              icon: <ChevronUpIcon size={14} />,
-              disabled: at === 0,
-              onSelect: () => shift(-1),
-            },
-            {
-              label: "Move down",
-              icon: <ChevronDownIcon size={14} />,
-              disabled: at === open.length - 1,
-              onSelect: () => shift(1),
-            },
-          ]),
-      {
-        label: "Move to list",
-        icon: <FolderInputIcon size={14} />,
-        submenu: lists.map((l) => ({
-          label: l.name,
-          checked: l.id === from,
-          onSelect: () => api.moveTask(from, l.id, task.id),
-        })),
-      },
-      "separator",
-      {
-        label: "Copy title",
-        icon: <CopyIcon size={14} />,
-        onSelect: () => copy(task.title),
-      },
-      "separator",
-      {
-        label: "Delete task",
-        icon: <TrashIcon size={14} />,
-        danger: true,
-        onSelect: () => remove(p),
-      },
-    ];
-  };
-
   // Escape closes the pane from anywhere but a text field (the pane handles its own fields)
   useEscape(() => onOpenTask(null), {
     active: !!openPlaced,
@@ -393,7 +256,24 @@ function TasksPane({
   // The menu is built when the row is right-clicked, from the newest state, so the rows keep one function
   const openRowMenu = useStable(
     (e: React.MouseEvent, task: Task, from: string) =>
-      openMenu(e, taskEntries({ listId: from, task }, e.currentTarget)),
+      openMenu(
+        e,
+        taskMenuEntries(
+          {
+            api,
+            today,
+            smart: smart !== null,
+            open,
+            lists,
+            onOpen: (id) => openTask(id, true), // the pane takes the focus, as it does for the keyboard
+            onRename: renameTask,
+            onCopy: copy,
+            onDelete: remove,
+          },
+          { listId: from, task },
+          e.currentTarget,
+        ),
+      ),
   );
 
   // Only the open tasks of a list's own view can be put in another place
