@@ -76,27 +76,23 @@ import { usePathActions } from "./hooks/usePathActions";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
 import { useShareUi } from "./hooks/useShareUi";
-import { useSync } from "./hooks/useSync";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
 import { useTasksView } from "./hooks/useTasksView";
 import { useUpdater } from "./hooks/useUpdater";
-import { useVaultGone } from "./hooks/useVaultGone";
-import { useVaultRefresh } from "./hooks/useVaultRefresh";
+import { useVaultLive, useVaultLoad } from "./hooks/useVaultSession";
 import { useVaults, type Vaults } from "./hooks/useVaults";
 import { useVersionHistory } from "./hooks/useVersionHistory";
 import { saveImage, VaultPathContext } from "./lib/attachmentStore";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import { noteColor } from "./lib/fileFormat";
-import { loadVault } from "./lib/itemFiles";
 import { leaveGate } from "./lib/leaveGate";
 import { compareFoldersManual } from "./lib/order";
 import { extOf } from "./lib/paths";
-import { perfMark, perfMarkAfterPaint, perfRender } from "./lib/perf";
+import { perfRender } from "./lib/perf";
 import { IS_ANDROID, IS_TOUCH } from "./lib/platform";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
-import { conflictCopies } from "./lib/sync/syncMessages";
 import { DEFAULT_LIST_ID, type Task } from "./lib/taskStore";
 import { showWindow } from "./lib/windowShow";
 import type { ItemKind } from "./types";
@@ -189,32 +185,13 @@ function MainApp({
     reorderFolders,
   } = useFolders(vaultPath, onDeleteCascade, onRenameCascade, onRestoreNotes);
 
-  // List the vault from the Rust scan on mount: every note without its text, so the sidebar paints at once; the texts follow in the
-  // background (useBodies) and the trash is only counted (it is listed when its view opens). A folder that cannot be opened is shown
-  // as such (see renderMain), not as an empty vault: saving into it would create it again.
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [loadTry, setLoadTry] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: loadTry is the "try again" trigger
-  useEffect(() => {
-    loadVault(vaultPath)
-      .then((scan) => {
-        adoptScan(scan);
-        setFolders(scan.folders);
-        setLoadFailed(false);
-        perfMark("items-set");
-      })
-      .catch((err) => {
-        console.error(err);
-        setLoadFailed(true);
-      });
-  }, [vaultPath, loadTry, adoptScan, setFolders]);
-  useEffect(() => {
-    if (items.length) perfMarkAfterPaint("first-populated-paint");
-  }, [items]);
-  // The window starts hidden (see windowShow.ts): this vault's first screen is committed, the list or VaultUnavailable
-  useEffect(() => {
-    if (scanned || loadFailed) showWindow();
-  }, [scanned, loadFailed]);
+  const { loadFailed, setLoadFailed, retryLoad } = useVaultLoad({
+    vaultPath,
+    items,
+    scanned,
+    adoptScan,
+    setFolders,
+  });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
@@ -577,53 +554,28 @@ function MainApp({
     [saveFromEditor, addItem],
   );
 
-  const { vaultMissing, handleVaultGone, handleVaultBack } = useVaultGone({
-    loadFailed,
-    setLoadFailed,
-    isDirtyEdit,
-    unsaved,
-    tasksUnsaved,
-    editingIdRef,
-    adoptScan,
-    setFolders,
-  });
-
-  // Notes changed outside Graphene show up when the window gets focus, and a change to the open note while it stays focused
-  const refreshVault = useVaultRefresh({
+  // Changes from outside (another program, the sync) and a vault folder that goes missing
+  const { vaultMissing, refreshVault, syncSoon } = useVaultLive({
     vaultPath,
     itemsRef,
+    items,
+    folders,
     setItems,
     setFolders,
     editingIdRef,
-    isEditorDirty: isDirtyEdit,
+    isDirtyEdit,
     unsaved,
+    tasksUnsaved,
+    files,
+    scanned,
+    loadFailed,
+    setLoadFailed,
+    adoptScan,
     onReopenEditor: reopenEditor,
     onConflict: handleConflict,
-    files,
-    ready: scanned,
-    unavailable: loadFailed,
-    missing: vaultMissing,
-    onVaultGone: handleVaultGone,
-    onVaultBack: handleVaultBack,
-    onRetryLoad: () => setLoadTry((n) => n + 1),
-  });
-
-  // A vault that syncs is brought up to date at start, on coming back to the window and a few seconds after a change; what the
-  // sync wrote into the vault is read in the same way as a change made outside Graphene. The trash is read after the notes, since
-  // a note the sync moved into it is still in the list of live notes until the rescan has landed
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key whenever a note, folder or task changed
-  const syncKey = useMemo(
-    () => ({}),
-    [items, folders, tasksApi.index, tasksApi.tasks],
-  );
-  const syncSoon = useSync({
-    vaultPath,
-    changeKey: syncKey,
-    onApplied: (report) => {
-      refreshVault().then(rereadTrash);
-      tasksApi.reload();
-      if (report.copies > 0) reportNotice(conflictCopies(report.copies));
-    },
+    onRetryLoad: retryLoad,
+    tasksApi,
+    rereadTrash,
   });
 
   // The version history of the open note (a vault that syncs has one), and the shares: the marks in the sidebar, the Share dialog and
@@ -859,7 +811,7 @@ function MainApp({
         <VaultUnavailable
           name={vaults.vaults.find((v) => v.path === vaultPath)?.name ?? ""}
           path={vaultPath}
-          onRetry={() => setLoadTry((n) => n + 1)}
+          onRetry={retryLoad}
           onManage={() => onOpenSettings("vaults")}
         />
       );
