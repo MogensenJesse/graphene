@@ -1,15 +1,10 @@
-// The sync side of the Vaults section: the switch on each vault, and "Add synced vault" for a device that has none of it yet.
-import { readDir } from "@tauri-apps/plugin-fs";
+// The sync side of the Vaults section: the switch on each vault. (A vault that is on the account and not on this device is brought
+// here from the Add a vault dialog.)
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Vaults } from "../../hooks/useVaults";
-import { IS_ANDROID } from "../../lib/platform";
 import { getSession, subscribeSession } from "../../lib/sync/account";
-import type { ScopeInfo } from "../../lib/sync/neonApi";
 import {
   deleteSyncedCopy,
-  expectDownload,
   pairedScope,
-  remoteVaults,
   startSyncing,
   stopSyncing,
   syncVaultNow,
@@ -17,8 +12,7 @@ import {
 import { clock } from "../../lib/sync/syncMark";
 import { explain } from "../../lib/sync/syncMessages";
 import { getStatus, subscribeStatus } from "../../lib/sync/syncStatus";
-import { pickVaultPath } from "../../lib/vault";
-import { addVault, uniqueName, type VaultEntry } from "../../lib/vaultList";
+import type { VaultEntry } from "../../lib/vaultList";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
 import ConfirmBar from "../ui/ConfirmBar";
@@ -91,6 +85,7 @@ export function VaultSync({
   const message = error ?? (status.state === "error" ? status.message : null);
   return (
     <div className="settings__vault-sync">
+      <p className="settings__vault-sync-title">Sync</p>
       {/* biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input> */}
       <label className="settings__check">
         <Checkbox
@@ -100,6 +95,11 @@ export function VaultSync({
         />
         Sync this vault
       </label>
+      {scope === null && (
+        <p className="settings__muted">
+          Keeps this vault the same on your other devices. Needs a paid account.
+        </p>
+      )}
       {scope === null && !session && (
         <p className="settings__muted">
           <Button variant="link" onClick={onOpenAccount}>
@@ -127,11 +127,12 @@ export function VaultSync({
       )}
       {scope !== null && session && status.state !== "syncing" && !deleting && (
         <div className="settings__row">
-          <Button variant="link" onClick={() => void syncVaultNow(vault.path)}>
+          <Button size="sm" onClick={() => void syncVaultNow(vault.path)}>
             Sync now
           </Button>
           <Button
-            variant="link"
+            size="sm"
+            variant="danger"
             disabled={busy}
             onClick={() => {
               setError(null);
@@ -151,114 +152,5 @@ export function VaultSync({
         />
       )}
     </div>
-  );
-}
-
-interface AddSyncedProps {
-  vaults: Vaults;
-  onMessage: (text: string | null) => void;
-  /** A vault was added: Settings closes to show it filling up. */
-  onClose: () => void;
-}
-
-/**
- * Brings a vault from the server to this device as a NEW vault: an empty folder it downloads into (on Android a new vault of its own).
- * Never into notes that are already here, so a download cannot mix with them.
- */
-export function AddSyncedVault({ vaults, onMessage, onClose }: AddSyncedProps) {
-  const session = useSyncExternalStore(subscribeSession, getSession);
-  const [choices, setChoices] = useState<ScopeInfo[] | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  if (!session) return null;
-
-  const look = async () => {
-    onMessage(null);
-    setBusy(true);
-    try {
-      const here = new Set(
-        await Promise.all(vaults.vaults.map((v) => pairedScope(v.path))),
-      );
-      const found = (await remoteVaults()).filter((s) => !here.has(s.id));
-      setChoices(found);
-      if (found.length === 0)
-        onMessage("There is no other synced vault on your account.");
-    } catch (err) {
-      onMessage(explain(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const download = async (remote: ScopeInfo) => {
-    onMessage(null);
-    setBusy(true);
-    try {
-      if (IS_ANDROID) {
-        // Two vaults can have the same name on the server, and this device may have one of that name: the new vault gets a number
-        const result = await vaults.create(
-          uniqueName(remote.name, vaults.vaults),
-          (path) => expectDownload(path, remote.id),
-        );
-        if (result === "created") onClose();
-        else if (result === "taken")
-          onMessage(`Another vault is already called "${remote.name}".`);
-        else if (result !== "unsaved")
-          onMessage("The vault could not be made.");
-        return;
-      }
-      const chosen = await pickVaultPath();
-      if (!chosen) return;
-      if ((await readDir(chosen)).length > 0) {
-        onMessage(
-          "Choose an empty folder: a synced vault is downloaded into a new one, so it never mixes with notes already there.",
-        );
-        return;
-      }
-      const problem = addVault(
-        { active: null, vaults: vaults.vaults, extra: {} },
-        chosen,
-      );
-      if ("kind" in problem) {
-        onMessage("That folder is already a vault, or overlaps one.");
-        return;
-      }
-      expectDownload(chosen, remote.id);
-      await vaults.add(chosen);
-      onClose();
-    } catch (err) {
-      console.error("[VaultSync]", err);
-      onMessage("That vault could not be added.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <div className="settings__row">
-        <Button disabled={busy} onClick={() => void look()}>
-          Add synced vault
-        </Button>
-      </div>
-      {choices && choices.length > 0 && (
-        <ul className="settings__vaults">
-          {choices.map((s) => (
-            <li key={s.id} className="settings__vault">
-              <div className="settings__vault-head">
-                <span className="settings__vault-name">{s.name}</span>
-                <Button
-                  variant="link"
-                  disabled={busy}
-                  onClick={() => void download(s)}
-                >
-                  {IS_ANDROID ? "Download" : "Download into a folder"}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
   );
 }

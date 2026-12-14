@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
-import { pickVaultPath } from "../../lib/vault";
 import { exportVault } from "../../lib/vaultExport";
-import {
-  nameTaken,
-  type VaultEntry,
-  vaultProblemText,
-} from "../../lib/vaultList";
+import type { VaultEntry } from "../../lib/vaultList";
+import AddVaultDialog from "../dialogs/AddVaultDialog";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
 import ConfirmBar from "../ui/ConfirmBar";
-import { ChevronDownIcon, ChevronUpIcon } from "../ui/Icon";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  TextCursorInputIcon,
+} from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Tooltip from "../ui/Tooltip";
-import { AddSyncedVault, VaultSync } from "./VaultSync";
+import { VaultSync } from "./VaultSync";
 
 interface VaultsPanelProps {
   vaults: Vaults;
@@ -27,9 +27,9 @@ interface VaultsPanelProps {
   onOpenAccount: () => void;
 }
 
-// Add, open, rename, order, export and remove vaults, choose which ones AI assistants may use and which ones sync. On Android the vaults are
-// folders the app keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a name, and deleting one
-// deletes its notes, so its Delete offers a zip of them first.
+// Add (the Add a vault dialog), open, rename, order, export and remove vaults, choose which ones AI assistants may use and which ones sync.
+// On Android the vaults are folders the app keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a
+// name, and deleting one deletes its notes, so its Delete offers a zip of them first.
 function VaultsPanel({
   vaults,
   initialMessage,
@@ -39,7 +39,7 @@ function VaultsPanel({
   const { recheck } = vaults;
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [naming, setNaming] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(initialMessage);
   const [notice, setNotice] = useState<string | null>(null);
   // The vault whose zip is being made (one at a time: the phone's "Save as" screen is one screen)
@@ -50,30 +50,9 @@ function VaultsPanel({
     recheck();
   }, [recheck]);
 
-  const add = async () => {
-    setMessage(null);
-    try {
-      const chosen = await pickVaultPath();
-      if (!chosen) return;
-      const problem = await vaults.add(chosen);
-      if (problem) setMessage(vaultProblemText(problem));
-    } catch (err) {
-      console.error("[VaultsPanel]", err);
-      setMessage("That folder could not be added.");
-    }
-  };
-
   const open = async (vault: VaultEntry) => {
     setMessage(null);
     if ((await vaults.switchTo(vault.path)) === "opened") onClose();
-  };
-
-  // Android: the name is all a new vault needs; it opens at once, so Settings closes on it as it does for Open
-  const create = async (name: string) => {
-    setNaming(false);
-    const result = await vaults.create(name);
-    if (result === "created") onClose();
-    else if (result === "failed") setMessage("The vault could not be made.");
   };
 
   // Android: the last vault has no Delete, so the app always has one
@@ -132,7 +111,7 @@ function VaultsPanel({
                     />
                   </span>
                 ) : (
-                  <Tooltip label="Rename">
+                  <>
                     <button
                       type="button"
                       className="settings__vault-name"
@@ -143,7 +122,19 @@ function VaultsPanel({
                     >
                       {vault.name}
                     </button>
-                  </Tooltip>
+                    <Tooltip label="Rename">
+                      <IconButton
+                        size="sm"
+                        aria-label={`Rename ${vault.name}`}
+                        onClick={() => {
+                          setMessage(null);
+                          setRenaming(vault.path);
+                        }}
+                      >
+                        <TextCursorInputIcon size={13} />
+                      </IconButton>
+                    </Tooltip>
+                  </>
                 )}
                 {current && (!IS_ANDROID || vaults.vaults.length > 1) && (
                   <span className="settings__tag">Open</span>
@@ -241,7 +232,7 @@ function VaultsPanel({
                   <span className="settings__vault-actions">
                     {!current && (
                       <Button
-                        variant="link"
+                        size="sm"
                         disabled={missing}
                         onClick={() => open(vault)}
                       >
@@ -249,7 +240,7 @@ function VaultsPanel({
                       </Button>
                     )}
                     <Button
-                      variant="link"
+                      size="sm"
                       disabled={missing || exporting !== null}
                       onClick={() => exportZip(vault)}
                     >
@@ -257,7 +248,8 @@ function VaultsPanel({
                     </Button>
                     {(!IS_ANDROID || vaults.vaults.length > 1) && (
                       <Button
-                        variant="link"
+                        size="sm"
+                        variant="danger"
                         onClick={() => {
                           setMessage(null);
                           setRemoving(vault.path);
@@ -269,6 +261,14 @@ function VaultsPanel({
                   </span>
                 </div>
               )}
+              {removing !== vault.path &&
+                !IS_ANDROID &&
+                vault.assistantAccess && (
+                  <p className="settings__muted">
+                    AI assistants you have connected can read and change the
+                    notes and tasks in this vault.
+                  </p>
+                )}
             </li>
           );
         })}
@@ -286,42 +286,25 @@ function VaultsPanel({
       )}
 
       <div className="settings__row">
-        {IS_ANDROID && naming ? (
-          <span data-owns-escape>
-            <InlineInput
-              className="settings__input"
-              placeholder="Name of the vault"
-              ariaLabel="Name of the new vault"
-              validate={(name) =>
-                nameTaken(vaults.vaults, name)
-                  ? `Another vault is already called "${name}".`
-                  : null
-              }
-              onCommit={create}
-              onCancel={() => setNaming(false)}
-            />
-          </span>
-        ) : (
-          <Button
-            variant="primary"
-            onClick={
-              IS_ANDROID
-                ? () => {
-                    setMessage(null);
-                    setNaming(true);
-                  }
-                : add
-            }
-          >
-            {IS_ANDROID ? "New vault" : "Add vault"}
-          </Button>
-        )}
+        <Button
+          variant="primary"
+          onClick={() => {
+            setMessage(null);
+            setAdding(true);
+          }}
+        >
+          Add vault…
+        </Button>
       </div>
-      <AddSyncedVault
-        vaults={vaults}
-        onMessage={setMessage}
-        onClose={onClose}
-      />
+      {adding && (
+        <AddVaultDialog
+          vaults={vaults}
+          onClose={() => setAdding(false)}
+          // The vault that was added is open now: Settings closes to show it (a synced one is filling up)
+          onAdded={onClose}
+          onOpenAccount={onOpenAccount}
+        />
+      )}
     </>
   );
 }

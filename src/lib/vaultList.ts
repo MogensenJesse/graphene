@@ -175,6 +175,21 @@ export function checkNewVault(
 export const nameTaken = (vaults: VaultEntry[], name: string): boolean =>
   vaults.some((v) => v.name.toLowerCase() === name.trim().toLowerCase());
 
+/** Why a new vault cannot have this name, or null. `asFolder`: the name becomes the name of its folder (not on Android, where the folder is the app's own). */
+export function newVaultNameProblem(
+  name: string,
+  vaults: VaultEntry[],
+  asFolder = true,
+): string | null {
+  const clean = name.trim();
+  if (clean === "") return "Give the vault a name.";
+  if (asFolder && (/[<>:"/\\|?*]/.test(clean) || clean.endsWith(".")))
+    return 'A name cannot have any of < > : " / \\ | ? * in it, or end with a dot.';
+  if (nameTaken(vaults, clean))
+    return `Another vault is already called "${clean}".`;
+  return null;
+}
+
 /** Adds a vault at the end, open to assistants. It does not become the open one. Without a `name` it is the folder's; a name a vault has gets a number. */
 export function addVault(
   config: VaultConfig,

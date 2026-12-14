@@ -69,7 +69,7 @@ A to-do app of its own, apart from your notes: switch between **Notes** and **Ta
 | Del | Move the item to the trash, or delete the selected folder (asks first) |
 
 ### Vaults
-- Keep as many vaults as you like (a work vault, a personal one) and switch from the vault name at the top of the sidebar. **Settings > Vaults** adds, renames, reorders and removes them. Removing a vault only takes it off the list; its folder and notes stay on your computer
+- Keep as many vaults as you like (a work vault, a personal one) and switch from the vault name at the top of the sidebar. **Add vault…** (in that menu, and in **Settings > Vaults**) makes a new vault, opens a folder that already has notes, or brings a synced vault from your account to this device; **Settings > Vaults** also renames, reorders and removes them. Removing a vault only takes it off the list; its folder and notes stay on your computer
 - Each vault remembers which folders you collapsed. A vault whose folder is missing (a drive that is not connected) says so instead of showing an empty list
 
 ### Storage

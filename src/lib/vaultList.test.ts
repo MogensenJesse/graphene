@@ -7,6 +7,7 @@ import {
   folderName,
   moveVault,
   nameTaken,
+  newVaultNameProblem,
   parseVaultConfig,
   removeVault,
   renameVault,
@@ -227,6 +228,24 @@ describe("adding a vault", () => {
   test("a name is taken whatever its case, and spaces around it", () => {
     expect(nameTaken(base.vaults, "  notes ")).toBe(true);
     expect(nameTaken(base.vaults, "Notes 2")).toBe(false);
+  });
+
+  test("a new vault's name must be one a folder can have, and free", () => {
+    expect(newVaultNameProblem("My notes", base.vaults)).toBeNull();
+    expect(newVaultNameProblem("   ", base.vaults)).toMatch(/name/);
+    for (const bad of [
+      "a/b",
+      "a\\b",
+      "a:b",
+      "what?",
+      "a*",
+      "a|b",
+      "<a>",
+      "end.",
+    ])
+      expect(newVaultNameProblem(bad, base.vaults), bad).toMatch(/cannot have/);
+    expect(newVaultNameProblem("notes", base.vaults)).toMatch(/already called/);
+    expect(newVaultNameProblem("a/b?", base.vaults, false)).toBeNull(); // Android: not a folder's name
   });
 });
 

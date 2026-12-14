@@ -353,6 +353,14 @@
     margin-top: 4px;
   }
 
+  // "Sync": the heading of the block under a vault's name and folder
+  &__vault-sync-title {
+    margin: 0;
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--color-text-secondary);
+  }
+
   &__vault-foot {
     display: flex;
     align-items: center;
@@ -473,25 +481,9 @@
       padding: 0 16px;
     }
 
-    // A vault's Open and Delete are small text links on a computer: here as tall as a finger, with their own padding between them
-    // (the row's edge is pulled out by the same amount, so the text still lines up)
-    .settings__vault-actions {
-      gap: 0;
-      margin-right: -12px;
-
-      .btn {
-        min-height: var(--touch);
-        padding: 0 12px;
-      }
-    }
-
     .settings__vault-name {
       min-height: 40px;
     }
 
-    // The links bring their own height, so the card needs less of its own
-    .settings__vault {
-      padding-block: 6px;
-    }
   }
 }

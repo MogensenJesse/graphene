@@ -1,8 +1,7 @@
+import { useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
-import { IS_ANDROID } from "../../lib/platform";
 import { pointBelow } from "../../lib/popoverBounds";
-import { pickVaultPath } from "../../lib/vault";
-import { vaultProblemText } from "../../lib/vaultList";
+import AddVaultDialog from "../dialogs/AddVaultDialog";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import {
@@ -18,27 +17,16 @@ interface VaultSwitcherProps {
   onOpenSettings: OpenSettings;
 }
 
-// The name of the open vault in the sidebar header; a click lists the vaults. On Android there is no folder to pick: new vaults are
-// made in Settings (a name is all they need), so the list ends with "Manage vaults".
+// The name of the open vault in the sidebar header; a click lists the vaults, then "Add vault…" (the Add a vault dialog: a new vault, a
+// folder, or one from the account) and "Manage vaults".
 function VaultSwitcher({ vaults, onOpenSettings }: VaultSwitcherProps) {
   const { openAt } = useContextMenu();
+  const [adding, setAdding] = useState(false);
   const current = vaults.vaults.find((v) => v.path === vaults.active);
 
   const switchTo = async (path: string) => {
     // The folder is gone: the Vaults section says so and offers to remove it
     if ((await vaults.switchTo(path)) === "missing") onOpenSettings("vaults");
-  };
-
-  const addVault = async () => {
-    try {
-      const chosen = await pickVaultPath();
-      if (!chosen) return;
-      const problem = await vaults.add(chosen);
-      // Nowhere in the header to explain a refusal: the Vaults section has room
-      if (problem) onOpenSettings("vaults", vaultProblemText(problem));
-    } catch (err) {
-      console.error("[VaultSwitcher]", err);
-    }
   };
 
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -54,15 +42,11 @@ function VaultSwitcher({ vaults, onOpenSettings }: VaultSwitcherProps) {
         };
       }),
       "separator",
-      ...(IS_ANDROID
-        ? []
-        : [
-            {
-              label: "Add vault",
-              icon: <FolderPlusIcon size={14} />,
-              onSelect: addVault,
-            },
-          ]),
+      {
+        label: "Add vault…",
+        icon: <FolderPlusIcon size={14} />,
+        onSelect: () => setAdding(true),
+      },
       {
         label: "Manage vaults",
         icon: <GearIcon size={14} />,
@@ -72,17 +56,27 @@ function VaultSwitcher({ vaults, onOpenSettings }: VaultSwitcherProps) {
   };
 
   return (
-    <Tooltip label={`Vault: ${current?.name ?? ""}`}>
-      <button
-        type="button"
-        className="sidebar__vault"
-        onClick={openMenu}
-        aria-haspopup="menu"
-      >
-        <span>{current?.name ?? "Vault"}</span>
-        <ChevronDownIcon size={12} />
-      </button>
-    </Tooltip>
+    <>
+      <Tooltip label={`Vault: ${current?.name ?? ""}`}>
+        <button
+          type="button"
+          className="sidebar__vault"
+          onClick={openMenu}
+          aria-haspopup="menu"
+        >
+          <span>{current?.name ?? "Vault"}</span>
+          <ChevronDownIcon size={12} />
+        </button>
+      </Tooltip>
+      {adding && (
+        <AddVaultDialog
+          vaults={vaults}
+          onClose={() => setAdding(false)}
+          onAdded={() => setAdding(false)}
+          onOpenAccount={() => onOpenSettings("account")}
+        />
+      )}
+    </>
   );
 }
 

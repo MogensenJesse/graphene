@@ -1,0 +1,43 @@
+// The Add a vault dialog (dialogs/AddVaultDialog.tsx): a way to pick, and what that way needs below it.
+.add-vault {
+  --modal-width: 480px;
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  &__pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  // The name is the one field, so it takes the room
+  .settings__input {
+    max-width: none;
+  }
+
+  // A long vault name gives way (it has an ellipsis); the button keeps its one line
+  .settings__vault-head .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  // The button, and the path the new folder will have beside it
+  &__where {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+
+    .settings__vault-path {
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}

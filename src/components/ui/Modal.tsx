@@ -22,12 +22,18 @@ function Modal({ label, onClose, className, children }: ModalProps) {
   const opener = useRef(document.activeElement);
 
   // A right-click menu over the dialog takes the first Escape; the next one closes the dialog. So does a field
-  // that has its own use for it: wrap it in [data-owns-escape] (a rename that Escape cancels)
+  // that has its own use for it: wrap it in [data-owns-escape] (a rename that Escape cancels). Of dialogs on top of each other
+  // (Add a vault over Settings) only the top one closes
   useEscape(onClose, {
     capture: true,
-    when: () =>
-      !document.querySelector(".context-menu") &&
-      !document.activeElement?.closest("[data-owns-escape]"),
+    when: () => {
+      const panels = document.querySelectorAll(".modal__panel");
+      return (
+        panels[panels.length - 1] === panelRef.current &&
+        !document.querySelector(".context-menu") &&
+        !document.activeElement?.closest("[data-owns-escape]")
+      );
+    },
   });
 
   useEffect(() => {
