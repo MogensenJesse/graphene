@@ -67,9 +67,7 @@ import {
   CircleCheckIcon,
   ClipboardCopyIcon,
   ClipboardIcon,
-  CopyIcon,
   EditIcon,
-  FolderInputIcon,
   FolderPlusIcon,
   GearIcon,
   KindIcon,
@@ -86,9 +84,11 @@ import FolderRow from "./FolderRow";
 import ItemRow from "./ItemRow";
 import {
   colorEntry,
-  folderChoiceEntries,
+  duplicateEntry,
+  moveToEntry,
   revealEntries,
   shareEntry,
+  trashEntry,
 } from "./menuEntries";
 import { NEW_KINDS, newItemEntries } from "./newKinds";
 import SearchNavItem from "./SearchNavItem";
@@ -662,16 +662,6 @@ function Sidebar({
     },
   ];
 
-  const moveEntries = (item: Item): MenuEntry[] =>
-    folderChoiceEntries({
-      folders,
-      compare: FOLDER_COMPARE[sortBy],
-      rootLabel: "No folder",
-      currentId: item.folderId,
-      disabled: item.id === editingItemId,
-      onPick: (folderId) => onMoveItem(item.id, folderId),
-    });
-
   const itemEntries = (row: Item): MenuEntry[] => {
     // The rows may be older than the note in what they do not show: the text and whether it is read yet
     const item = getNote(row.id) ?? row;
@@ -701,11 +691,7 @@ function Sidebar({
       shareEntry(shareOf(shares, "note", item.id) !== undefined, () =>
         openShare({ kind: "note", id: item.id, name: item.title }),
       ),
-      {
-        label: "Duplicate",
-        icon: <CopyIcon size={14} />,
-        onSelect: () => onDuplicateItem(item.id),
-      },
+      duplicateEntry(() => onDuplicateItem(item.id)),
       {
         label: "Copy note",
         icon: <ClipboardIcon size={14} />,
@@ -738,23 +724,20 @@ function Sidebar({
         onSelect: () =>
           placeItem(item.id, { id: siblings[at + 1].id, after: true }),
       },
-      {
-        label: "Move to",
-        icon: <FolderInputIcon size={14} />,
-        submenu: moveEntries(item),
-      },
+      moveToEntry({
+        folders,
+        compare: FOLDER_COMPARE[sortBy],
+        rootLabel: "No folder",
+        currentId: item.folderId,
+        disabled: item.id === editingItemId,
+        onPick: (folderId) => onMoveItem(item.id, folderId),
+      }),
       ...revealEntries(
         () => onRevealItem(item),
         () => onCopyItemPath(item),
       ),
       "separator",
-      {
-        label: "Move to trash",
-        icon: <TrashIcon size={14} />,
-        keys: "Del",
-        danger: true,
-        onSelect: () => onDeleteItem(item.id),
-      },
+      trashEntry(() => onDeleteItem(item.id)),
     ];
   };
 

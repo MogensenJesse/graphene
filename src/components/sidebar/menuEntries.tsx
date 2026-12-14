@@ -8,9 +8,12 @@ import ColorDot from "../ui/ColorDot";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
   ClipboardIcon,
+  CopyIcon,
   ExternalLinkIcon,
   FolderIcon,
+  FolderInputIcon,
   NoFolderIcon,
+  TrashIcon,
   UsersIcon,
 } from "../ui/Icon";
 
@@ -70,6 +73,40 @@ const COLOR_LABEL: Record<ColorKey, string> = {
   blue: "Blue",
   purple: "Purple",
 };
+
+/** "Move to" and the folder choice under it: a note's or a folder's. */
+export function moveToEntry(choice: FolderChoice): MenuEntry {
+  return {
+    label: "Move to",
+    icon: <FolderInputIcon size={14} />,
+    submenu: folderChoiceEntries(choice),
+  };
+}
+
+/** "Duplicate" of a note. */
+export function duplicateEntry(
+  onSelect: () => void,
+  disabled = false,
+): MenuEntry {
+  return {
+    label: "Duplicate",
+    icon: <CopyIcon size={14} />,
+    disabled,
+    onSelect,
+  };
+}
+
+/** "Move to trash" of a note, with the Del key it answers to. */
+export function trashEntry(onSelect: () => void, disabled = false): MenuEntry {
+  return {
+    label: "Move to trash",
+    icon: <TrashIcon size={14} />,
+    keys: "Del",
+    danger: true,
+    disabled,
+    onSelect,
+  };
+}
 
 /** "Share…" of a note ("Sharing…" once it is one): opens the dialog for it. */
 export function shareEntry(shared: boolean, onOpen: () => void): MenuEntry {

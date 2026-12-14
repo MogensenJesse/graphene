@@ -32,9 +32,11 @@ import {
 import BottomBar from "./components/sidebar/BottomBar";
 import {
   colorEntry,
-  folderChoiceEntries,
+  duplicateEntry,
+  moveToEntry,
   revealEntries,
   shareEntry,
+  trashEntry,
 } from "./components/sidebar/menuEntries";
 import NewFab from "./components/sidebar/NewFab";
 import { newItemEntries } from "./components/sidebar/newKinds";
@@ -50,13 +52,10 @@ import DragGhost from "./components/ui/DragGhost";
 import ErrorToast from "./components/ui/ErrorToast";
 import HeaderActions from "./components/ui/HeaderActions";
 import {
-  CopyIcon,
-  FolderInputIcon,
   GearIcon,
   HistoryIcon,
   PlusIcon,
   SearchIcon,
-  TrashIcon,
 } from "./components/ui/Icon";
 import SidebarToggle from "./components/ui/SidebarToggle";
 import SyncLine from "./components/ui/SyncLine";
@@ -861,18 +860,14 @@ function MainApp({
       // A phone's header has no folder chip (the title needs the room): the folder is moved from here, in the reading view
       ...(phone && mode === "detail" && selectedItem
         ? [
-            {
-              label: "Move to",
-              icon: <FolderInputIcon size={14} />,
-              // The order of the note header's own folder list on a computer
-              submenu: folderChoiceEntries({
-                folders,
-                compare: compareFoldersManual,
-                rootLabel: "No folder",
-                currentId: selectedItem.folderId,
-                onPick: (id) => handleMoveItem(selectedItem.id, id),
-              }),
-            },
+            // The order of the note header's own folder list on a computer
+            moveToEntry({
+              folders,
+              compare: compareFoldersManual,
+              rootLabel: "No folder",
+              currentId: selectedItem.folderId,
+              onPick: (id) => handleMoveItem(selectedItem.id, id),
+            }),
           ]
         : []),
       ...(selectedItem
@@ -891,16 +886,11 @@ function MainApp({
             ),
           ]
         : []),
-      {
-        label: "Duplicate",
-        icon: <CopyIcon size={14} />,
-        disabled: !selectedItem,
-        onSelect: () => {
-          if (!selectedId) return;
-          flushRef.current?.(); // the copy includes what was typed a moment ago
-          handleDuplicate(selectedId);
-        },
-      },
+      duplicateEntry(() => {
+        if (!selectedId) return;
+        flushRef.current?.(); // the copy includes what was typed a moment ago
+        handleDuplicate(selectedId);
+      }, !selectedItem),
       ...(syncedScope
         ? [
             {
@@ -921,14 +911,7 @@ function MainApp({
         !selectedItem,
       ),
       "separator",
-      {
-        label: "Move to trash",
-        icon: <TrashIcon size={14} />,
-        keys: "Del",
-        danger: true,
-        disabled: !selectedItem,
-        onSelect: () => selectedId && handleDelete(selectedId),
-      },
+      trashEntry(() => selectedId && handleDelete(selectedId), !selectedItem),
     ],
     [
       phone,

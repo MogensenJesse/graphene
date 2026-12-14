@@ -31,7 +31,6 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   EllipsisIcon,
-  FolderInputIcon,
   FolderPlusIcon,
   PlusIcon,
   TextCursorInputIcon,
@@ -42,7 +41,7 @@ import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Tooltip from "../ui/Tooltip";
 import ItemRow from "./ItemRow";
-import { folderChoiceEntries, revealEntries } from "./menuEntries";
+import { moveToEntry, revealEntries } from "./menuEntries";
 import { newItemEntries } from "./newKinds";
 
 // A row is memoised: what it is given is plain values, arrays that keep their identity while their notes do (see lib/rowItems) and
@@ -180,18 +179,6 @@ function FolderRow({
     setFolderCollapsed(vault, folder.id, !value);
   };
 
-  // Where this folder could go: the top level or any folder that is not itself or inside itself (a name that is taken there is
-  // refused with a message when chosen)
-  const moveToEntries = (): MenuEntry[] =>
-    folderChoiceEntries({
-      folders: allFolders,
-      compare: compareFolders,
-      rootLabel: "Top level",
-      currentId: folder.parentId,
-      skip: (f) => isInside(f.id, folder.id),
-      onPick: (parentId) => onMoveTo(folder.id, parentId),
-    });
-
   // What "+" opens, and the head of the folder's menu: a note or code here, or a subfolder
   const newEntries = (): MenuEntry[] => [
     ...newItemEntries((kind) => onNew(kind, folder.id), " here"),
@@ -228,11 +215,16 @@ function FolderRow({
         disabled: at === -1 || at === siblings.length - 1,
         onSelect: () => onMove(folder.id, 1),
       },
-      {
-        label: "Move to",
-        icon: <FolderInputIcon size={14} />,
-        submenu: moveToEntries(),
-      },
+      // Where this folder could go: the top level or any folder that is not itself or inside itself (a name that is taken there is
+      // refused with a message when chosen)
+      moveToEntry({
+        folders: allFolders,
+        compare: compareFolders,
+        rootLabel: "Top level",
+        currentId: folder.parentId,
+        skip: (f) => isInside(f.id, folder.id),
+        onPick: (parentId) => onMoveTo(folder.id, parentId),
+      }),
       {
         label: shared ? "Sharing…" : "Share…",
         icon: <UsersIcon size={14} />,
