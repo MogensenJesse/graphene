@@ -6,14 +6,11 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
-import { useClipboard } from "../../hooks/useClipboard";
 import { useDeleteConfirm } from "../../hooks/useDeleteConfirm";
 import {
-  type NearRow,
   TRASH_DROP_ID,
   useDragToFolder,
   useDragValue,
@@ -21,80 +18,37 @@ import {
 import { useStable } from "../../hooks/useLatest";
 import type { Vaults } from "../../hooks/useVaults";
 import { VaultPathContext } from "../../lib/attachmentStore";
-import { firstCodeBlock } from "../../lib/codeBlocks";
 import type { DragStore } from "../../lib/dragStore";
 import { noteColor } from "../../lib/fileFormat";
 import { namesUnder, validateFolderName } from "../../lib/folderName";
 import { folderChain } from "../../lib/folderOps";
-import { placeNear } from "../../lib/order";
 import { perfRender } from "../../lib/perf";
 import { pointBelow } from "../../lib/popoverBounds";
-import {
-  isFolderCollapsed,
-  setFolderCollapsed,
-  writePref,
-} from "../../lib/prefs";
-import {
-  groupByFolder,
-  type NotesByFolder,
-  type SortedRows,
-  sortRows,
-} from "../../lib/rowItems";
+import { isFolderCollapsed, setFolderCollapsed } from "../../lib/prefs";
 import type { ColorKey } from "../../lib/taskStore";
-import {
-  type TreeKey,
-  type TreeMove,
-  treeItemId,
-  treeStep,
-  visibleRows,
-} from "../../lib/treeNav";
+import { type TreeKey, treeItemId } from "../../lib/treeNav";
 import { itemKind } from "../../lib/utils";
 import type { Folder, Item, ItemKind } from "../../types";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
-import { shareOf, useShareMarks } from "../sharing/ShareContext";
 import Button from "../ui/Button";
-import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import DragGhost from "../ui/DragGhost";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  ClipboardCopyIcon,
-  ClipboardIcon,
-  EditIcon,
-  FolderPlusIcon,
-  KindIcon,
-  SortIcon,
-  TextCursorInputIcon,
-} from "../ui/Icon";
+import { FolderPlusIcon, SortIcon } from "../ui/Icon";
 import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Segmented from "../ui/Segmented";
 import Tooltip from "../ui/Tooltip";
 import FolderRow from "./FolderRow";
 import ItemRow from "./ItemRow";
-import {
-  colorEntry,
-  duplicateEntry,
-  moveToEntry,
-  revealEntries,
-  shareEntry,
-  trashEntry,
-} from "./menuEntries";
-import { NEW_KINDS, newItemEntries } from "./newKinds";
+import { NEW_KINDS } from "./newKinds";
 import SearchNavItem from "./SearchNavItem";
 import SidebarFooter from "./SidebarFooter";
 import SidebarHeader from "./SidebarHeader";
-import {
-  COMPARE,
-  FOLDER_COMPARE,
-  readSort,
-  SORT_KEY,
-  SORT_LABEL,
-  SORT_ORDER,
-  type SortBy,
-} from "./sidebarSort";
+import { FOLDER_COMPARE, SORT_LABEL, SORT_ORDER } from "./sidebarSort";
 import { type SidebarTab, TABS } from "./sidebarTabs";
+import { useNoteMenus } from "./useNoteMenus";
+import { useSidebarOrder } from "./useSidebarOrder";
+import { useTreeKeys } from "./useTreeKeys";
 
 interface SidebarProps {
   // The notes as the rows need them (see lib/rowItems): the same array, and the same objects, while nothing a row shows has changed,
@@ -154,18 +108,6 @@ interface SidebarProps {
   onReorderFolders: (ranks: Record<string, number>) => void;
   onOpenSearch: () => void;
 }
-
-const NO_NOTES: Item[] = [];
-
-// What each key does on the tree (see lib/treeNav); Enter and Space are handled beside them
-const TREE_MOVES = new Map<string, TreeMove>([
-  ["ArrowDown", "down"],
-  ["ArrowUp", "up"],
-  ["Home", "home"],
-  ["End", "end"],
-  ["ArrowRight", "right"],
-  ["ArrowLeft", "left"],
-]);
 
 // The tree's own element carries the tint of the unfiled zone. It reads the drag itself, so Sidebar does not render when the pointer
 // crosses into or out of that zone (its children are the same elements as before, so they do not render either)
@@ -228,13 +170,10 @@ function Sidebar({
   onOpenSearch,
 }: SidebarProps) {
   perfRender("Sidebar");
-  const { shares, open: openShare } = useShareMarks();
   const [showAddFolder, setShowAddFolder] = useState(false);
-  const [sortBy, setSortBy] = useState<SortBy>(readSort);
   const { open, openAt } = useContextMenu();
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
-  const { copy } = useClipboard();
 
   // The rows are the tree, and the keys and the focus are its; the list around them scrolls, and holds the header and the box for
   // a new folder, which are not tree items
@@ -260,6 +199,18 @@ function Sidebar({
     treeRef,
   );
 
+  const {
+    sortBy,
+    chooseSort,
+    rootFolders,
+    sorted,
+    byFolder,
+    unfiledItems,
+    placeItem,
+    placeFolder,
+    moveFolder,
+  } = useSidebarOrder({ items, folders, onReorderItems, onReorderFolders });
+
   const { drag, startDrag } = useDragToFolder((source, target, near) => {
     if (near) {
       if (source.kind === "item") placeItem(source.id, near);
@@ -283,29 +234,6 @@ function Sidebar({
       }),
     [startDrag],
   );
-
-  const rootFolders = useMemo(
-    () =>
-      folders.filter((f) => f.parentId === null).sort(FOLDER_COMPARE[sortBy]),
-    [folders, sortBy],
-  );
-
-  // No folder filter — the tree handles folder grouping visually
-  // A save that cannot change the order (an edited date under Manual or Name) does not sort again (lib/rowItems `sortRows`)
-  const lastSort = useRef<SortedRows | null>(null);
-  const sorted = useMemo(() => {
-    lastSort.current = sortRows(lastSort.current, items, COMPARE[sortBy]);
-    return lastSort.current.sorted;
-  }, [items, sortBy]);
-
-  // Each folder's notes, once, in the order shown; a folder whose notes did not change keeps its array
-  const lastByFolder = useRef<NotesByFolder>(new Map());
-  const byFolder = useMemo(
-    () => groupByFolder(sorted, lastByFolder.current),
-    [sorted],
-  );
-  lastByFolder.current = byFolder;
-  const unfiledItems = byFolder.get(null) ?? NO_NOTES;
 
   // A note that is newly the selected one (Ctrl+K, an Undo, a note made in a folder) opens the folders around it so it can be seen. It is
   // done in the render that picks it: the folder rows read their open state as they render. Only a new pick does, so a folder the user
@@ -340,11 +268,6 @@ function Sidebar({
     ? "Loading…"
     : `${sorted.length} ${sorted.length === 1 ? "note" : "notes"}`;
 
-  const chooseSort = (next: SortBy) => {
-    setSortBy(next);
-    writePref(SORT_KEY, next);
-  };
-
   const openSortMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
     openAt(
       ...pointBelow(e.currentTarget),
@@ -356,153 +279,12 @@ function Sidebar({
     );
   };
 
-  // A note or folder dropped next to another: ranks for it and for the siblings that need one (see lib/order).
-  // From Name or Recent they number the list as it is shown, so nothing jumps, and the order becomes Manual.
-  const placeItem = (movedId: string, near: NearRow) => {
-    const anchor = items.find((i) => i.id === near.id);
-    if (!anchor) return;
-    const siblings = items
-      .filter((i) => i.folderId === anchor.folderId)
-      .sort(COMPARE[sortBy]);
-    const ranks = placeNear(
-      siblings,
-      movedId,
-      near.id,
-      near.after,
-      sortBy !== "manual",
-    );
-    if (Object.keys(ranks).length === 0) return;
-    onReorderItems(ranks, movedId, anchor.folderId);
-    chooseSort("manual");
-  };
-
-  const placeFolder = (movedId: string, near: NearRow) => {
-    const anchor = folders.find((f) => f.id === near.id);
-    if (!anchor) return;
-    const siblings = folders
-      .filter((f) => f.parentId === anchor.parentId)
-      .sort(FOLDER_COMPARE[sortBy]);
-    const ranks = placeNear(
-      siblings,
-      movedId,
-      near.id,
-      near.after,
-      sortBy !== "manual",
-    );
-    if (Object.keys(ranks).length === 0) return;
-    onReorderFolders(ranks);
-    chooseSort("manual");
-  };
-
-  // Move up and Move down, for whoever cannot drag: one place over among the siblings, in the order shown. From
-  // Name or Recent it numbers the list as shown and the order becomes Manual, as a drop does.
-  const moveFolder = useStable((id: string, delta: 1 | -1) => {
-    const parentId = folders.find((f) => f.id === id)?.parentId;
-    const siblings = folders
-      .filter((f) => f.parentId === parentId)
-      .sort(FOLDER_COMPARE[sortBy]);
-    const near = siblings[siblings.findIndex((f) => f.id === id) + delta];
-    if (near) placeFolder(id, { id: near.id, after: delta > 0 });
-  });
-
   // The row the tree is on: the highlighted folder, else the open note (a folder can be highlighted while a note stays open)
   const activeRow: TreeKey | null = selectedFolderId
     ? { kind: "folder", id: selectedFolderId }
     : selectedId
       ? { kind: "item", id: selectedId }
       : null;
-
-  // A key on the tree: where it goes is lib/treeNav's. A note is opened (the selection follows the keys), a
-  // folder is only highlighted, or opened or closed
-  const moveInTree = (move: TreeMove) => {
-    const rows = visibleRows(folders, byFolder, FOLDER_COMPARE[sortBy], (id) =>
-      isFolderCollapsed(vault, id),
-    );
-    const step = treeStep(rows, activeRow, move);
-    if (!step) return;
-    if (step.do === "focus") {
-      if (step.row.kind === "folder") onSelectFolder(step.row.id);
-      else onSelect(step.row.id);
-      document
-        .getElementById(treeItemId(step.row))
-        ?.scrollIntoView({ block: "nearest" });
-    } else setFolderCollapsed(vault, step.id, step.do === "collapse");
-  };
-
-  const handleTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    // Ignore keys typed into the folder name inputs that live inside the tree
-    if (e.target !== e.currentTarget) return;
-    const plain = !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey);
-    const move = plain ? TREE_MOVES.get(e.key) : undefined;
-    if (move) {
-      e.preventDefault();
-      moveInTree(move);
-    } else if (plain && (e.key === "Enter" || e.key === " ")) {
-      // Opens the note, or opens or closes the folder: what a click on the row does
-      if (!activeRow) return;
-      e.preventDefault();
-      if (activeRow.kind === "item") onSelect(activeRow.id);
-      else
-        setFolderCollapsed(
-          vault,
-          activeRow.id,
-          !isFolderCollapsed(vault, activeRow.id),
-        );
-    } else if (
-      e.key === "F2" ||
-      e.key === "ContextMenu" ||
-      (e.key === "F10" && e.shiftKey)
-    ) {
-      const row = selectedId
-        ? treeRef.current?.querySelector<HTMLElement>(
-            `[data-item-id="${selectedId}"]`,
-          )
-        : null;
-      const item = items.find((i) => i.id === selectedId);
-      e.preventDefault();
-      if (e.key === "F2") {
-        // The header's own F2 (rename the open note) must not fire as well. A highlighted folder is the one to
-        // rename, else the selected note; with neither in view the header's F2 still renames the open note
-        if (selectedFolderId) {
-          e.stopPropagation();
-          const folderRow = treeRef.current?.querySelector(
-            `[data-sort-kind="folder"][data-sort-id="${CSS.escape(selectedFolderId)}"]`,
-          );
-          if (folderRow) setRenamingFolderId(selectedFolderId);
-        } else if (row && item) {
-          e.stopPropagation();
-          setRenamingItemId(item.id);
-        }
-        return;
-      }
-      // A highlighted folder has its own menu (Move up, Move to, Delete ...): it is asked for as a right-click on its row
-      const folderRow = selectedFolderId
-        ? document.getElementById(
-            treeItemId({ kind: "folder", id: selectedFolderId }),
-          )
-        : null;
-      if (folderRow) {
-        const r = folderRow.getBoundingClientRect();
-        folderRow.dispatchEvent(
-          new MouseEvent("contextmenu", {
-            bubbles: true,
-            cancelable: true,
-            clientX: r.left + 24,
-            clientY: r.bottom,
-          }),
-        );
-        return;
-      }
-      // Anchored on the selected row, or on the tree when nothing visible is selected
-      const rect = (row ?? treeRef.current)?.getBoundingClientRect();
-      if (rect && !unavailable)
-        openAt(
-          rect.left + 24,
-          rect.bottom,
-          row && item ? itemEntries(item) : treeEntries(),
-        );
-    }
-  };
 
   // Clicking an item parks focus on the tree so the arrow keys keep working from there
   // The functions the memoised rows are given stay the same ones (useStable) and run what the newest render says
@@ -530,109 +312,44 @@ function Sidebar({
   const confirmDeleteFolder = useStable(() => folderDelete.requestDelete());
   const cancelDeleteFolder = useStable(() => folderDelete.cancelConfirm());
 
-  const treeEntries = (): MenuEntry[] => [
-    // No folder: Ctrl+N starts the note wherever the selection is, so the entries carry no shortcut
-    ...newItemEntries((kind) => onNew(kind, null), "", false),
-    "separator",
-    {
-      label: "New folder",
-      icon: <FolderPlusIcon size={14} />,
-      onSelect: () => setShowAddFolder(true),
-    },
-  ];
+  const { treeEntries, itemEntries, handleItemContextMenu, openItemMenuAt } =
+    useNoteMenus({
+      tree: treeRef,
+      sorted,
+      folders,
+      sortBy,
+      editingItemId,
+      getNote,
+      placeItem,
+      selectItem,
+      startRenameItem: setRenamingItemId,
+      openNewFolder: () => setShowAddFolder(true),
+      onNew,
+      onEditItem,
+      onDuplicateItem,
+      onColorItem,
+      onDeleteItem,
+      onRevealItem,
+      onCopyItemPath,
+      onMoveItem,
+    });
 
-  const itemEntries = (row: Item): MenuEntry[] => {
-    // The rows may be older than the note in what they do not show: the text and whether it is read yet
-    const item = getNote(row.id) ?? row;
-    const kind = itemKind(item);
-    const siblings = sorted.filter((i) => i.folderId === item.folderId);
-    const at = siblings.findIndex((i) => i.id === item.id);
-    return [
-      {
-        label: "Open",
-        icon: <KindIcon kind={kind} size={14} />,
-        onSelect: () => selectItem(item.id),
-      },
-      {
-        label: "Edit",
-        icon: <EditIcon size={14} />,
-        keys: "Ctrl+E",
-        onSelect: () => onEditItem(item.id),
-      },
-      {
-        label: "Rename",
-        icon: <TextCursorInputIcon size={14} />,
-        keys: "F2",
-        disabled: item.id === editingItemId,
-        onSelect: () => setRenamingItemId(item.id),
-      },
-      colorEntry(noteColor(item), (color) => onColorItem(item.id, color)),
-      shareEntry(shareOf(shares, "note", item.id) !== undefined, () =>
-        openShare({ kind: "note", id: item.id, name: item.title }),
-      ),
-      duplicateEntry(() => onDuplicateItem(item.id)),
-      {
-        label: "Copy note",
-        icon: <ClipboardIcon size={14} />,
-        // Its text may not be read yet (the start of a big vault): there is nothing to copy until it is
-        disabled: !!item.unloaded,
-        onSelect: () => copy(item.body),
-      },
-      ...(kind === "code"
-        ? [
-            {
-              label: "Copy code",
-              icon: <ClipboardCopyIcon size={14} />,
-              disabled: !!item.unloaded,
-              onSelect: () => copy(firstCodeBlock(item.body)),
-            },
-          ]
-        : []),
-      "separator",
-      {
-        label: "Move up",
-        icon: <ChevronUpIcon size={14} />,
-        disabled: at <= 0,
-        onSelect: () =>
-          placeItem(item.id, { id: siblings[at - 1].id, after: false }),
-      },
-      {
-        label: "Move down",
-        icon: <ChevronDownIcon size={14} />,
-        disabled: at === -1 || at === siblings.length - 1,
-        onSelect: () =>
-          placeItem(item.id, { id: siblings[at + 1].id, after: true }),
-      },
-      moveToEntry({
-        folders,
-        compare: FOLDER_COMPARE[sortBy],
-        rootLabel: "No folder",
-        currentId: item.folderId,
-        disabled: item.id === editingItemId,
-        onPick: (folderId) => onMoveItem(item.id, folderId),
-      }),
-      ...revealEntries(
-        () => onRevealItem(item),
-        () => onCopyItemPath(item),
-      ),
-      "separator",
-      trashEntry(() => onDeleteItem(item.id)),
-    ];
-  };
-
-  // The row gives its id: the note comes from the newest list
-  const handleItemContextMenu = useStable((e: React.MouseEvent, id: string) => {
-    const item = getNote(id);
-    if (item) open(e, itemEntries(item)); // stops the event: the tree behind has its own menu
-  });
-
-  // The "…" button of a note row: the same menu, under the button
-  const openItemMenuAt = useStable((id: string, x: number, y: number) => {
-    const item = getNote(id);
-    if (!item) return;
-    // The menu hands the focus back to what had it: the tree, not the button, so the keys go on working
-    treeRef.current?.focus({ preventScroll: true, focusVisible: false });
-    openAt(x, y, itemEntries(item));
+  const handleTreeKeyDown = useTreeKeys({
+    tree: treeRef,
+    items,
+    folders,
+    byFolder,
+    compareFolders: FOLDER_COMPARE[sortBy],
+    activeRow,
+    selectedId,
+    selectedFolderId,
+    unavailable,
+    onSelect,
+    onSelectFolder,
+    startRenameItem: setRenamingItemId,
+    startRenameFolder: setRenamingFolderId,
+    itemEntries,
+    treeEntries,
   });
 
   const handleItemRenameEnd = useStable((id: string, title: string | null) => {
