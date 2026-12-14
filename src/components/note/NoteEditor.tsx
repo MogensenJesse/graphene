@@ -19,12 +19,8 @@ import { replaceText, useMarkdownFormat } from "../../hooks/useMarkdownFormat";
 import { autosaveDelay } from "../../lib/autosave";
 import { findFenceAt, gutterNumbers, setFenceLang } from "../../lib/codeBlocks";
 import { leaveAction, mapCaret, mergeEdit } from "../../lib/editConflict";
-import {
-  activeFormats,
-  continueList,
-  doneLast,
-  shiftListIndent,
-} from "../../lib/markdownFormat";
+import { bodyKeyAction, panelKeyAction } from "../../lib/editorKeys";
+import { activeFormats, doneLast } from "../../lib/markdownFormat";
 import { perfRender } from "../../lib/perf";
 import { isCodeBody } from "../../lib/utils";
 import type { Folder, Item, ItemKind } from "../../types";
@@ -316,23 +312,17 @@ function NoteEditor({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-        e.preventDefault();
-        if (isDirty && !conflict) save();
-      }
       // Only when focus is in the editor or nowhere; sidebar inputs handle their own Escape
       const target = e.target as Node;
       const inEditor =
-        target === document.body || panelRef.current?.contains(target);
-      if (e.key === "Escape" && inEditor) onDone();
-      // Ctrl+Enter: save and go back to the read view, the same as Done
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key === "Enter" &&
-        !e.isComposing &&
-        inEditor
-      ) {
+        target === document.body || !!panelRef.current?.contains(target);
+      const action = panelKeyAction(e, inEditor);
+      if (action === "save") {
         e.preventDefault();
+        if (isDirty && !conflict) save();
+      } else if (action === "escape") onDone();
+      else if (action === "done") {
+        e.preventDefault(); // Ctrl+Enter: save and go back to the read view, the same as Done
         onDone();
       }
     };
@@ -403,68 +393,25 @@ function NoteEditor({
   };
 
   const handleBodyKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Ctrl+Z and Ctrl+Y are native; spell out Ctrl+Shift+Z in case the webview does not map it
-    if (
-      (e.ctrlKey || e.metaKey) &&
-      e.shiftKey &&
-      !e.altKey &&
-      e.key.toLowerCase() === "z"
-    ) {
-      e.preventDefault();
-      document.execCommand("redo");
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-      if (e.key === "l" && block) {
-        e.preventDefault();
-        setPickerOpen(true);
-        return;
-      }
-      // Inside a code block the toolbar is off, and so are its shortcuts
-      if (e.key === "b" && !block) {
-        e.preventDefault();
-        applyFormat("bold");
-        return;
-      }
-      if (e.key === "i" && !block) {
-        e.preventDefault();
-        applyFormat("italic");
-        return;
-      }
-    }
-    // Enter on a list line (bullet, number or task) starts the next item (not while composing text, with a modifier, or inside a code block)
-    if (
-      e.key === "Enter" &&
-      !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) &&
-      !e.nativeEvent.isComposing &&
-      !block
-    ) {
-      const el = e.currentTarget;
-      const edit = continueList(el.value, el.selectionStart, el.selectionEnd);
-      if (edit) {
-        e.preventDefault();
-        replaceText(el, edit);
-        return;
-      }
-    }
-    // Tab / Shift+Tab on a list line moves the whole line in or out: a sub-item. With several lines selected every line moves
-    // (in a code block by 2 spaces; there a caret or one line keeps the plain Tab)
-    if (e.key === "Tab" && !(e.ctrlKey || e.metaKey || e.altKey)) {
-      const el = e.currentTarget;
-      const edit = shiftListIndent(
-        el.value,
-        el.selectionStart,
-        el.selectionEnd,
-        e.shiftKey,
-        block !== null,
-      );
-      if (edit) {
-        e.preventDefault();
-        replaceText(el, edit);
-        return;
-      }
-    }
-    insertTabOnTab(e);
+    const el = e.currentTarget;
+    const action = bodyKeyAction(
+      {
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        isComposing: e.nativeEvent.isComposing,
+      },
+      el,
+      block !== null,
+    );
+    if (!action) return insertTabOnTab(e);
+    e.preventDefault();
+    if (action.kind === "redo") document.execCommand("redo");
+    else if (action.kind === "picker") setPickerOpen(true);
+    else if (action.kind === "format") applyFormat(action.type);
+    else replaceText(el, action.edit);
   };
 
   return (
