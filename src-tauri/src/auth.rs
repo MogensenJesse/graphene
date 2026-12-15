@@ -26,6 +26,8 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(120);
 // What this device is called in the list of devices the account is signed in on (Settings, Account): the user agent goes in the session
 const OS_NAME: &str = if cfg!(target_os = "android") {
     "Android"
+} else if cfg!(target_os = "ios") {
+    "iOS"
 } else if cfg!(target_os = "macos") {
     "macOS"
 } else if cfg!(target_os = "linux") {

@@ -1,7 +1,8 @@
 // The sync session (a cookie that is valid for 7 days) in the operating system's credential store instead of the page's localStorage:
-// Windows Credential Manager, and on Android an encrypted SharedPreferences file whose key lives in the Android Keystore. One entry holds
-// the whole session as text (JSON, see auth.rs). Only Rust reads it: the page never gets the text, so there is no command here. Other
-// platforms have no store: `auth::Auth` then keeps the session in memory for the run.
+// Windows Credential Manager, on Android an encrypted SharedPreferences file whose key lives in the Android Keystore, and on macOS and iOS
+// the Keychain (the user's login keychain on a Mac, the app's own protected store on an iPhone). One entry holds the whole session as text
+// (JSON, see auth.rs). Only Rust reads it: the page never gets the text, so there is no command here. Other platforms have no store, and
+// neither does a store that fails to register: `auth::Auth` then keeps the session in memory for the run.
 use keyring_core::{Entry, Error};
 
 // The unit test runs against the real store, so it uses a name no real session has
@@ -32,9 +33,17 @@ pub fn init() -> Result<(), String> {
     keyring_core::set_default_store(
         android_native_keyring_store::Store::new().map_err(|e| e.to_string())?,
     );
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(target_os = "macos")]
+    keyring_core::set_default_store(
+        apple_native_keyring_store::keychain::Store::new().map_err(|e| e.to_string())?,
+    );
+    #[cfg(target_os = "ios")]
+    keyring_core::set_default_store(
+        apple_native_keyring_store::protected::Store::new().map_err(|e| e.to_string())?,
+    );
+    #[cfg(not(any(windows, target_os = "android", target_os = "macos", target_os = "ios")))]
     return Err("no credential store on this platform".into());
-    #[cfg(any(windows, target_os = "android"))]
+    #[cfg(any(windows, target_os = "android", target_os = "macos", target_os = "ios"))]
     Ok(())
 }
 
@@ -63,13 +72,14 @@ impl Keeper for CredentialStore {
     }
 }
 
-#[cfg(all(test, windows))]
+// Windows and macOS (the login keychain of whoever runs the tests); an iPhone has no test runner here, and Android's store needs a device
+#[cfg(all(test, any(windows, target_os = "macos")))]
 mod tests {
     use super::*;
 
     #[test]
-    fn keeps_replaces_and_clears_a_session_in_the_windows_store() {
-        init().expect("the Windows store registers");
+    fn keeps_replaces_and_clears_a_session_in_the_os_store() {
+        init().expect("the OS store registers");
         let store = CredentialStore;
         store.clear().unwrap();
         assert_eq!(store.load().unwrap(), None);
