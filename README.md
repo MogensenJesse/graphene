@@ -135,9 +135,22 @@ claude mcp add --scope user graphene -- node <path to dist-mcp/graphene-mcp.mjs>
 
 `npm run pack:mcpb` builds the Claude extension, `dist-mcp/graphene.mcpb`. `node dist-mcp/graphene-mcp.mjs --check` says which vaults it would serve; see [mcp/README.md](mcp/README.md).
 
+## Install on a Mac
+
+Download `Graphene_macos-universal.dmg` from the [latest release](https://github.com/MogensenJesse/graphene/releases/latest) (Apple silicon and Intel, macOS 13 or newer) and drag Graphene to Applications.
+
+Graphene is not signed with an Apple Developer ID (that costs money a free app does not have yet), so macOS stops it the first time:
+
+1. Open Graphene once and dismiss the warning.
+2. System Settings > Privacy & Security > scroll down to the message about Graphene > **Open Anyway** > enter your password.
+
+(Right-click > Open no longer works for this on macOS 15 and later.) Or in Terminal: `xattr -dr com.apple.quarantine /Applications/Graphene.app`, then open it. This is needed once; the app should update itself afterwards (the updater checks its own signature, not Apple's). The sync sign-in is kept in your login keychain: it may ask for your password after an update, and **Always Allow** stops that.
+
+Shortcuts are the same with the Command key in place of Ctrl; the menus show them that way.
+
 ## Stack
 
-- [Tauri v2](https://tauri.app) — desktop shell (transparent acrylic window, no decorations)
+- [Tauri v2](https://tauri.app) — desktop shell (transparent acrylic window, no decorations; a native title bar with traffic lights and vibrancy on a Mac)
 - React 19 + TypeScript — UI
 - Vite — build tooling
 - SCSS + CSS custom properties — styling
@@ -167,7 +180,7 @@ Builds sign the updater files, so set `TAURI_SIGNING_PRIVATE_KEY` (the key file'
 
 ## Releases
 
-A GitHub Action builds the Windows installer when a version tag is pushed, adds `graphene.mcpb` to the draft release, and installed copies update themselves from it.
+A GitHub Action builds the Windows installer when a version tag is pushed, adds `graphene.mcpb` to the draft release, and installed copies update themselves from it. Two more jobs add the signed Android app and the Mac app (a universal `.dmg`, ad-hoc signed) to the same draft. "Run workflow" on **macOS check** builds and tests the Mac app without a release.
 
 1. While you work, add short lines under `## Unreleased` in `CHANGELOG.md`, grouped as `### New`, `### Changed`, `### Fixes` and `### Other`. The same text becomes the GitHub release notes and the changelog inside the app.
 2. `npm version patch` (or `minor` / `major` / an exact number). It checks the changelog, bumps `package.json` and `src-tauri`, turns `## Unreleased` into `## vX.Y.Z`, commits "Release vX.Y.Z" and tags it. The working tree must be clean.

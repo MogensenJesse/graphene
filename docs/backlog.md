@@ -58,7 +58,7 @@ Item ids (K1, A2, ...) are kept so `AGENTS.md` and the audits can still point he
 
 ## Decided against
 
-Not items: live co-editing, a viewer role, end-to-end encryption, background sync, iOS, OAuth sign-in, object storage for images,
+Not items: live co-editing, a viewer role, end-to-end encryption, background sync, distributing iOS (no Apple Developer account: it can only run in the simulator), OAuth sign-in, object storage for images,
 the Play Store (a new personal account needs a closed test of 12 testers for 14 days), F-Droid, and on the desktop virtualising the tree (the first
 render of every row is 480k DOM nodes at 50k notes), a chunked reading view, a Rust-side search index and a file watcher. Deferred: Google's developer
 verification for sideloaded apps (the testers can sideload it).

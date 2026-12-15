@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Mac app:** Graphene runs on macOS 13 or newer (a universal `.dmg` on the release page): the native window with its traffic lights, Command shortcuts and **Show in Finder**. It is not signed with an Apple ID yet, so open it once with **Open Anyway** (see the README)
+
 ### Changed
 - **Checklists (phone):** long-press an item and pick **Move up** or **Move down**, instead of the grip at its left, which is gone there (the right-click menu has them too)
 
