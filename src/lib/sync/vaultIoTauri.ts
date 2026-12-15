@@ -13,7 +13,7 @@ import {
 } from "@tauri-apps/plugin-fs";
 import type { Folder, Item } from "../../types";
 import { serializeItem } from "../fileFormat";
-import { fileName, joinPath, relativePath } from "../paths";
+import { fileName, joinPath, nameKey, relativePath } from "../paths";
 import { tauriTaskFs } from "../tasks/taskFsTauri";
 import { sleep } from "../utils";
 import { writeAtomic } from "../vault/atomicWrite";
@@ -149,8 +149,8 @@ export function vaultIoTauri(vault: string): VaultIo {
         ? joinPath(vault, TRASH, itemFileName(item))
         : itemFilePath(vault, item);
       // A note that moved (title, folder, in or out of the trash) leaves its old file behind otherwise. Paths that differ only in
-      // case are one file on Windows: never remove that.
-      if (old && joinPath(vault, old.path).toLowerCase() !== path.toLowerCase())
+      // case are one file on Windows, and on a Mac those that differ only in Unicode form too: never remove that.
+      if (old && nameKey(joinPath(vault, old.path)) !== nameKey(path))
         await removeNoteFile(vault, old.path);
       return {
         id: item.id,

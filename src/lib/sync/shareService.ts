@@ -1,6 +1,6 @@
 // The shares of a vault: make one of a folder or a task list, accept an invitation, set up a share another device made, let go of one, leave
 // or stop it, and read what the server keeps of it (its trash and its activity). The run that syncs the shares is in service.ts.
-import { dirOf, fileName } from "../paths";
+import { dirOf, fileName, nameKey } from "../paths";
 import { changeIndex, changeTasks, readIndex } from "../tasks/taskFiles";
 import { addList, DEFAULT_LIST_ID } from "../tasks/taskStore";
 import { api, getSession, syncToken } from "./account";
@@ -121,7 +121,7 @@ function checkNewFolder(
 ): string | null {
   if (safeFolder(path) !== path)
     return "That is not a name this app can use for a folder.";
-  if (folders.some((f) => f.toLowerCase() === path.toLowerCase()))
+  if (folders.some((f) => nameKey(f) === nameKey(path)))
     return "A folder with that name is there already.";
   const parent = dirOf(path);
   if (parent !== null && !folders.includes(parent))
