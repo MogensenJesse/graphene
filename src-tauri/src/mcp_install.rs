@@ -225,7 +225,8 @@ fn login_shell_path() -> Vec<PathBuf> {
         "-ilc".to_string(),
         format!("printf '\\n{PATH_MARK}%s\\n' \"$PATH\""),
     ];
-    match run(Path::new(&shell), &args, LOGIN_SHELL) {
+    // not through run(): its PATH is this very answer
+    match run_with(Path::new(&shell), &args, LOGIN_SHELL, None) {
         Ok(ran) => marked_path(&ran.text)
             .map(|path| std::env::split_paths(path).collect())
             .unwrap_or_default(),
@@ -278,9 +279,32 @@ fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8
     })
 }
 
+/// The PATH a program we start gets, when it is not the app's own. A Mac app started from Finder has only the system folders, and a client
+/// such as `claude` is usually a `#!/usr/bin/env node` script: found in Homebrew's or Volta's folder, it still cannot find `node`. So on a
+/// Mac it gets the folders the program was looked for in (see `path_dirs`). Elsewhere the app's own PATH is right.
+#[cfg(target_os = "macos")]
+fn child_path() -> Option<std::ffi::OsString> {
+    std::env::join_paths(path_dirs()).ok()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn child_path() -> Option<std::ffi::OsString> {
+    None
+}
+
 /// Runs a program with fixed arguments and waits for it, at most `limit`. A `.cmd` file (an npm-installed client) is run by Windows' own
 /// command interpreter, which Rust's `Command` arranges, with the arguments quoted.
 fn run(program: &Path, args: &[String], limit: Duration) -> Result<Ran, String> {
+    run_with(program, args, limit, child_path())
+}
+
+/// `run` with the PATH the program gets (none: the app's own).
+fn run_with(
+    program: &Path,
+    args: &[String],
+    limit: Duration,
+    path: Option<std::ffi::OsString>,
+) -> Result<Ran, String> {
     let name = program
         .file_stem()
         .map(|n| n.to_string_lossy().to_string())
@@ -291,6 +315,9 @@ fn run(program: &Path, args: &[String], limit: Duration) -> Result<Ran, String> 
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
     no_window(&mut command);
     let mut child = command
         .spawn()
@@ -544,6 +571,27 @@ mod tests {
         assert_eq!(marked_path("GRAPHENE_PATH="), Some(""));
         assert_eq!(marked_path("/opt/homebrew/bin:/usr/bin"), None);
         assert_eq!(marked_path(""), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_gets_the_path_it_is_given() {
+        let said = |path: Option<&str>| {
+            run_with(
+                Path::new("/usr/bin/printenv"),
+                &["PATH".to_string()],
+                QUICK,
+                path.map(Into::into),
+            )
+            .unwrap()
+            .text
+        };
+        assert_eq!(
+            said(Some("/opt/homebrew/bin:/usr/bin")),
+            "/opt/homebrew/bin:/usr/bin"
+        );
+        // none: the app's own
+        assert_eq!(said(None), std::env::var("PATH").unwrap_or_default());
     }
 
     #[test]
