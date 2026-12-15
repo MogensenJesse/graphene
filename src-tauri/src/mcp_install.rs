@@ -142,10 +142,95 @@ fn find_in(dirs: impl Iterator<Item = PathBuf>, name: &str) -> Option<PathBuf> {
     None
 }
 
-/// The program as the person's own PATH finds it (the app runs with the PATH the person logged in with).
+/// The program as the person's own PATH finds it. On Windows and Linux the app runs with the PATH the person logged in with. A Mac app
+/// started from Finder or the Dock does not: it gets only `/usr/bin:/bin:/usr/sbin:/sbin`, which has none of Homebrew, nvm or Volta, so on
+/// a Mac the folders also include the PATH the person's login shell prints and the usual install folders (see `path_dirs`).
 fn find_in_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    find_in(std::env::split_paths(&path), name)
+    find_in(path_dirs().into_iter(), name)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn path_dirs() -> Vec<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default()
+}
+
+/// The process PATH, then the login shell's, then the usual install folders. The shell is asked once (it can take seconds); the callers
+/// are all off the main thread.
+#[cfg(target_os = "macos")]
+fn path_dirs() -> Vec<PathBuf> {
+    static DIRS: std::sync::OnceLock<Vec<PathBuf>> = std::sync::OnceLock::new();
+    DIRS.get_or_init(|| {
+        let process: Vec<PathBuf> = std::env::var_os("PATH")
+            .map(|path| std::env::split_paths(&path).collect())
+            .unwrap_or_default();
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        merge_dirs(&process, &login_shell_path(), &known_dirs(home.as_deref()))
+    })
+    .clone()
+}
+
+/// The folders to look in, first to last: no folder twice (the first place wins), no empty entry (an empty PATH entry means the current
+/// folder, which is not where an app started from Finder should look).
+#[cfg(any(target_os = "macos", test))]
+fn merge_dirs(process: &[PathBuf], login: &[PathBuf], known: &[PathBuf]) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for dir in process.iter().chain(login).chain(known) {
+        if !dir.as_os_str().is_empty() && !dirs.contains(dir) {
+            dirs.push(dir.clone());
+        }
+    }
+    dirs
+}
+
+/// Where Homebrew (Apple silicon, Intel), Volta and pip put programs, whatever a shell says.
+#[cfg(any(target_os = "macos", test))]
+fn known_dirs(home: Option<&Path>) -> Vec<PathBuf> {
+    let mut dirs = vec![
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+    ];
+    if let Some(home) = home.filter(|h| !h.as_os_str().is_empty()) {
+        dirs.push(home.join(".volta/bin"));
+        dirs.push(home.join(".local/bin"));
+    }
+    dirs
+}
+
+/// What the login shell prints in front of its PATH, so the PATH can be told from anything its start-up files print.
+#[cfg(any(target_os = "macos", test))]
+const PATH_MARK: &str = "GRAPHENE_PATH=";
+
+/// The PATH in what the login shell printed (stdout, then stderr), or none if it is not there.
+#[cfg(any(target_os = "macos", test))]
+fn marked_path(text: &str) -> Option<&str> {
+    text.lines()
+        .rev()
+        .find_map(|line| line.strip_prefix(PATH_MARK))
+}
+
+/// How long the login shell may take to start and print its PATH.
+#[cfg(target_os = "macos")]
+const LOGIN_SHELL: Duration = Duration::from_secs(5);
+
+/// The PATH the person's login shell ends up with (their `.zprofile` and `.zshrc` put Homebrew, nvm and Volta on it). An interactive
+/// login shell, so both files are read. Any failure, or no answer in time, is no folders.
+#[cfg(target_os = "macos")]
+fn login_shell_path() -> Vec<PathBuf> {
+    let Some(shell) = std::env::var_os("SHELL").filter(|s| !s.is_empty()) else {
+        return Vec::new();
+    };
+    let args = [
+        "-ilc".to_string(),
+        format!("printf '\\n{PATH_MARK}%s\\n' \"$PATH\""),
+    ];
+    match run(Path::new(&shell), &args, LOGIN_SHELL) {
+        Ok(ran) => marked_path(&ran.text)
+            .map(|path| std::env::split_paths(path).collect())
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
 }
 
 /// Windows can hand back the `\\?\` form of a path, which nobody should have to paste into an AI client.
@@ -412,6 +497,53 @@ mod tests {
         assert_eq!(find_in(dirs(), "fake-client"), Some(second.join(&file)));
         assert_eq!(find_in(dirs(), "no-such-client"), None);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    fn dirs(list: &[&str]) -> Vec<PathBuf> {
+        list.iter().map(PathBuf::from).collect()
+    }
+
+    #[test]
+    fn a_mac_looks_in_the_process_path_then_the_login_shell_then_the_usual_folders() {
+        let process = dirs(&["/usr/bin", "/bin", "/usr/sbin", "/sbin"]);
+        let login = dirs(&["/Users/me/.nvm/bin", "/opt/homebrew/bin", "/usr/bin"]);
+        let known = known_dirs(Some(Path::new("/Users/me")));
+        assert_eq!(
+            merge_dirs(&process, &login, &known),
+            dirs(&[
+                "/usr/bin",
+                "/bin",
+                "/usr/sbin",
+                "/sbin",
+                "/Users/me/.nvm/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/Users/me/.volta/bin",
+                "/Users/me/.local/bin",
+            ])
+        );
+        // the first place a folder was named keeps it, even when the same folder is written with a trailing slash
+        assert_eq!(
+            merge_dirs(&dirs(&["/b/", "/a"]), &dirs(&["/a/", "/b"]), &[]),
+            dirs(&["/b/", "/a"])
+        );
+        // no shell answer, no HOME, and an empty entry (the current folder) is dropped
+        assert_eq!(
+            merge_dirs(&dirs(&["", "/usr/bin"]), &[], &known_dirs(None)),
+            dirs(&["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+        );
+        assert_eq!(known_dirs(Some(Path::new(""))), known_dirs(None));
+    }
+
+    #[test]
+    fn the_login_shells_path_is_found_among_whatever_its_start_up_files_print() {
+        let said = "Last login: Mon\nwelcome back\nGRAPHENE_PATH=/opt/homebrew/bin:/usr/bin\nzsh: no job control";
+        assert_eq!(marked_path(said), Some("/opt/homebrew/bin:/usr/bin"));
+        // a banner with no end of line: the command's own leading newline still puts the mark on a line of its own
+        assert_eq!(marked_path("banner\nGRAPHENE_PATH=/bin\n"), Some("/bin"));
+        assert_eq!(marked_path("GRAPHENE_PATH="), Some(""));
+        assert_eq!(marked_path("/opt/homebrew/bin:/usr/bin"), None);
+        assert_eq!(marked_path(""), None);
     }
 
     #[test]
