@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.4.1
+
 ### New
 - **Assistants:** an AI assistant can now delete, carefully: a note goes to your Trash (restore it there), a task is gone for good, a list or a folder only when it is empty, a group leaves its lists, and nothing that other people share
 
