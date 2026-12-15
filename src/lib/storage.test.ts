@@ -160,6 +160,19 @@ test("paths that differ only in case are never removed (a folder renamed Work to
   assert.ok(!fs.log.some((l) => l.startsWith("remove")));
 });
 
+test("paths that differ only in Unicode form are never removed (APFS: Café typed in Finder is NFD, one made here NFC)", async () => {
+  const nfc = "Café";
+  const nfd = nfc.normalize("NFD");
+  assert.notEqual(nfd, nfc);
+  put(`/v/${nfd}/plan-n1.md`, item({ folderId: nfd }));
+  await storage.replaceItemFile(
+    V,
+    item({ folderId: nfd }),
+    item({ folderId: nfc }),
+  );
+  assert.ok(!fs.log.some((l) => l.startsWith("remove")));
+});
+
 test("saveItem rejects when the write fails and leaves nothing behind", async () => {
   fs.state.fail = (op) => op === "write";
   await assert.rejects(storage.saveItem(V, item()), /write failed/);

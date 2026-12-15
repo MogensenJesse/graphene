@@ -116,6 +116,17 @@ test("undo is refused when it cannot be exact: the name is taken (any case) or t
   assert.ok(!("problem" in other));
 });
 
+test("undo sees the name as taken when a folder has it in another Unicode form", () => {
+  const nfc = "Café";
+  const nfd = nfc.normalize("NFD");
+  const snap = snapshotFolder([f("Work"), f(`Work/${nfc}`)], [], `Work/${nfc}`);
+  assert.ok(snap);
+  const taken = planRestore(snap, [f("Work"), f(`Work/${nfd}`)], []);
+  assert.deepEqual(taken, {
+    problem: `A folder named "${nfc}" already exists here.`,
+  });
+});
+
 test("a folder cannot be moved into itself, a folder inside it, its own parent, or a place where the name is taken", () => {
   assert.match(moveProblem(tree, "Work", "Work") ?? "", /itself/);
   assert.match(moveProblem(tree, "Work", "Work/Plans/Old") ?? "", /itself/);

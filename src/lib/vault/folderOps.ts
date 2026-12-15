@@ -1,7 +1,7 @@
 // The pure parts of the folder operations that reach into notes: deleting a folder and bringing it back (Undo), and moving a
 // folder under another one. The disk work is in folderDirs.ts, the state in hooks/useFolders.ts.
 import type { Folder, Item } from "../../types";
-import { dirOf, fileName } from "../paths";
+import { dirOf, fileName, nameKey } from "../paths";
 import { namesUnder, validateFolderName } from "./folderName";
 
 /** The note facts a folder operation needs. */
@@ -66,8 +66,8 @@ export function planRestore(
   const { parentId } = snapshot;
   if (parentId !== null && !folders.some((f) => f.id === parentId))
     return { problem: "The folder it was in no longer exists." };
-  const taken = root.name.toLowerCase();
-  if (namesUnder(folders, parentId).some((n) => n.toLowerCase() === taken))
+  const taken = nameKey(root.name);
+  if (namesUnder(folders, parentId).some((n) => nameKey(n) === taken))
     return { problem: `A folder named "${root.name}" already exists here.` };
   const there = new Map(notes.map((n) => [n.id, n.folderId]));
   return {

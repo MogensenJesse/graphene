@@ -195,6 +195,15 @@ test("every fixture note parses to the expected values", () => {
   }
 });
 
+test("the fixtures keep a note in a folder spelled NFD, as Finder makes it (a tool that turned it into NFC would leave the case testing nothing)", () => {
+  const nfd = expected.notes.find((n) => n.id === "n37");
+  assert.ok(nfd?.folderId);
+  assert.notEqual(nfd.folderId, nfd.folderId.normalize("NFC"));
+  assert.equal(nfd.path, `${nfd.folderId}/cafe-n37.md`);
+  // the note itself remembers the folder in NFC; the folder it sits in wins, spelled as the disk has it (the test above)
+  assert.equal(readFixture(nfd.path).folderId, nfd.folderId.normalize("NFC"));
+});
+
 test("a note's colour is its color line: one of the six in any case, and anything else shows none", () => {
   const colorOf = (...extra: string[]) => noteColor({ extra });
   assert.equal(colorOf("color: red"), "red");

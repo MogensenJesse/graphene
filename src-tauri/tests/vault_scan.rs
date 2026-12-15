@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 use tauri::test::{mock_builder, mock_context, noop_assets};
 use tauri_plugin_fs::FsExt;
+use unicode_normalization::UnicodeNormalization;
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures");
 
@@ -376,4 +377,56 @@ fn the_trash_of_a_path_outside_the_vault_folders_is_refused() {
     assert!(allowed(&scratch.path("outside"), &inside)
         .unwrap_err()
         .contains("outside"));
+}
+
+fn nfd(name: &str) -> String {
+    name.nfd().collect()
+}
+
+#[test]
+fn the_fixture_keeps_a_folder_spelled_nfd() {
+    // Finder makes NFD names. If a tool turned this one into NFC the parity tests would still pass and test nothing
+    let want = expected();
+    let id = want["folders"][0]["id"].as_str().unwrap();
+    assert_eq!(id, nfd(id), "fixtures/vault/Cafe + U+0301 must stay NFD");
+    assert_ne!(id, id.nfc().collect::<String>());
+    // The order file names it in NFC, and the scan finds the rank all the same (the expected value has it)
+    assert_eq!(want["folders"][0]["order"], 3);
+}
+
+#[test]
+fn names_in_another_unicode_form_sort_and_rank_as_their_nfc_spelling() {
+    let scratch = Scratch::new("nfd");
+    let folder = nfd("Café");
+    assert_ne!(folder, "Café");
+    scratch.write(&format!("{folder}/a-a1.md"), &note("a1", "A"));
+    scratch.write("cafeteria/b-b1.md", &note("b1", "B"));
+    scratch.write(".folder-order.json", r#"{"Café": 5}"#);
+    let scan = scan_vault_dir(&scratch.0).unwrap();
+    // As "café" it sorts after "cafeteria" ('é' is above 't'); as raw NFD, with its accent mark after the "e", it would sort before
+    let folders: Vec<&str> = scan.folders.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(folders, ["cafeteria", folder.as_str()]);
+    assert_eq!(ids(&scan), ["b1", "a1"]);
+    // The name stays as the disk has it; only the rank was found through NFC
+    assert_eq!(
+        scan.folders[1].order.as_ref().and_then(|n| n.as_i64()),
+        Some(5)
+    );
+    assert_eq!(scan.folders[0].order, None);
+}
+
+#[test]
+fn a_rank_under_the_exact_spelling_wins_over_one_under_another_unicode_form() {
+    let scratch = Scratch::new("nfdexact");
+    let folder = nfd("Café");
+    scratch.write(&format!("{folder}/a-a1.md"), &note("a1", "A"));
+    scratch.write(
+        ".folder-order.json",
+        &format!(r#"{{"Café": 2, "{folder}": 1}}"#),
+    );
+    let scan = scan_vault_dir(&scratch.0).unwrap();
+    assert_eq!(
+        scan.folders[0].order.as_ref().and_then(|n| n.as_i64()),
+        Some(1)
+    );
 }

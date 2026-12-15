@@ -10,7 +10,7 @@
 import { exists, mkdir, remove, rename } from "@tauri-apps/plugin-fs";
 import type { Folder, Item } from "../../types";
 import { serializeItem } from "../fileFormat";
-import { joinPath } from "../paths";
+import { joinPath, nameKey } from "../paths";
 import { perfMark } from "../perf";
 import { writeAtomic } from "./atomicWrite";
 import { itemFileName, itemFilePath } from "./itemPaths";
@@ -87,10 +87,11 @@ export function replaceItemFile(
 ): Promise<void> {
   return tracked(async () => {
     await writeItem(vaultPath, updated);
-    // Paths that differ only in case are one file on Windows and macOS (a folder renamed "Work" to "work"): never remove that
+    // Paths that differ only in case are one file on Windows and macOS (a folder renamed "Work" to "work"), and on macOS so are
+    // those that differ only in Unicode form ("Café" typed in Finder is NFD): never remove that
     if (
-      itemFilePath(vaultPath, old).toLowerCase() ===
-      itemFilePath(vaultPath, updated).toLowerCase()
+      nameKey(itemFilePath(vaultPath, old)) ===
+      nameKey(itemFilePath(vaultPath, updated))
     )
       return;
     try {

@@ -5,8 +5,10 @@
 // an unreadable file or folder is skipped, and two files with one id give one note (the last file, at the place of the first).
 //   - It REJECTS (with a string, not an Error) when the root cannot be read or is not an allowed vault folder, so a missing folder never
 //     looks like an empty vault.
-//   - Order: depth first, each folder's entries sorted by lower-case name, then by name; `notes` and `folders` each keep it. A repeated
+//   - Order: depth first, each folder's entries sorted by lower-case NFC name, then by name; `notes` and `folders` each keep it. A repeated
 //     id resolves by it; nothing else may depend on it.
+//   - Names keep the spelling the disk gives (a folder made in Finder is NFD, and its id is too, so its path still opens), but are
+//     COMPARED NFC-normalised: a folder's rank in .folder-order.json is found under any NFC-equal key (its own spelling first).
 //   - `notes[i].path` is relative to the vault with "/" (the file's own name, not necessarily `slug-id.md`). `folderId` is the folder
 //     the file sits in, or the frontmatter's for a root note (which may name a folder that does not exist).
 //   - `createdAt`/`updatedAt` are null when the file has no such line; `order` and `extra` are there only when the file has them.

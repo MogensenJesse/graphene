@@ -41,6 +41,16 @@
       "body": "The mark is ignored.\n"
     },
     {
+      "id": "n37",
+      "title": "Caf\u00e9",
+      "folderId": "Cafe\u0301",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-02T00:00:00.000Z",
+      "kind": "note",
+      "path": "Cafe\u0301/cafe-n37.md",
+      "body": "A folder made in Finder has an NFD name; the order file and this note spell it NFC.\n"
+    },
+    {
       "id": "n26",
       "title": "Indented fence",
       "folderId": null,
@@ -370,6 +380,12 @@
     }
   ],
   "folders": [
+    {
+      "id": "Cafe\u0301",
+      "name": "Cafe\u0301",
+      "parentId": null,
+      "order": 3
+    },
     {
       "id": "empty",
       "name": "empty",

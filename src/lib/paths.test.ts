@@ -5,6 +5,7 @@ import {
   extOf,
   fileName,
   joinPath,
+  nameKey,
   nativePath,
   relativePath,
 } from "./paths";
@@ -43,4 +44,21 @@ test("nativePath gives a Windows path its backslashes back and leaves other path
     nativePath(joinPath(`D:${BACK}notes`, "Work")),
     `D:${BACK}notes${BACK}Work`,
   );
+});
+
+test("nameKey: one key for names the file system treats as one (case, and NFC against NFD)", () => {
+  const nfc = "Café"; // as Windows or Graphene writes it
+  const nfd = nfc.normalize("NFD"); // as Finder does
+  assert.notEqual(nfc, nfd);
+  assert.equal(nameKey(nfd), nameKey(nfc));
+  assert.equal(nameKey(nfd), nameKey(nfc.toUpperCase()));
+  // whole paths work the same, and a name that is truly another stays another
+  assert.equal(
+    nameKey(`/v/${nfd}/a.md`),
+    nameKey(`/v/${nfc.toUpperCase()}/a.md`),
+  );
+  assert.notEqual(nameKey("Cafe"), nameKey(nfc));
+  assert.notEqual(nameKey(`${nfc}s`), nameKey(nfc));
+  // plain names are the lower case they always were
+  assert.equal(nameKey("Mixed Case"), "mixed case");
 });

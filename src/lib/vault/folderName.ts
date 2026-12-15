@@ -1,6 +1,7 @@
 // What a folder may be called. A folder is a real directory, so the name must work on Windows, and the
 // scan skips dot folders (the folder and its notes would vanish on the next rescan).
 import type { Folder } from "../../types";
+import { nameKey } from "../paths";
 import { isReservedFolderName } from "./attachments";
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this rejects
@@ -51,8 +52,9 @@ export function validateFolderName(
     return `"${name}" is a reserved name on Windows. Pick another one.`;
   if (isReservedFolderName(name, parentId))
     return `"${name.trim()}" is where Graphene keeps pasted pictures. Pick another name.`;
-  const lower = name.toLowerCase();
-  if (siblings.some((s) => s !== ownCurrentName && s.toLowerCase() === lower))
+  // Case and Unicode form do not tell two folders apart (Windows and macOS ignore case, macOS the NFC/NFD difference too)
+  const key = nameKey(name);
+  if (siblings.some((s) => s !== ownCurrentName && nameKey(s) === key))
     return `A folder named "${name}" already exists here.`;
   return null;
 }

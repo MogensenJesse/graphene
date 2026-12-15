@@ -28,6 +28,14 @@ export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export const dirOf = (path: string): string | null =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : null;
 
+/**
+ * What two file or folder names (or whole paths) are compared by when the question is "is this the same file, or is the name taken":
+ * lower case, because Windows and macOS ignore case, and NFC, because APFS ignores the NFC/NFD difference (a name typed in Finder
+ * is NFD, the same name made on Windows or by Graphene is NFC). Only for comparing: never write, store or show a key as a name.
+ */
+export const nameKey = (name: string): string =>
+  name.normalize("NFC").toLowerCase();
+
 /** The lower-case extension of a file name without its dot, or "" when it has none. */
 export function extOf(name: string): string {
   const dot = name.lastIndexOf(".");

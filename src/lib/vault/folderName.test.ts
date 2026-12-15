@@ -61,6 +61,19 @@ test("a folder may take a new casing of its own name, but not another folder's n
   assert.ok(ok("work", ["Notes", "Work"], "Notes"));
 });
 
+test("a sibling that differs only in Unicode form is a duplicate (APFS: Finder makes Café NFD, this app NFC)", () => {
+  const nfc = "Café";
+  const nfd = nfc.normalize("NFD");
+  assert.notEqual(nfc, nfd);
+  assert.ok(ok(nfc, [nfd, "Work"]));
+  assert.ok(ok(nfd, [nfc]));
+  assert.ok(ok(nfc.toUpperCase(), [nfd]));
+  assert.equal(ok("Cafe", [nfd]), null);
+  // a folder may be given the other form of its own name, but not that of another folder
+  assert.equal(ok(nfc, [nfd, "Work"], nfd), null);
+  assert.ok(ok(nfc, [nfd, "Work"], "Work"));
+});
+
 test("namesUnder lists the names that share a parent", () => {
   const f = (id: string, name: string, parentId: string | null): Folder => ({
     id,

@@ -11,7 +11,7 @@
 
 use serde::Serialize;
 use serde_json::{Number, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -19,6 +19,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::UNIX_EPOCH;
 use tauri_plugin_fs::FsExt;
+use unicode_normalization::UnicodeNormalization;
 
 const ATTACH_DIR: &str = "attachments";
 const TRASH_DIR: &str = ".trash";
@@ -128,7 +129,7 @@ pub async fn read_notes(
 /// rules are `scan_vault`'s for this one folder, except that only `.md` files directly in `.trash` count (no deleted folders, loose files
 /// or links), `folder_id` is the folder the note was in when it was trashed (its frontmatter: its path says `.trash`), and `path` is
 /// `.trash/<name>`. A vault with no `.trash` has an empty trash; an unreadable vault or trash folder is an error. Order: by lower-case
-/// name (then by name).
+/// NFC name (then by name).
 #[tauri::command]
 pub async fn scan_trash(app: tauri::AppHandle, path: String) -> Result<Vec<ScannedNote>, String> {
     scan_allowed(app, path, scan_trash_dir).await
@@ -219,6 +220,17 @@ impl Entry {
     }
 }
 
+/// A name in NFC. APFS ignores the NFC/NFD difference, so a folder typed in Finder (NFD) and the same name made on Windows or by
+/// Graphene (NFC) are one folder there: names are compared this way (`nameKey` in src/lib/paths.ts), never stored this way.
+fn nfc(name: &str) -> String {
+    name.nfc().collect()
+}
+
+/// What names are sorted by: NFC, then lower case, so an NFD name sorts where its NFC spelling does.
+fn name_key(name: &str) -> String {
+    nfc(name).to_lowercase()
+}
+
 fn ends_with_md(name: &str) -> bool {
     name.len() >= 3 && name.as_bytes()[name.len() - 3..].eq_ignore_ascii_case(b".md")
 }
@@ -252,7 +264,7 @@ fn list_dir(dir: &Path, root: bool) -> io::Result<Vec<Entry>> {
             entries.push(Entry::Note(name));
         }
     }
-    entries.sort_by_cached_key(|entry| (entry.name().to_lowercase(), entry.name().to_string()));
+    entries.sort_by_cached_key(|entry| (name_key(entry.name()), entry.name().to_string()));
     Ok(entries)
 }
 
@@ -362,7 +374,11 @@ pub fn scan_with(vault: &Path, chunk: usize) -> Result<ScanResult, String> {
         );
     }
 
+    // A rank is found under the folder's own spelling first, then under any spelling that is NFC-equal (the order file may have been
+    // written on Windows or by Graphene, the folder made in Finder); case still counts, as it always did
     let ranks = folder_ranks(vault);
+    let ranks_nfc: HashMap<String, &Number> =
+        ranks.iter().map(|(id, rank)| (nfc(id), rank)).collect();
     let folders = folder_ids
         .into_iter()
         .map(|id| {
@@ -371,7 +387,10 @@ pub fn scan_with(vault: &Path, chunk: usize) -> Result<ScanResult, String> {
                 None => (id.clone(), None),
             };
             ScannedFolder {
-                order: ranks.get(&id).cloned(),
+                order: ranks
+                    .get(&id)
+                    .or_else(|| ranks_nfc.get(&nfc(&id)).copied())
+                    .cloned(),
                 id,
                 name,
                 parent_id,
@@ -438,7 +457,7 @@ pub fn scan_trash_with(vault: &Path, chunk: usize) -> Result<Vec<ScannedNote>, S
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter(|name| ends_with_md(name))
         .collect();
-    names.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
+    names.sort_by_cached_key(|name| (name_key(name), name.clone()));
     let heads = par_map(&names, |name| {
         scan_file(&dir.join(name), chunk).ok().flatten()
     });
@@ -474,10 +493,11 @@ fn trash_count(vault: &Path) -> usize {
 }
 
 /// `loadFolderOrder`: the numbers of the top-level object of `.folder-order.json`; a missing or unreadable file is no order at all.
+/// Sorted by key, so which of two NFC-equal keys the scan falls back on does not depend on a hash.
 /// ponytail: a file that is a JSON array counts as no order here, while the app would read its indices as folder ids.
-fn folder_ranks(vault: &Path) -> HashMap<String, Number> {
+fn folder_ranks(vault: &Path) -> BTreeMap<String, Number> {
     let Ok(bytes) = fs::read(vault.join(FOLDER_ORDER_FILE)) else {
-        return HashMap::new();
+        return BTreeMap::new();
     };
     let text = String::from_utf8_lossy(&bytes);
     match serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)) {
@@ -488,7 +508,7 @@ fn folder_ranks(vault: &Path) -> HashMap<String, Number> {
                 _ => None,
             })
             .collect(),
-        _ => HashMap::new(),
+        _ => BTreeMap::new(),
     }
 }
 
