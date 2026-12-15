@@ -5,7 +5,11 @@
 # app's own output are kept as an artifact, and so is the generated project when "keep_project" is ticked (to look at or commit).
 name: iOS check
 
+# A workflow that exists only on a branch cannot be started by hand (GitHub lists only what is on main), so a push to next-minor starts it
+# too. Remove that trigger when the iOS build is settled.
 on:
+  push:
+    branches: [next-minor]
   workflow_dispatch:
     inputs:
       keep_project:

@@ -5,8 +5,12 @@
 # `xattr -dr com.apple.quarantine Graphene.app` on what you unzipped.
 name: macOS check
 
+# A workflow that exists only on a branch cannot be started by hand (GitHub lists only what is on main), so a push to next-minor starts it
+# too. Remove that trigger when the Mac build is settled.
 on:
   workflow_dispatch:
+  push:
+    branches: [next-minor]
 
 permissions:
   contents: read
