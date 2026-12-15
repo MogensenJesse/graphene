@@ -54,7 +54,7 @@ jobs:
           ls src-tauri/gen/apple
 
       - name: Keep the Xcode project
-        if: ${{ inputs.keep_project }}
+        if: ${{ inputs.keep_project || github.event_name == 'push' }}
         uses: actions/upload-artifact@v4
         with:
           name: graphene-ios-project
