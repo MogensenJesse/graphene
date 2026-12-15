@@ -125,8 +125,12 @@ test("a list is coloured and uncoloured", () =>
 
 test("tasks named go first in their list; the same call again changes nothing", () =>
   withVault(async (vault) => {
+    // "Newest first" goes by the millisecond of creation: on a fast machine three adds in a row would share one and tie
+    const apart = () => new Promise((resolve) => setTimeout(resolve, 5));
     const a = await addTaskTo(vault, { title: "a" });
+    await apart();
     const b = await addTaskTo(vault, { title: "b" });
+    await apart();
     const c = await addTaskTo(vault, { title: "c" });
     assert.deepEqual(await titles(vault), ["c", "b", "a"]); // newest first until someone orders them
 

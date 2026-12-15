@@ -233,12 +233,14 @@ fn read_notes_answers_each_path_on_its_own_and_reads_only_md_files() {
     );
     for (read, why) in got[1..]
         .iter()
-        .zip(["not a .md file", "outside", "cannot find"])
+        // the system's own words for a missing file: Windows says "cannot find", macOS and Linux "no such file"
+        .zip(["not a .md file", "outside", "cannot find|no such file"])
     {
         let NoteRead::Error { error } = read else {
             panic!("{read:?} should be an error")
         };
-        assert!(error.to_lowercase().contains(why), "{error}");
+        let error = error.to_lowercase();
+        assert!(why.split('|').any(|w| error.contains(w)), "{error}");
     }
     assert_eq!(read_notes_with(&[], |_| true), []);
 }
