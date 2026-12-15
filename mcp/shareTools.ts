@@ -65,6 +65,7 @@ export async function sharedPlaces(vault: string) {
   return {
     folders: all.filter(isFolderShare).map((r) => r.root),
     lists: all.flatMap((r) => (r.list === undefined ? [] : [r.list])),
+    notes: all.flatMap((r) => (r.note === undefined ? [] : [r.note])),
   };
 }
 

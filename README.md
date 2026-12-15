@@ -117,9 +117,14 @@ What an assistant may do with your notes is set in its own permissions.
 | `create_task_group` | A new empty group of lists |
 | `rename_task_group` | Rename a group; its lists stay in it |
 | `update_task_list` | Rename a list, colour it, or move it into a group or out of one |
+| `delete_note` | Move a note to Graphene's Trash, where you can restore it (not a note other people share) |
+| `delete_folder` | Remove an empty folder (not one other people share) |
+| `delete_task` | Delete one task for good (not in a list other people share) |
+| `delete_task_list` | Delete a list that has no task in it (not the default list, not a shared one) |
+| `delete_task_group` | Delete a group of lists; its lists stay |
 | `set_order` | Put notes, folders, tasks, lists or groups first in their order; the others follow as they were (shown when the list is set to Order by hand) |
 
-- It never deletes a note, a task, a list or a folder; the only thing it can take away is a step of a task. It cannot start, change or end a share (that needs your signed-in account, and invites other people): `list_shares` only reads. The tools that only read are marked read-only, so assistants can treat them differently from the ones that write
+- What it can delete, it deletes carefully: a note goes to your Trash (restore it there), a task is gone for good, a list or a folder only when it is empty, a group leaves its lists, and nothing that other people share (that is for you to delete in Graphene). It cannot start, change or end a share (that needs your signed-in account, and invites other people): `list_shares` only reads. The tools that only read are marked read-only, so assistants can treat them differently from the ones that write
 - It can use all your vaults. A vault is shared unless you switch off **Share with AI assistants** for it in Settings > Vaults. Every tool takes an optional `vault` name (from `list_vaults`): reading defaults to the vault open in Graphene, and with more than one vault shared, an assistant has to name the vault it writes to. Changes you make in Graphene apply without restarting the assistant
 - `--vault <folder>` (or `GRAPHENE_VAULT`, or the folder in the Claude extension) limits it to that one folder
 - If a note is open in Graphene with unsaved typing and an assistant changes it, Graphene keeps your typing and asks whether to keep it or load the assistant's version. An assistant never writes over a note or task file that changed while it worked: it reads it again once, and says so when that fails

@@ -356,6 +356,11 @@ test("the server lists its tools and answers a call", () =>
         "create_task_group",
         "rename_task_group",
         "update_task_list",
+        "delete_note",
+        "delete_folder",
+        "delete_task",
+        "delete_task_list",
+        "delete_task_group",
         "set_order",
       ],
     );

@@ -157,6 +157,11 @@ test("with several vaults open to assistants, a write has to name one", () =>
       ["create_folder", { path: "X" }],
       ["rename_folder", { path: "x", name: "Y" }],
       ["move_note", { id: "h1", folder: "X" }],
+      ["delete_note", { id: "h1" }],
+      ["delete_folder", { path: "X" }],
+      ["delete_task", { id: "x" }],
+      ["delete_task_list", { list: "x" }],
+      ["delete_task_group", { group: "x" }],
     ] as const) {
       const answer = await call(client, name, args);
       assert.match(answer.error ?? "", /Several vaults are open to you/, name);

@@ -1,6 +1,6 @@
 // What the MCP server can do with a vault. Plain async functions, so the tests (and anything else) can call them without
 // the protocol. Note format, kinds and search all come from the app's own pure modules in src/lib.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nanoid } from "nanoid";
 import { dirOf, fileName, joinPath } from "../src/lib/paths";
@@ -224,6 +224,67 @@ export async function moveNote(
     await renameFile(path, target);
   }
   return summary(moved);
+}
+
+// ── Delete ────────────────────────────────────────────────────────────────────
+// What an assistant may take away is what the user can get back or loses nothing by: a note goes to the trash (Graphene's Trash view
+// restores it), a folder only when it is empty. Whatever other people share is for the user to delete in Graphene.
+
+const TRASH = ".trash"; // where the app keeps trashed notes (lib/vault/trash.ts)
+
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  );
+
+/** Takes a note into the vault's trash, as the app's Delete does: the file keeps its name, and a clash keeps both. */
+export async function deleteNote(vault: string, { id }: { id: string }) {
+  const { item, path } = await findNote(vault, id);
+  const shared = await sharedPlaces(vault);
+  if (
+    (item.folderId !== null && insideShare(item.folderId, shared.folders)) ||
+    shared.notes.includes(item.id)
+  )
+    throw new Error(
+      `"${item.title || "Untitled"}" is shared with other people: delete it in Graphene.`,
+    );
+  const dir = joinPath(vault, TRASH);
+  await mkdir(dir, { recursive: true });
+  let to = joinPath(dir, fileName(path));
+  if (await exists(to)) to = joinPath(dir, `${Date.now()}-${fileName(path)}`);
+  await renameFile(path, to);
+  return { ...summary(item), trashed: true };
+}
+
+/** Removes an empty folder: no note in it, no folder inside it. Not one that other people share. */
+export async function deleteFolder(vault: string, { path }: { path: string }) {
+  const given = folderPath(path);
+  const { notes, folders } = await scanVault(vault);
+  const folder = folders.find((f) => given !== null && sameName(f, given));
+  if (!given || !folder)
+    throw new Error(`There is no folder "${path}". Use list_folders.`);
+  if (insideShare(folder, (await sharedPlaces(vault)).folders))
+    throw new Error(
+      `"${folder}" is shared with other people: delete it in Graphene.`,
+    );
+  const inside = (p: string | null) =>
+    p !== null &&
+    (sameName(p, folder) ||
+      p.toLowerCase().startsWith(`${folder.toLowerCase()}/`));
+  const held = notes.filter((n) => inside(n.item.folderId)).length;
+  if (held > 0)
+    throw new Error(
+      `"${folder}" still holds ${held} note${held === 1 ? "" : "s"}. Move them with move_note, or delete them with delete_note, first.`,
+    );
+  if (folders.some((f) => f !== folder && inside(f)))
+    throw new Error(`"${folder}" has folders inside it: delete those first.`);
+  try {
+    await rmdir(joinPath(vault, folder)); // fails, as it should, on anything left in it
+  } catch {
+    throw new Error(`"${folder}" has something in it that is not a note.`);
+  }
+  return { deleted: folder };
 }
 
 export async function appendToNote(

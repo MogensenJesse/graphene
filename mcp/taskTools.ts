@@ -1,12 +1,13 @@
 // What the MCP server can do with a vault's to-do lists. Plain async functions like noteTools.ts; the rules for lists,
 // tasks and their files are the app's own (src/lib/tasks/taskStore.ts, src/lib/tasks/taskFiles.ts), so both sides agree.
-// No tool deletes a task, a list or a group: an assistant can add, tick, rename, colour and order them and sort lists into groups, and take
-// a step off a task, and that is all it can remove.
+// What an assistant may delete: a task (one at a time), a list only when it is empty, a group (its lists stay). Nothing that other people
+// share: that is for the user to delete in Graphene.
 import { nanoid } from "nanoid";
 import { searchTasks } from "../src/lib/search";
 import {
   changeIndex,
   changeTasks,
+  dropTasks,
   readAll,
   readIndex,
 } from "../src/lib/tasks/taskFiles";
@@ -23,6 +24,8 @@ import {
   makeTask,
   openCount,
   orderedLists,
+  removeGroup,
+  removeList,
   removeStep,
   removeTask,
   renameGroup,
@@ -424,6 +427,53 @@ export async function updateTaskList(
     group: after.groups.find((g) => g.id === saved.groupId)?.name ?? null,
     color: saved.color ?? null,
   };
+}
+
+// ── Delete ────────────────────────────────────────────────────────────────────
+
+const sharedWithOthers = (what: string) =>
+  new Error(`${what} is shared with other people: delete it in Graphene.`);
+
+/** Removes one task, with its steps. It is gone for good: the app's undo is only for what the user deletes there. */
+export async function deleteTaskIn(vault: string, { id }: { id: string }) {
+  const found = await findTask(vault, id);
+  if ((await sharedPlaces(vault)).lists.includes(found.list.id))
+    throw sharedWithOthers(`The list "${found.list.name}"`);
+  await changeTasks(fs, vault, found.list.id, (t) => removeTask(t, id));
+  return { deleted: found.task.title, list: found.list.name };
+}
+
+/** Removes a list that has no task in it (ticked ones count). Not the default list. */
+export async function deleteTaskList(
+  vault: string,
+  { list }: { list: string },
+) {
+  const { index, tasks } = await readAll(fs, vault);
+  const target = pickList(index, list);
+  if (target.id === DEFAULT_LIST_ID)
+    throw new Error("The default list cannot be deleted.");
+  if ((await sharedPlaces(vault)).lists.includes(target.id))
+    throw sharedWithOthers(`The list "${target.name}"`);
+  const held = tasks[target.id]?.length ?? 0;
+  if (held > 0)
+    throw new Error(
+      `The list "${target.name}" still has ${held} task${held === 1 ? "" : "s"}. Move them with update_task, or delete them with delete_task, first.`,
+    );
+  await changeIndex(fs, vault, (i) => removeList(i, target.id));
+  await dropTasks(fs, vault, target.id);
+  return { deleted: target.name };
+}
+
+/** Removes a group. Its lists stay, outside any group. */
+export async function deleteTaskGroup(
+  vault: string,
+  { group }: { group: string },
+) {
+  const index = await readIndex(fs, vault);
+  const target = pickGroup(index, group);
+  const kept = index.lists.filter((l) => l.groupId === target.id).length;
+  await changeIndex(fs, vault, (i) => removeGroup(i, target.id));
+  return { deleted: target.name, lists_kept: kept };
 }
 
 // ── Order ──────────────────────────────────────────────────
