@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.4.0
+
 ### New
 - **Mac app:** Graphene runs on macOS 13 or newer (a universal `.dmg` on the release page): the native window with its traffic lights, Command shortcuts and **Show in Finder**. It is not signed with an Apple ID yet, so open it once with **Open Anyway** (see the README)
 
