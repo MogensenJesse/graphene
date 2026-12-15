@@ -58,6 +58,24 @@ fn show_window_if_still_hidden(app: tauri::AppHandle) {
     });
 }
 
+/// iOS: the web view's scroll view adds the safe-area insets itself, which shrinks the page to
+/// 763 of 844 points and leaves a white band under it. The page already pads with env(safe-area-inset-*),
+/// so the scroll view is told to add nothing.
+#[cfg(target_os = "ios")]
+fn fill_screen(app: &tauri::App) {
+    use objc2::{msg_send, runtime::AnyObject};
+    let Some(window) = app.get_webview_window("main") else {
+        eprintln!("no main window to fill the screen");
+        return;
+    };
+    let _ = window.with_webview(|webview| unsafe {
+        let web: *mut AnyObject = webview.inner().cast();
+        let scroll: *mut AnyObject = msg_send![web, scrollView];
+        // UIScrollViewContentInsetAdjustmentNever
+        let () = msg_send![scroll, setContentInsetAdjustmentBehavior: 2isize];
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
@@ -121,6 +139,8 @@ pub fn run() {
             }
             crash_log::start_run(app.handle());
             allow_vault_folders(app);
+            #[cfg(target_os = "ios")]
+            fill_screen(app);
             if let Err(err) = session_store::init() {
                 eprintln!("no credential store, the session stays in memory: {err}");
             }

@@ -49,6 +49,8 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["protected"] }
+# For the one UIScrollView setting in lib.rs (already in the tree through tauri and wry)
+objc2 = "0.6"
 
 [dev-dependencies]
 # tauri::test (a mock app) lets a test run the real fs scope against the vault_scan path check
