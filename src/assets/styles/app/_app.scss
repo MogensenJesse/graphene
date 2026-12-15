@@ -200,12 +200,15 @@ html:is([data-platform='android'], [data-platform='ios']) {
   }
 }
 
-// A Mac has its own window buttons at the left; the brand (ui/WindowBrand) takes the place of the Windows buttons at the right, in the
-// same notch, as wide as the brand and the room around it. (Where the browser has no clip-path shape(), before Safari 18.4, the panel
-// is not cut: the brand floats on its surface and the header bars keep clear of it all the same.)
+// A Mac has its own window buttons at the left, so the main panel is not cut for them. The brand (ui/WindowBrand) stands at the right end of
+// the header bars instead, level with their toolbar; the bars keep clear of it through --notch-w, as they do of the Windows buttons.
 html[data-platform='macos'] {
   --brand-w: 90px;
-  --notch-w: calc(var(--brand-w) + 22px);
+  --notch-w: calc(var(--brand-w) + 24px);
+
+  .app__main {
+    clip-path: none;
+  }
 }
 
 // A Mac draws its window buttons (the traffic lights; tauri.macos.conf.json: titleBarStyle Overlay, trafficLightPosition) over the top

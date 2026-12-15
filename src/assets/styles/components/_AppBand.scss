@@ -47,10 +47,12 @@
   z-index: v.z('chrome');
 }
 
-// A Mac's brand takes the buttons' place (ui/WindowBrand): the notch is as wide as it (--brand-w, see _app), and it ends 8px short
-// of the panel's right edge, the text not being a button
+// A Mac's brand (ui/WindowBrand) stands at the right end of the header bars, level with their toolbar: as tall as a bar, 10px down (the
+// window's frame), 12px in from the panel's right edge. The bars keep clear of it (--brand-w and --notch-w, see _app).
 .app > .win-brand {
-  right: calc(var(--space-5) + 8px);
+  top: var(--space-5);
+  height: var(--bar-height);
+  right: calc(var(--space-5) + 12px);
   width: var(--brand-w);
   justify-content: flex-end;
   white-space: nowrap;
