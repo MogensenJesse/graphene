@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useCodeWrap } from "../../hooks/useCodeWrap";
 import { type CodeWrap, setCodeWrap } from "../../lib/markdown/codeWrap";
-import { IS_ANDROID } from "../../lib/platform";
+import { IS_MOBILE } from "../../lib/platform";
 import {
   FONT_CHOICES,
   type FontKind,
@@ -40,8 +40,8 @@ const WRAP_OPTIONS: { value: CodeWrap; label: string }[] = [
 
 // Android has no list of installed fonts to pick from (the system's font folders are not read there), so it has no Custom choice
 const CHOICES: typeof FONT_CHOICES = {
-  note: FONT_CHOICES.note.filter((c) => !(IS_ANDROID && c.value === "custom")),
-  code: FONT_CHOICES.code.filter((c) => !(IS_ANDROID && c.value === "custom")),
+  note: FONT_CHOICES.note.filter((c) => !(IS_MOBILE && c.value === "custom")),
+  code: FONT_CHOICES.code.filter((c) => !(IS_MOBILE && c.value === "custom")),
 };
 
 interface FontFieldProps {

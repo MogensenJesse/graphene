@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { joinPath } from "../../lib/paths";
-import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
+import { IS_MOBILE, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { getSession, subscribeSession } from "../../lib/sync/account";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { pairedScope, remoteVaults } from "../../lib/sync/service";
@@ -22,7 +22,7 @@ type Way = "create" | "open" | "account";
 
 const WAYS: { value: Way; label: string }[] = [
   { value: "create", label: "New vault" },
-  ...(IS_ANDROID ? [] : [{ value: "open" as const, label: "Open a folder" }]),
+  ...(IS_MOBILE ? [] : [{ value: "open" as const, label: "Open a folder" }]),
   { value: "account", label: "From your account" },
 ];
 
@@ -83,8 +83,8 @@ function AddVaultDialog({
     else setMessage(result.message);
   };
 
-  const nameProblem = newVaultNameProblem(name, vaults.vaults, !IS_ANDROID);
-  const canCreate = !nameProblem && (IS_ANDROID || location !== null);
+  const nameProblem = newVaultNameProblem(name, vaults.vaults, !IS_MOBILE);
+  const canCreate = !nameProblem && (IS_MOBILE || location !== null);
   const create = () => {
     if (canCreate) void run(() => createVault(vaults, name, location));
   };
@@ -139,7 +139,7 @@ function AddVaultDialog({
             {name.trim() !== "" && nameProblem && (
               <p className="settings__error">{nameProblem}</p>
             )}
-            {IS_ANDROID ? (
+            {IS_MOBILE ? (
               <p className="settings__muted">{PRIVATE_VAULT_NOTICE}</p>
             ) : (
               <>
@@ -194,7 +194,7 @@ function AddVaultDialog({
                         void run(() => downloadVault(vaults, remote))
                       }
                     >
-                      {IS_ANDROID ? "Download" : "Download into a folder…"}
+                      {IS_MOBILE ? "Download" : "Download into a folder…"}
                     </Button>
                   </div>
                 </li>

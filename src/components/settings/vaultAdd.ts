@@ -2,7 +2,7 @@
 import { exists, mkdir, readDir } from "@tauri-apps/plugin-fs";
 import type { Vaults } from "../../hooks/useVaults";
 import { joinPath } from "../../lib/paths";
-import { IS_ANDROID } from "../../lib/platform";
+import { IS_MOBILE } from "../../lib/platform";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { expectDownload } from "../../lib/sync/service";
 import { pickVaultPath } from "../../lib/vault/vault";
@@ -41,7 +41,7 @@ export async function createVault(
 ): Promise<AddResult> {
   const clean = name.trim();
   try {
-    if (IS_ANDROID) {
+    if (IS_MOBILE) {
       const result = await vaults.create(clean);
       if (result === "created") return done;
       if (result === "taken")
@@ -89,7 +89,7 @@ export async function downloadVault(
   remote: ScopeInfo,
 ): Promise<AddResult> {
   try {
-    if (IS_ANDROID) {
+    if (IS_MOBILE) {
       // Two vaults can have the same name on the server, and this device may have one of that name: the new vault gets a number
       const result = await vaults.create(
         uniqueName(remote.name, vaults.vaults),

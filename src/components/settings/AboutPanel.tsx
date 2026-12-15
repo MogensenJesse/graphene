@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Updater } from "../../hooks/useUpdater";
 import { crashLogPath } from "../../lib/crashLog";
 import { openLink } from "../../lib/openLink";
-import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
+import { IS_MOBILE, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { RELEASES_PAGE } from "../../lib/releaseNotes";
 import Button from "../ui/Button";
 
@@ -20,7 +20,7 @@ function AboutPanel({ updater, onShowUpdate }: AboutPanelProps) {
   // Only when something was logged, and only where there is an Explorer to show it in
   const [logPath, setLogPath] = useState<string | null>(null);
   useEffect(() => {
-    if (IS_ANDROID) return;
+    if (IS_MOBILE) return;
     crashLogPath().then(setLogPath).catch(console.error);
   }, []);
   const result =
@@ -49,15 +49,15 @@ function AboutPanel({ updater, onShowUpdate }: AboutPanelProps) {
           <span className="settings__value">{version ?? "Unknown"}</span>
         </section>
 
-        {IS_ANDROID && (
+        {IS_MOBILE && (
           <section className="settings__field">
             <h3 className="settings__label">Your notes</h3>
             <p className="settings__muted">{PRIVATE_VAULT_NOTICE}</p>
           </section>
         )}
 
-        {/* Android has no updater: a new APK is installed over the old one */}
-        {!IS_ANDROID && (
+        {/* A phone has no updater (Android: a new APK is installed over the old one) */}
+        {!IS_MOBILE && (
           <section className="settings__field">
             <h3 className="settings__label">Updates</h3>
             <Button

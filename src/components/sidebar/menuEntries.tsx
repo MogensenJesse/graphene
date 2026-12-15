@@ -1,6 +1,6 @@
 // Entries that more than one menu has, so each is written once.
 import type { ReactNode } from "react";
-import { IS_ANDROID } from "../../lib/platform";
+import { IS_MOBILE } from "../../lib/platform";
 import { COLOR_KEYS, type ColorKey } from "../../lib/tasks/taskStore";
 import { flattenFolders } from "../../lib/utils";
 import type { Folder } from "../../types";
@@ -141,13 +141,13 @@ export function colorEntry(
   };
 }
 
-/** Show in Explorer and Copy path. Android keeps its notes in the app's own storage, which no file manager shows: no entries there. */
+/** Show in Explorer and Copy path. A phone keeps its notes in the app's own storage, which no file manager shows: no entries there. */
 export function revealEntries(
   onReveal: () => void,
   onCopyPath: () => void,
   disabled = false,
 ): MenuEntry[] {
-  if (IS_ANDROID) return [];
+  if (IS_MOBILE) return [];
   return [
     {
       label: "Show in Explorer",

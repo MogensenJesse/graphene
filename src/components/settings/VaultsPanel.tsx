@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Vaults } from "../../hooks/useVaults";
-import { IS_ANDROID, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
+import { IS_MOBILE, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { exportVault } from "../../lib/vault/vaultExport";
 import type { VaultEntry } from "../../lib/vault/vaultList";
 import AddVaultDialog from "../dialogs/AddVaultDialog";
@@ -28,7 +28,7 @@ interface VaultsPanelProps {
 }
 
 // Add (the Add a vault dialog), open, rename, order, export and remove vaults, choose which ones AI assistants may use and which ones sync.
-// On Android the vaults are folders the app keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a
+// On a phone (Android, iOS) the vaults are folders the app keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a
 // name, and deleting one deletes its notes, so its Delete offers a zip of them first.
 function VaultsPanel({
   vaults,
@@ -88,7 +88,7 @@ function VaultsPanel({
   return (
     <>
       <p className="settings__text">
-        {IS_ANDROID
+        {IS_MOBILE
           ? `A vault is a separate set of notes. Switch between them from the top of the list. ${PRIVATE_VAULT_NOTICE}`
           : "A vault is a folder of notes. Switch between them from the top of the sidebar. Vaults cannot overlap: a folder may not be inside another vault."}
       </p>
@@ -136,10 +136,10 @@ function VaultsPanel({
                     </Tooltip>
                   </>
                 )}
-                {current && (!IS_ANDROID || vaults.vaults.length > 1) && (
+                {current && (!IS_MOBILE || vaults.vaults.length > 1) && (
                   <span className="settings__tag">Open</span>
                 )}
-                {!IS_ANDROID && (
+                {!IS_MOBILE && (
                   <span className="settings__vault-order">
                     <Tooltip label="Move up">
                       <IconButton
@@ -165,7 +165,7 @@ function VaultsPanel({
                 )}
               </div>
 
-              {!IS_ANDROID && (
+              {!IS_MOBILE && (
                 <p className="settings__vault-path">{vault.path}</p>
               )}
               {missing && (
@@ -184,14 +184,14 @@ function VaultsPanel({
               {removing === vault.path ? (
                 <ConfirmBar
                   question={
-                    IS_ANDROID
+                    IS_MOBILE
                       ? `Delete "${vault.name}" and every note in it? This cannot be undone.`
                       : `Remove "${vault.name}" from Graphene? The folder and its notes stay on your computer.`
                   }
-                  confirmLabel={IS_ANDROID ? "Delete" : "Remove"}
+                  confirmLabel={IS_MOBILE ? "Delete" : "Remove"}
                   confirmDisabled={exporting === vault.path}
                   extra={
-                    IS_ANDROID && (
+                    IS_MOBILE && (
                       <Button
                         size="sm"
                         disabled={exporting !== null || missing}
@@ -206,7 +206,7 @@ function VaultsPanel({
                   onConfirm={() => {
                     setNotice(null);
                     setRemoving(null);
-                    if (IS_ANDROID) erase(vault);
+                    if (IS_MOBILE) erase(vault);
                     else vaults.remove(vault.path);
                   }}
                   onCancel={() => setRemoving(null)}
@@ -214,7 +214,7 @@ function VaultsPanel({
               ) : (
                 // On Android the last vault has no Delete (the app always has one), but it can be saved as a zip
                 <div className="settings__vault-foot">
-                  {!IS_ANDROID && (
+                  {!IS_MOBILE && (
                     // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
                     <label className="settings__check">
                       <Checkbox
@@ -246,7 +246,7 @@ function VaultsPanel({
                     >
                       {exporting === vault.path ? "Saving…" : "Save as zip"}
                     </Button>
-                    {(!IS_ANDROID || vaults.vaults.length > 1) && (
+                    {(!IS_MOBILE || vaults.vaults.length > 1) && (
                       <Button
                         size="sm"
                         variant="danger"
@@ -255,14 +255,14 @@ function VaultsPanel({
                           setRemoving(vault.path);
                         }}
                       >
-                        {IS_ANDROID ? "Delete" : "Remove"}
+                        {IS_MOBILE ? "Delete" : "Remove"}
                       </Button>
                     )}
                   </span>
                 </div>
               )}
               {removing !== vault.path &&
-                !IS_ANDROID &&
+                !IS_MOBILE &&
                 vault.assistantAccess && (
                   <p className="settings__muted">
                     AI assistants you have connected can read and change the

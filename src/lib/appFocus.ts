@@ -1,12 +1,12 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { IS_ANDROID } from "./platform";
+import { IS_MOBILE } from "./platform";
 
 /**
  * Calls `onFocus` each time the app comes back to the front: the window gets focus on a computer, the page becomes visible again
  * on Android (which has no window focus). Returns the function that stops listening.
  */
 export function onAppFocus(onFocus: () => void): () => void {
-  if (IS_ANDROID) {
+  if (IS_MOBILE) {
     const onVisible = () => {
       if (!document.hidden) onFocus();
     };

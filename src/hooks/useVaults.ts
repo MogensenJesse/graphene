@@ -2,7 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { perfMark } from "../lib/perf";
-import { IS_ANDROID } from "../lib/platform";
+import { IS_MOBILE } from "../lib/platform";
 import { startVault } from "../lib/vault/startVault";
 import {
   deletePrivateVaultFolder,
@@ -131,7 +131,7 @@ export function useVaults(
     loadVaultConfig().then(
       async ({ config: read, corrupt: bad, missing: gone }) => {
         const loaded =
-          IS_ANDROID && !bad && read.vaults.length === 0
+          IS_MOBILE && !bad && read.vaults.length === 0
             ? await withPrivateVault(read)
             : read;
         if (cancelled) return;
@@ -147,7 +147,7 @@ export function useVaults(
         setReady(true);
         // Say in config.json which Graphene wrote it, so an MCP server from an older install can tell it is behind (mcp/server.ts). Not
         // after a fallback: that would save the vault opened instead as the open one, which only a change by the person does.
-        if (!bad && !fell && !IS_ANDROID)
+        if (!bad && !fell && !IS_MOBILE)
           getVersion().then((version) => {
             const now = configRef.current;
             if (cancelled || !version || now.extra.appVersion === version)

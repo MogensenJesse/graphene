@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import type { Updater } from "../../hooks/useUpdater";
 import type { Vaults } from "../../hooks/useVaults";
-import { IS_ANDROID } from "../../lib/platform";
+import { IS_MOBILE } from "../../lib/platform";
 import AboutPanel from "../settings/AboutPanel";
 import AccountPanel from "../settings/AccountPanel";
 import AppearancePanel from "../settings/AppearancePanel";
@@ -45,7 +45,7 @@ const ALL_SECTIONS: { value: SettingsTab; label: string; icon: ReactNode }[] = [
 
 // The assistants connect through a program on the computer (the MCP server), which Android cannot run
 const SECTIONS = ALL_SECTIONS.filter(
-  ({ value }) => !(IS_ANDROID && value === "assistants"),
+  ({ value }) => !(IS_MOBILE && value === "assistants"),
 );
 
 interface SettingsDialogProps {

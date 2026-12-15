@@ -142,8 +142,8 @@ body {
   );
 }
 
-// Android has no window buttons, so the main panel has no notch for them (platform.ts; main.tsx sets the attribute)
-html[data-platform='android'] {
+// A phone has no window buttons, so the main panel has no notch for them (platform.ts; main.tsx sets the attribute)
+html:is([data-platform='android'], [data-platform='ios']) {
   --notch-w: 0px;
   --notch-d: 0px;
 
