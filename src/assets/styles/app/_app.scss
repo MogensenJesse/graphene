@@ -147,9 +147,8 @@ html[data-platform='ios'] .app {
   height: var(--visual-height, 100%);
 }
 
-// A phone has no window buttons, and a Mac has its own at the left, so the main panel has no notch for them (platform.ts; main.tsx sets
-// the attribute)
-html:is([data-platform='android'], [data-platform='ios'], [data-platform='macos']) {
+// A phone has no window buttons, so the main panel has no notch for them (platform.ts; main.tsx sets the attribute)
+html:is([data-platform='android'], [data-platform='ios']) {
   --notch-w: 0px;
   --notch-d: 0px;
 
@@ -201,9 +200,17 @@ html:is([data-platform='android'], [data-platform='ios'], [data-platform='macos'
   }
 }
 
+// A Mac has its own window buttons at the left; the brand (ui/WindowBrand) takes the place of the Windows buttons at the right, in the
+// same notch, as wide as the brand and the room around it. (Where the browser has no clip-path shape(), before Safari 18.4, the panel
+// is not cut: the brand floats on its surface and the header bars keep clear of it all the same.)
+html[data-platform='macos'] {
+  --brand-w: 90px;
+  --notch-w: calc(var(--brand-w) + 22px);
+}
+
 // A Mac draws its window buttons (the traffic lights; tauri.macos.conf.json: titleBarStyle Overlay, trafficLightPosition) over the top
 // left corner of the page, which reach to 72px from the window's edge. Whatever sits in that corner starts 84px from it: the sidebar's
-// brand while the sidebar is open, else the toggle (the main panel's corner is then the window's: the sidebar is hidden, or floats).
+// header while the sidebar is open, else the toggle (the main panel's corner is then the window's: the sidebar is hidden, or floats).
 // Full screen has no traffic lights, and fullscreen.ts takes the room away with the attribute.
 html[data-platform='macos']:not([data-fullscreen]) {
   --lights-end: 84px;

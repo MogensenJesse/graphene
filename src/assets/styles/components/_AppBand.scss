@@ -38,10 +38,20 @@
 
 // In the app they float over the top right of .app: in the notch of the main panel (see .app__main), level with its right edge,
 // 10px from the top of the window.
-.app > .win-controls {
+.app > .win-controls,
+.app > .win-brand {
   position: absolute;
   top: 0;
   right: var(--space-5);
   height: var(--band-height);
   z-index: v.z('chrome');
+}
+
+// A Mac's brand takes the buttons' place (ui/WindowBrand): the notch is as wide as it (--brand-w, see _app), and it ends 8px short
+// of the panel's right edge, the text not being a button
+.app > .win-brand {
+  right: calc(var(--space-5) + 8px);
+  width: var(--brand-w);
+  justify-content: flex-end;
+  white-space: nowrap;
 }

@@ -1,6 +1,7 @@
 import { memo } from "react";
 import type { Vaults } from "../../hooks/useVaults";
 import { perfRender } from "../../lib/perf";
+import { IS_MAC } from "../../lib/platform";
 import { pointBelow } from "../../lib/ui/popoverBounds";
 import type { OpenSettings } from "../dialogs/SettingsDialog";
 import { useContextMenu } from "../ui/ContextMenuProvider";
@@ -23,7 +24,7 @@ interface SidebarHeaderProps {
   onOpenTrash: () => void;
 }
 
-// Brand on the left; on the right the "Update" pill (only while a new version exists) and the vault switcher. On a phone the brand is
+// Brand on the left (a Mac has it at the top right of the window instead: WindowBrand); on the right the "Update" pill (only while a new version exists) and the vault switcher. On a phone the brand is
 // a button: Trash (Notes only) and Settings are behind it, and with only Settings to offer (Tasks) it goes straight there. The sync
 // status is the line along the top of the window (SyncLine). The version number and the update check live in Settings > About. The
 // strip also drags the window.
@@ -76,10 +77,12 @@ function SidebarHeader({
           {hasMenu && <ChevronDownIcon size={12} />}
         </button>
       ) : (
-        <div className="sidebar__brand" data-tauri-drag-region>
-          <HexagonIcon size={14} />
-          <span>Graphene</span>
-        </div>
+        !IS_MAC && (
+          <div className="sidebar__brand" data-tauri-drag-region>
+            <HexagonIcon size={14} />
+            <span>Graphene</span>
+          </div>
+        )
       )}
       <div className="sidebar__header-end">
         {updateAvailable && (
