@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { clearHighlight, paintHighlight } from "../lib/highlights";
 import type { TaskFind } from "../lib/search";
 
 // Find in note (Ctrl+F). The read view paints its matches with the CSS Custom Highlight API, which
@@ -97,20 +98,16 @@ export function useDomFind(
   }, [rootRef, query, content]);
 
   useEffect(() => {
-    CSS.highlights.set("find", new Highlight(...ranges));
-    return () => {
-      CSS.highlights.delete("find");
-    };
+    paintHighlight("find", ...ranges);
+    return () => clearHighlight("find");
   }, [ranges]);
 
   useEffect(() => {
     const range = ranges[index];
     if (!range) return;
-    CSS.highlights.set("find-current", new Highlight(range));
+    paintHighlight("find-current", range);
     range.startContainer.parentElement?.scrollIntoView({ block: "nearest" });
-    return () => {
-      CSS.highlights.delete("find-current");
-    };
+    return () => clearHighlight("find-current");
   }, [ranges, index]);
 
   return { count: ranges.length, index, next, prev };
@@ -164,14 +161,14 @@ export function useSearchMark(
         return;
       }
       painted.add(mark);
-      CSS.highlights.set("search-hit", new Highlight(...ranges));
-      CSS.highlights.set("search-hit-current", new Highlight(ranges[0]));
+      paintHighlight("search-hit", ...ranges);
+      paintHighlight("search-hit-current", ranges[0]);
       ranges[0].startContainer.parentElement?.scrollIntoView({
         block: "center",
       });
       clear = offAtInput(() => {
-        CSS.highlights.delete("search-hit");
-        CSS.highlights.delete("search-hit-current");
+        clearHighlight("search-hit");
+        clearHighlight("search-hit-current");
       });
     };
     paint(true);
@@ -213,13 +210,13 @@ export function useFoundTask(
       const ranges =
         found.field === "title" && title ? findRanges(title, found.text) : [];
       if (ranges.length) {
-        CSS.highlights.set("search-hit", new Highlight(...ranges));
-        CSS.highlights.set("search-hit-current", new Highlight(ranges[0]));
+        paintHighlight("search-hit", ...ranges);
+        paintHighlight("search-hit-current", ranges[0]);
       }
       clear = offAtInput(() => {
         delete row.dataset.found;
-        CSS.highlights.delete("search-hit");
-        CSS.highlights.delete("search-hit-current");
+        clearHighlight("search-hit");
+        clearHighlight("search-hit-current");
       });
     };
     light(true);

@@ -3,6 +3,7 @@ import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";
 import { usePhone } from "../../hooks/usePhone";
 import type { TasksApi } from "../../hooks/useTasks";
+import { autoGrow, fitText, NEEDS_AUTOGROW } from "../../lib/autoGrow";
 import { dueLabel } from "../../lib/tasks/taskDates";
 import type { Step, Task, TaskList } from "../../lib/tasks/taskStore";
 import { isTextField } from "../../lib/textMenu";
@@ -195,6 +196,8 @@ function TaskDetail({
         const field = e.target;
         if (isTextField(field) && field.value !== field.defaultValue) {
           field.value = field.defaultValue;
+          if (field instanceof HTMLTextAreaElement && NEEDS_AUTOGROW)
+            fitText(field);
           return;
         }
         close();
@@ -225,6 +228,7 @@ function TaskDetail({
           />
           {/* A textarea so a long title wraps; Enter commits it, and cleanTitle makes any pasted line break a space */}
           <textarea
+            ref={autoGrow}
             className="task-detail__title"
             rows={1}
             defaultValue={task.title}
@@ -348,6 +352,7 @@ function TaskDetail({
         </div>
 
         <textarea
+          ref={autoGrow}
           className="task-detail__note"
           defaultValue={task.note ?? ""}
           placeholder="Add a note"
