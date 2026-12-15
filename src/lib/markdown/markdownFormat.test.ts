@@ -6,6 +6,7 @@ import {
   doneLast,
   formatText,
   moveTaskItem,
+  neighbourTaskItem,
   shiftListIndent,
   taskRunner,
   toggleTaskAt,
@@ -289,6 +290,34 @@ test("doneLast puts the ticked items of a checklist below the open ones", () => 
   assert.equal(doneLast("- [x] a", 99), null);
   const fence = "`".repeat(3);
   assert.equal(doneLast(`${fence}\n- [x] a\n- [ ] b\n${fence}`, 8), null);
+});
+
+test("neighbourTaskItem names the item a step up or down would trade places with", () => {
+  const list = "- [ ] a\n  - [ ] a1\n  - [x] a2\n- [x] b\n- [ ] c";
+  const at = (s: string) => list.indexOf(s);
+  const step = (s: string, d: -1 | 1) => neighbourTaskItem(list, at(s), d);
+  const line = (s: string) => list.lastIndexOf("\n", at(s)) + 1; // where the item's first line starts
+  // the first of the list has nothing above, the last nothing below
+  assert.equal(step("a\n", -1), null);
+  assert.equal(step("a\n", 1), line("b"));
+  assert.equal(step("b", -1), line("a\n"));
+  assert.equal(step("b", 1), line("c"));
+  assert.equal(step("c", 1), null);
+  // a sub-list is its own checklist: its items step among themselves, never out into the list above
+  assert.equal(step("a1", -1), null);
+  assert.equal(step("a1", 1), line("a2"));
+  assert.equal(step("a2", 1), null);
+  // moving one step with moveTaskItem keeps the sub-items with their item
+  const down = step("a\n", 1);
+  assert.equal(
+    down === null ? null : moveTaskItem(list, at("a\n"), down, true),
+    "- [x] b\n- [ ] a\n  - [ ] a1\n  - [x] a2\n- [ ] c",
+  );
+  // no task, a list of one, past the end, inside a fence
+  assert.equal(neighbourTaskItem("just text", 2, 1), null);
+  assert.equal(neighbourTaskItem("- [ ] only", 2, 1), null);
+  assert.equal(neighbourTaskItem(list, list.length + 5, -1), null);
+  assert.equal(neighbourTaskItem("```\n- [ ] a\n- [ ] b\n```", 6, 1), null);
 });
 
 test("moveTaskItem moves an item, with its sub-items, among the items of its checklist", () => {

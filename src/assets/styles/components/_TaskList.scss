@@ -18,8 +18,9 @@ $done: 'li.task-list-item:has(> input:checked, > p > input:checked)';
     position: relative;
   }
 
-  // The grip that moves a checklist item (drag it among the items of its checklist): in the left margin, shown on hover, always on a touch
-  // screen. It carries no text, so selecting the note's words never takes it.
+  // The grip that moves a checklist item (drag it among the items of its checklist): in the left margin, shown on hover. It carries no
+  // text, so selecting the note's words never takes it. Not drawn on a touch screen: in the 14px gutter of a phone it was a sliver, under the
+  // checkbox's 44px tap area (so a touch there ticked the item); a finger long-presses the item and picks Move up / Move down instead.
   .task-grip {
     position: absolute;
     left: -22px;
@@ -41,7 +42,7 @@ $done: 'li.task-list-item:has(> input:checked, > p > input:checked)';
 
   @media (pointer: coarse) {
     .task-grip {
-      opacity: 0.55;
+      display: none;
     }
   }
 

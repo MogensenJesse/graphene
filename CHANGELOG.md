@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- **Checklists (phone):** long-press an item and pick **Move up** or **Move down**, instead of the grip at its left, which is gone there (the right-click menu has them too)
+
 ## v2.3.0
 
 ### New

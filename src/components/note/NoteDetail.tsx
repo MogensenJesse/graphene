@@ -8,7 +8,7 @@ import {
   useSearchMark,
 } from "../../hooks/useFind";
 import { noteColor } from "../../lib/fileFormat";
-import { doneLast } from "../../lib/markdown/markdownFormat";
+import { doneLast, neighbourTaskItem } from "../../lib/markdown/markdownFormat";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
 import type { Folder, Item } from "../../types";
@@ -17,6 +17,8 @@ import type { MenuEntry } from "../ui/ContextMenu";
 import { useContextMenu } from "../ui/ContextMenuProvider";
 import DragGhost from "../ui/DragGhost";
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   ClipboardCopyIcon,
   ClipboardIcon,
   EditIcon,
@@ -156,6 +158,9 @@ function NoteDetail({
       ?.getAttribute("data-offset");
     const itemAt = offset ? Number(offset) : Number.NaN;
     const sortable = itemAt >= 0 && doneLast(note.body, itemAt) !== null;
+    // The step up or down: what dragging by the grip does, for a finger (the grip is not drawn on a touch screen)
+    const above = neighbourTaskItem(note.body, itemAt, -1);
+    const below = neighbourTaskItem(note.body, itemAt, 1);
     const here: MenuEntry[] = [
       ...(selection
         ? [{ label: "Copy", keys: "Ctrl+C", onSelect: () => copy(selection) }]
@@ -168,6 +173,28 @@ function NoteDetail({
               onSelect: () => openLink(href),
             },
             { label: "Copy link", onSelect: () => copy(href) },
+          ]
+        : []),
+      ...(above !== null || below !== null
+        ? [
+            {
+              label: "Move up",
+              icon: <ChevronUpIcon size={14} />,
+              disabled: above === null,
+              onSelect: () => {
+                if (above !== null)
+                  onMoveChecklistItem(note.id, itemAt, above, false);
+              },
+            },
+            {
+              label: "Move down",
+              icon: <ChevronDownIcon size={14} />,
+              disabled: below === null,
+              onSelect: () => {
+                if (below !== null)
+                  onMoveChecklistItem(note.id, itemAt, below, true);
+              },
+            },
           ]
         : []),
       ...(sortable

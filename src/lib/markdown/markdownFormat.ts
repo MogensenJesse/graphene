@@ -569,6 +569,26 @@ export function moveTaskItem(
 }
 
 /**
+ * The item of a checklist whose line holds `at`, and where one step takes it: the offset of the first line of the item before it
+ * (`step` -1) or after it (1) in the same checklist, to hand to `moveTaskItem` (as "before it", or "after it"). Null when it is the
+ * first or last of its checklist, `at` is on no task, or it is inside a code fence.
+ */
+export function neighbourTaskItem(
+  value: string,
+  at: number,
+  step: -1 | 1,
+): number | null {
+  if (at < 0 || at >= value.length || findFenceAt(value, at)) return null;
+  const parts = splitLines(value);
+  const k = lineAt(parts.starts, at);
+  const run = taskRun(parts.lines, k);
+  if (!run) return null;
+  const i = run.items.findIndex((it) => it.first === k);
+  const next = i < 0 ? undefined : run.items[i + step];
+  return next ? parts.starts[next.first] : null;
+}
+
+/**
  * For the rendered items of a note's checklists: where the checklist that holds the task line at `at` starts (the offset of its
  * first line), so items that can trade places (`moveTaskItem`) share one number. Null when `at` is on no task. The text is cut
  * into lines on the first call, and each checklist is worked out once.
