@@ -142,8 +142,9 @@ body {
   );
 }
 
-// A phone has no window buttons, so the main panel has no notch for them (platform.ts; main.tsx sets the attribute)
-html:is([data-platform='android'], [data-platform='ios']) {
+// A phone has no window buttons, and a Mac has its own at the left, so the main panel has no notch for them (platform.ts; main.tsx sets
+// the attribute)
+html:is([data-platform='android'], [data-platform='ios'], [data-platform='macos']) {
   --notch-w: 0px;
   --notch-d: 0px;
 
@@ -156,7 +157,7 @@ html:is([data-platform='android'], [data-platform='ios']) {
 .app__sidebar-toggle {
   position: absolute;
   top: calc((var(--bar-height) - 24px) / 2); // centred in the header bar
-  left: 10px;
+  left: var(--toggle-left, 10px); // a Mac moves it right of its traffic lights (see below)
   z-index: v.z('chrome');
 }
 
@@ -165,7 +166,7 @@ html:is([data-platform='android'], [data-platform='ios']) {
 .app__quick {
   position: absolute;
   top: calc((var(--bar-height) - 24px) / 2);
-  left: calc(10px + 24px + var(--band-gap)); // after the toggle
+  left: calc(var(--toggle-left, 10px) + 24px + var(--band-gap)); // after the toggle
   z-index: v.z('chrome');
   display: flex;
   gap: var(--band-gap);
@@ -181,7 +182,7 @@ html:is([data-platform='android'], [data-platform='ios']) {
 
 // The header's title starts right of them: the toggle and three buttons, and 12px
 .app__main--quick {
-  --chrome-left: calc(10px + 4 * 24px + 3 * var(--band-gap) + 12px);
+  --chrome-left: calc(var(--toggle-left, 10px) + 4 * 24px + 3 * var(--band-gap) + 12px);
 }
 
 // Too narrow for Settings as well: it leaves, and the title comes closer
@@ -191,7 +192,29 @@ html:is([data-platform='android'], [data-platform='ios']) {
   }
 
   .app__main--quick .item-header {
-    --chrome-left: calc(10px + 3 * 24px + 2 * var(--band-gap) + 12px);
+    --chrome-left: calc(var(--toggle-left, 10px) + 3 * 24px + 2 * var(--band-gap) + 12px);
+  }
+}
+
+// A Mac draws its window buttons (the traffic lights; tauri.macos.conf.json: titleBarStyle Overlay, trafficLightPosition) over the top
+// left corner of the page, which reach to 72px from the window's edge. Whatever sits in that corner starts 84px from it: the sidebar's
+// brand while the sidebar is open, else the toggle (the main panel's corner is then the window's: the sidebar is hidden, or floats).
+// Full screen has no traffic lights, and fullscreen.ts takes the room away with the attribute.
+html[data-platform='macos']:not([data-fullscreen]) {
+  --lights-end: 84px;
+
+  .app__main--quick,
+  .app__sidebar--float ~ .app__main {
+    --toggle-left: calc(var(--lights-end) - 10px); // the panel starts 10px from the window's edge
+  }
+
+  // A floating sidebar that is open has no quick buttons: the title clears the toggle alone
+  .app__sidebar--float ~ .app__main:not(.app__main--quick) {
+    --chrome-left: calc(var(--toggle-left) + 34px);
+  }
+
+  .app__sidebar:not(.app__sidebar--float) .sidebar__header {
+    padding-left: calc(var(--lights-end) - 10px);
   }
 }
 

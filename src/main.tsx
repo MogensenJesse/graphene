@@ -5,9 +5,10 @@ import "./assets/styles/main.scss";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
 import { applyNoteWidth } from "./lib/columnWidth";
 import { watchCrashes } from "./lib/crashLog";
+import { watchFullscreen } from "./lib/fullscreen";
 import { applyCodeWrap } from "./lib/markdown/codeWrap";
 import { observeIpc, observeLongFrames, perfMark } from "./lib/perf";
-import { IS_ANDROID, PLATFORM } from "./lib/platform";
+import { IS_ANDROID, IS_MAC, PLATFORM } from "./lib/platform";
 import { loadSession } from "./lib/sync/account";
 import { applyFontPrefs } from "./lib/ui/fontPrefs";
 import { watchKeyboard } from "./lib/ui/keyboard";
@@ -27,6 +28,7 @@ applyNoteWidth();
 // The styles that differ by system hang on this (the notch for the window buttons, the opaque dark surfaces: see _app and _variables)
 if (PLATFORM !== "other") document.documentElement.dataset.platform = PLATFORM;
 if (IS_ANDROID) watchKeyboard();
+if (IS_MAC) watchFullscreen();
 initScrollbars();
 
 // The sync session comes from the credential store: read it first, so a sync at start knows whether this device is signed in

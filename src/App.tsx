@@ -71,7 +71,7 @@ import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
 import { leaveGate } from "./lib/leaveGate";
 import { extOf } from "./lib/paths";
 import { perfRender } from "./lib/perf";
-import { IS_MOBILE, IS_TOUCH } from "./lib/platform";
+import { HAS_WINDOW_BUTTONS, IS_TOUCH } from "./lib/platform";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
 import { DEFAULT_LIST_ID, type Task } from "./lib/tasks/taskStore";
@@ -787,7 +787,7 @@ function MainApp({
             }}
           />
         )}
-        {!IS_MOBILE && <WindowControls />}
+        {HAS_WINDOW_BUTTONS && <WindowControls />}
         <SyncLine vaultPath={vaultPath} onOpenSettings={onOpenSettings} />
         <AppDialogs
           vaultPath={vaultPath}
