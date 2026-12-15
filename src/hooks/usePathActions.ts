@@ -15,7 +15,7 @@ export function usePathActions(vaultPath: string) {
     revealItemInDir(folderAbsPath(vaultPath, folderId)).catch(console.error);
   });
 
-  // The absolute path, as Windows writes it, for pasting into Explorer, a terminal or a message
+  // The absolute path, as the system writes it (Windows with backslashes), for pasting into Explorer, a terminal or a message
   const handleCopyItemPath = useStable((item: Item) => {
     copyText(nativePath(itemFilePath(vaultPath, item)));
   });

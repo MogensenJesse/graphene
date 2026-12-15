@@ -28,6 +28,8 @@ export const IS_MAC = PLATFORM === "macos";
 // A phone or tablet shell: no folder picker, no window buttons, no updater, the notes in the app's own storage. (What only Android has,
 // such as the Back key, stays on `IS_ANDROID`.)
 export const IS_MOBILE = IS_ANDROID || IS_IOS;
+// What the system calls the program that shows files, for "Show in ..." (a phone has none: those entries are not offered there)
+export const FILE_MANAGER = IS_MAC ? "Finder" : "Explorer";
 
 // The main input is a touch screen: nothing waits for a hover (the rules of `_Touch.scss` are under the same query)
 export const IS_TOUCH =

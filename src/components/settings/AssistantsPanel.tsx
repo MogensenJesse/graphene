@@ -9,6 +9,7 @@ import {
   mcpScriptPath,
   rememberExtensionAdded,
 } from "../../lib/mcpSetup";
+import { FILE_MANAGER } from "../../lib/platform";
 import Button from "../ui/Button";
 import Select from "../ui/Select";
 import ClientSetup from "./ClientSetup";
@@ -119,13 +120,13 @@ function AssistantsPanel({ version }: AssistantsPanelProps) {
                 revealItemInDir(ready.extension).catch(console.error);
               }}
             >
-              Show in Explorer
+              Show in {FILE_MANAGER}
             </Button>
           </div>
           <p className="settings__muted">
             {openFailed
-              ? "Claude did not open it. Use Show in Explorer, then double-click graphene.mcpb."
-              : "Nothing opens? Use Show in Explorer, then double-click graphene.mcpb."}
+              ? `Claude did not open it. Use Show in ${FILE_MANAGER}, then double-click graphene.mcpb.`
+              : `Nothing opens? Use Show in ${FILE_MANAGER}, then double-click graphene.mcpb.`}
           </p>
         </>
       ) : (

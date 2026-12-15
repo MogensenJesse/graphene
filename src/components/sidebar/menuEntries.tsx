@@ -1,6 +1,6 @@
 // Entries that more than one menu has, so each is written once.
 import type { ReactNode } from "react";
-import { IS_MOBILE } from "../../lib/platform";
+import { FILE_MANAGER, IS_MOBILE } from "../../lib/platform";
 import { COLOR_KEYS, type ColorKey } from "../../lib/tasks/taskStore";
 import { flattenFolders } from "../../lib/utils";
 import type { Folder } from "../../types";
@@ -150,7 +150,7 @@ export function revealEntries(
   if (IS_MOBILE) return [];
   return [
     {
-      label: "Show in Explorer",
+      label: `Show in ${FILE_MANAGER}`,
       icon: <ExternalLinkIcon size={14} />,
       disabled,
       onSelect: onReveal,

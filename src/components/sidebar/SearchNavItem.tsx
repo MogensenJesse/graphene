@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../../lib/shortcutLabel";
 import { SearchIcon } from "../ui/Icon";
 
 /** The "Search  Ctrl+K" row at the top of both sidebar tabs. */
@@ -7,7 +8,7 @@ export default function SearchNavItem({ onClick }: { onClick: () => void }) {
       <SearchIcon size={16} />
       <span>Search</span>
       <span className="sidebar__nav-count sidebar__nav-count--keys">
-        Ctrl+K
+        {shortcutLabel("Ctrl+K")}
       </span>
     </button>
   );

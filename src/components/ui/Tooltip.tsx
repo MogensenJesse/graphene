@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { IS_TOUCH } from "../../lib/platform";
+import { shortcutParts } from "../../lib/shortcutLabel";
 
 const SHOW_DELAY_MS = 350;
 const GAP = 8; // between the button and the tip
@@ -54,7 +55,7 @@ function Bubble({
         <span className="tooltip__label">{label}</span>
         {keys && (
           <span className="tooltip__keys">
-            {keys.split("+").map((key) => (
+            {shortcutParts(keys).map((key) => (
               <kbd key={key} className="tooltip__key">
                 {key}
               </kbd>

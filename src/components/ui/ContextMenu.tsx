@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useBack } from "../../hooks/useBack";
 import { IS_TOUCH } from "../../lib/platform";
+import { shortcutLabel } from "../../lib/shortcutLabel";
 import {
   placeAtPoint,
   placeBeside,
@@ -219,7 +220,7 @@ function MenuList({
               <span className="context-menu__label">{entry.label}</span>
               {action?.keys && (
                 <span className="context-menu__keys" aria-hidden="true">
-                  {action.keys}
+                  {shortcutLabel(action.keys)}
                 </span>
               )}
               {sub && (
