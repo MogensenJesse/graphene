@@ -5,7 +5,7 @@
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readDir, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
-import { IS_ANDROID } from "../platform";
+import { IS_ANDROID, IS_IOS } from "../platform";
 import { type ZipSource, zipFileName, zipVault } from "./vaultZip";
 
 type Result = "saved" | "cancelled";
@@ -61,6 +61,8 @@ export async function exportVault(vault: {
   path: string;
 }): Promise<Result> {
   const name = zipFileName(vault.name, new Date());
+  // ponytail: iOS has no "Save as" and no bridge yet (it needs the share sheet): the panel says the zip could not be saved
+  if (IS_IOS) throw new Error("saving a zip is not available on iOS yet");
   if (!IS_ANDROID) {
     const target = await save({
       defaultPath: name,

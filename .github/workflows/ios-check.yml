@@ -1,0 +1,98 @@
+# Builds the iPhone app for the simulator and runs it, without making a release: "Run workflow" (Actions tab) on any branch. There is no
+# Apple Developer account, so this is all iOS can be: nothing here is signed or can go to a phone or TestFlight. The Xcode project
+# (src-tauri/gen/apple) is made fresh each time by `tauri ios init` (it can only be made on a Mac); settings of ours live in
+# src-tauri/tauri.ios.conf.json, and an Info.ios.plist next to tauri.conf.json would be merged in. The simulator's screenshots and the
+# app's own output are kept as an artifact, and so is the generated project when "keep_project" is ticked (to look at or commit).
+name: iOS check
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_project:
+        description: "Keep the generated Xcode project (src-tauri/gen/apple) as an artifact"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: ios-check
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      - run: npx vitest run
+
+      - name: Make the Xcode project
+        run: |
+          if [ ! -d src-tauri/gen/apple ]; then
+            npx tauri ios init --ci
+          fi
+          ls src-tauri/gen/apple
+
+      - name: Keep the Xcode project
+        if: ${{ inputs.keep_project }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: graphene-ios-project
+          path: |
+            src-tauri/gen/apple
+            !src-tauri/gen/apple/build
+            !src-tauri/gen/apple/**/Externals
+          if-no-files-found: error
+
+      # An .app for the simulator, unsigned: the CLI archives it and moves it out of the archive (build.rs of tauri-cli)
+      - name: Build for the simulator
+        run: npx tauri ios build --debug --target aarch64-sim --ci
+
+      # Boots the first iPhone the runner has, installs the app, starts it, and takes pictures. The app's output goes to a file.
+      - name: Run it in the simulator and take screenshots
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          app=$(find src-tauri/gen/apple -type d -name "*.app" -not -path "*/Externals/*" | head -n 1)
+          echo "app: $app"
+          [ -n "$app" ] || { echo "no .app was built"; find src-tauri/gen/apple -maxdepth 5 \( -name "*.app" -o -name "*.xcarchive" \); exit 1; }
+          xcrun simctl list devices available | tee shots/devices.txt
+          udid=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const phones = Object.entries(d).filter(([k]) => k.includes("iOS")).flatMap(([, v]) => v).filter((x) => x.name.includes("iPhone"));
+            console.log(phones.length ? phones[phones.length - 1].udid : "");')
+          [ -n "$udid" ] || { echo "no iPhone simulator on this runner"; exit 1; }
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+          xcrun simctl launch --stdout="$PWD/shots/app.out" --stderr="$PWD/shots/app.err" "$udid" "$bundle"
+          sleep 20
+          xcrun simctl io "$udid" screenshot shots/1-start.png
+          sleep 5
+          xcrun simctl io "$udid" screenshot shots/2-later.png
+          xcrun simctl shutdown "$udid" || true
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphene-ios-screenshots
+          path: shots/*
+          if-no-files-found: ignore

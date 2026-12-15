@@ -8,10 +8,11 @@ import { watchCrashes } from "./lib/crashLog";
 import { watchFullscreen } from "./lib/fullscreen";
 import { applyCodeWrap } from "./lib/markdown/codeWrap";
 import { observeIpc, observeLongFrames, perfMark } from "./lib/perf";
-import { IS_ANDROID, IS_MAC, PLATFORM } from "./lib/platform";
+import { IS_ANDROID, IS_IOS, IS_MAC, PLATFORM } from "./lib/platform";
 import { loadSession } from "./lib/sync/account";
 import { applyFontPrefs } from "./lib/ui/fontPrefs";
-import { watchKeyboard } from "./lib/ui/keyboard";
+import { watchKeyboard, watchVisualViewport } from "./lib/ui/keyboard";
+import { watchLongPress } from "./lib/ui/longPress";
 import { initScrollbars } from "./lib/ui/scrollbars";
 import { initTheme } from "./lib/ui/theme";
 
@@ -29,6 +30,10 @@ applyNoteWidth();
 if (PLATFORM !== "other") document.documentElement.dataset.platform = PLATFORM;
 if (IS_ANDROID) watchKeyboard();
 if (IS_MAC) watchFullscreen();
+if (IS_IOS) {
+  watchVisualViewport();
+  watchLongPress();
+}
 initScrollbars();
 
 // The sync session comes from the credential store: read it first, so a sync at start knows whether this device is signed in

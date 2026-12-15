@@ -142,6 +142,11 @@ body {
   );
 }
 
+// iOS: the keyboard covers the window instead of shrinking it, so the app is as tall as the visual viewport that watchVisualViewport reports
+html[data-platform='ios'] .app {
+  height: var(--visual-height, 100%);
+}
+
 // A phone has no window buttons, and a Mac has its own at the left, so the main panel has no notch for them (platform.ts; main.tsx sets
 // the attribute)
 html:is([data-platform='android'], [data-platform='ios'], [data-platform='macos']) {
