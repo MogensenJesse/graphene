@@ -43,6 +43,12 @@ jobs:
 
       - run: npx vitest run mcp
 
+      # The app ships these two files (bundle.resources), so the Rust build wants them to exist
+      - name: Build the MCP server and the Claude extension
+        run: |
+          npm run build:mcp
+          npm run pack:mcpb
+
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test
