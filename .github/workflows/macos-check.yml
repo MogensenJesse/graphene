@@ -1,0 +1,90 @@
+# Checks the Mac build without making a release: "Run workflow" (Actions tab) on any branch. It runs the tests on macOS (whose files
+# are case- and normalisation-insensitive and whose keychain is real), builds the universal app, starts it on a copy of fixtures/vault
+# and takes screenshots, and keeps the app and its disk image as an artifact to try on a Mac (or in WSM on Windows).
+# The app is not signed with an Apple identity: open it with "Open Anyway" (System Settings > Privacy & Security), or run
+# `xattr -dr com.apple.quarantine Graphene.app` on what you unzipped.
+name: macOS check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: macos-check
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      - run: npx vitest run
+
+      - run: npx vitest run mcp
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Build the universal app
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+
+      # Starts the binary itself (not with `open`) so its output is kept, on a copy of the fixture vault that a config file names. The
+      # config is where the app reads it on a Mac: <AppData>/graphene/config.json. Screenshots need no permission on a runner; if they
+      # come out empty the step still passes, and the artifact says so.
+      - name: Start the app and take screenshots
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/Graphene.app
+          vault="$RUNNER_TEMP/vault"
+          cp -R fixtures/vault "$vault"
+          conf="$HOME/Library/Application Support/com.graphene.app/graphene"
+          mkdir -p "$conf"
+          printf '{"active":"%s","vaultPath":"%s","vaults":[{"path":"%s","name":"Fixture"}]}' "$vault" "$vault" "$vault" > "$conf/config.json"
+          bin=$(ls "$app/Contents/MacOS" | head -n 1)
+          "$app/Contents/MacOS/$bin" > shots/app.log 2>&1 &
+          echo $! > "$RUNNER_TEMP/app.pid"
+          sleep 20
+          screencapture -x shots/1-start.png
+          sleep 5
+          screencapture -x shots/2-later.png
+          kill "$(cat "$RUNNER_TEMP/app.pid")" || true
+          sw_vers > shots/system.txt
+          ls -la shots
+
+      - name: Pack the app
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent src-tauri/target/universal-apple-darwin/release/bundle/macos/Graphene.app out/Graphene-macos-universal.app.zip
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graphene-mac
+          path: out/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphene-mac-screenshots
+          path: shots/*
+          if-no-files-found: ignore

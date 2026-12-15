@@ -1,8 +1,9 @@
 # Pushing a tag like v0.2.0 builds the Windows installer and opens a DRAFT release with the
-# CHANGELOG section as its notes and graphene.mcpb attached; the Android job then adds the signed phone app (an APK) to it.
+# CHANGELOG section as its notes and graphene.mcpb attached; the Android job then adds the signed phone app (an APK) to it, and the
+# macOS job the Mac app (a universal .dmg, plus the updater's files, which it merges into latest.json beside the Windows ones).
 # Installed apps only see the release once you publish the draft.
-# "Run workflow" (Actions tab) builds the Android app again for a tag whose draft already exists: it is how an APK is added to a
-# release that was tagged before this job existed, or rebuilt after a failure.
+# "Run workflow" (Actions tab) builds the Android and Mac apps again for a tag whose draft already exists: it is how they are added to a
+# release that was tagged before these jobs existed, or rebuilt after a failure.
 name: Release
 
 on:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to build the Android app for (its draft release must exist), such as v1.8.0"
+        description: "Tag to build the Android and Mac apps for (its draft release must exist), such as v1.8.0"
         required: true
 
 permissions:
@@ -226,3 +227,81 @@ jobs:
               -H "Content-Type: application/vnd.android.package-archive" \
               --input "$name"
           done
+
+  # The Mac app: the same page in WKWebView, in a Tauri shell, one universal build (Apple silicon and Intel in one .app). It is NOT signed
+  # with an Apple identity (src-tauri/tauri.macos.conf.json signs it ad hoc): there is no Apple Developer account, so the first start
+  # needs "Open Anyway" in System Settings > Privacy & Security (README). The updater is a different thing: it checks our own minisign
+  # key (TAURI_SIGNING_PRIVATE_KEY, the same as Windows), so an installed Mac app still updates itself.
+  macos:
+    needs: release
+    # Like the Android job: also when the Windows job was skipped (a manual run for an existing draft), not when it failed
+    if: ${{ !cancelled() && needs.release.result != 'failure' }}
+    runs-on: macos-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      # Only reads the cache, like the Windows job: warm-caches.yml saves it on main
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: macos-release
+          save-if: false
+
+      - run: npm ci
+
+      # The draft the Windows job made, by its tag (the same lookup as the Android job)
+      - name: Find the release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          release=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+          if [ -z "$release" ]; then
+            echo "No release for $TAG: tag it and let the Windows job make the draft first"
+            exit 1
+          fi
+          echo "id=$release" >> "$GITHUB_OUTPUT"
+
+      # Builds the .app and the .dmg, and uploads them with the updater's .app.tar.gz and its signature; latest.json gets the two darwin
+      # entries next to the Windows one that is already there
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ steps.release.outputs.id }}
+          args: --target universal-apple-darwin
+
+      # The website's Mac button links to https://github.com/<repo>/releases/latest/download/Graphene_macos-universal.dmg (see the
+      # Windows installer and the APK). If this step fails the release is still fine (continue-on-error); attach the file by hand.
+      - name: Attach the disk image under a name without a version
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE: ${{ steps.release.outputs.id }}
+        run: |
+          set -e
+          images=(src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          [ "${#images[@]}" -eq 1 ] && [ -f "${images[0]}" ] || { echo "Expected one disk image, found: ${images[*]}"; exit 1; }
+          name=Graphene_macos-universal.dmg
+          cp "${images[0]}" "$name"
+          old=$(gh api "repos/${{ github.repository }}/releases/$RELEASE/assets" --jq ".[] | select(.name == \"$name\") | .id")
+          for id in $old; do gh api --method DELETE "repos/${{ github.repository }}/releases/assets/$id"; done
+          gh api --method POST \
+            "https://uploads.github.com/repos/${{ github.repository }}/releases/$RELEASE/assets?name=$name" \
+            -H "Content-Type: application/x-apple-diskimage" \
+            --input "$name"
