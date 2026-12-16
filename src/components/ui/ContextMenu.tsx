@@ -264,7 +264,14 @@ const insideMenu = (target: EventTarget | null) =>
 
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-// Cursor-positioned menu: closes on a click outside, Escape, losing the window, resize or scroll
+// A long press selects its word at about the moment the menu opens: that selection is the one the menu was made for, so the
+// menu takes the selection as it is only after this
+const SELECTION_SETTLE_MS = 300;
+
+// The text selected on the page (Chrome reports the text selected in a field too)
+const selectedText = () => window.getSelection()?.toString() ?? "";
+
+// Cursor-positioned menu: closes on a click outside, Escape, losing the window, resize or scroll (and, on a touch screen, a new selection)
 function ContextMenu({ x, y, entries, keepFocus, onClose }: ContextMenuProps) {
   // Read during the first render, before the menu takes focus, so closing can hand it back
   const previous = useRef(document.activeElement);
@@ -301,6 +308,39 @@ function ContextMenu({ x, y, entries, keepFocus, onClose }: ContextMenuProps) {
       window.removeEventListener("resize", onClose);
     };
   }, [onClose, keepFocus]);
+
+  // A finger moves a selection by its handles, which the system draws and drives: the page gets no pointer event, only a new
+  // selection. A menu opened on the old one (its Copy copies that text) is stale then, so it closes. Not while a finger is on the
+  // menu itself, where the tap on an entry may be what changes the selection.
+  useEffect(() => {
+    if (!IS_TOUCH) return;
+    let was: string | null = null;
+    let onMenu = false;
+    const settle = window.setTimeout(() => {
+      was = selectedText();
+    }, SELECTION_SETTLE_MS);
+    const onDown = (e: PointerEvent) => {
+      onMenu = insideMenu(e.target);
+    };
+    const onUp = () => {
+      onMenu = false;
+    };
+    const onChange = () => {
+      if (was !== null && !onMenu && selectedText() !== was) onClose();
+    };
+    // Capture: a change inside a text field is fired at the field
+    document.addEventListener("selectionchange", onChange, true);
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.clearTimeout(settle);
+      document.removeEventListener("selectionchange", onChange, true);
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+    };
+  }, [onClose]);
 
   // Hand focus back to the tree (or whatever had it) once the menu is gone, unless the choice already put it somewhere (Rename
   // on a task focuses the title in the details pane): then it stays there

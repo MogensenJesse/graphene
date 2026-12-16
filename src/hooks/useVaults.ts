@@ -64,6 +64,11 @@ export interface Vaults {
     prepare?: (path: string) => void,
   ) => Promise<CreateResult>;
   /**
+   * Android, first run: makes the app's own vault `Notes` and opens it. The first start does not make it itself, so that the
+   * welcome screen can ask for the sign-in first (and offer the vaults of the account instead). When it fails, nothing changes.
+   */
+  startPrivate: () => Promise<void>;
+  /**
    * Android: takes it off the list AND deletes its folder, with every note in it. Never the last vault: the app would have none and no
    * way to make one. "failed": it is off the list but its files could not be deleted.
    */
@@ -128,34 +133,27 @@ export function useVaults(
   useEffect(() => {
     let cancelled = false;
     // One call to Rust gives the file and which folders are there: no round trip per vault after it
-    loadVaultConfig().then(
-      async ({ config: read, corrupt: bad, missing: gone }) => {
-        const loaded =
-          IS_MOBILE && !bad && read.vaults.length === 0
-            ? await withPrivateVault(read)
-            : read;
-        if (cancelled) return;
-        const { config: start, fellBack: fell } = startVault(loaded, gone);
-        configRef.current = start;
-        setConfig(start);
-        if (fell)
-          setFellBack({ wanted: fell.wanted.name, opened: fell.opened.name });
-        setMissing(gone);
-        setCorrupt(bad);
-        setFirstRun(!bad && read.vaults.length === 0);
-        perfMark("config-ready");
-        setReady(true);
-        // Say in config.json which Graphene wrote it, so an MCP server from an older install can tell it is behind (mcp/server.ts). Not
-        // after a fallback: that would save the vault opened instead as the open one, which only a change by the person does.
-        if (!bad && !fell && !IS_MOBILE)
-          getVersion().then((version) => {
-            const now = configRef.current;
-            if (cancelled || !version || now.extra.appVersion === version)
-              return;
-            commit({ ...now, extra: { ...now.extra, appVersion: version } });
-          }, console.error);
-      },
-    );
+    loadVaultConfig().then(({ config: read, corrupt: bad, missing: gone }) => {
+      if (cancelled) return;
+      const { config: start, fellBack: fell } = startVault(read, gone);
+      configRef.current = start;
+      setConfig(start);
+      if (fell)
+        setFellBack({ wanted: fell.wanted.name, opened: fell.opened.name });
+      setMissing(gone);
+      setCorrupt(bad);
+      setFirstRun(!bad && read.vaults.length === 0);
+      perfMark("config-ready");
+      setReady(true);
+      // Say in config.json which Graphene wrote it, so an MCP server from an older install can tell it is behind (mcp/server.ts). Not
+      // after a fallback: that would save the vault opened instead as the open one, which only a change by the person does.
+      if (!bad && !fell && !IS_MOBILE)
+        getVersion().then((version) => {
+          const now = configRef.current;
+          if (cancelled || !version || now.extra.appVersion === version) return;
+          commit({ ...now, extra: { ...now.extra, appVersion: version } });
+        }, console.error);
+    });
     return () => {
       cancelled = true;
     };
@@ -255,6 +253,12 @@ export function useVaults(
     [commit, flush, leave, markMissing],
   );
 
+  const startPrivate = useCallback(async () => {
+    const made = await withPrivateVault(configRef.current);
+    const first = made.vaults[0];
+    if (first) commit(setActive(made, first.path));
+  }, [commit]);
+
   const erase = useCallback(
     async (path: string): Promise<EraseResult> => {
       if (configRef.current.vaults.length <= 1) return "last";
@@ -313,6 +317,7 @@ export function useVaults(
       add,
       remove,
       create,
+      startPrivate,
       erase,
       rename,
       move,
@@ -331,6 +336,7 @@ export function useVaults(
       add,
       remove,
       create,
+      startPrivate,
       erase,
       rename,
       move,

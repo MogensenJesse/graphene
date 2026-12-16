@@ -543,8 +543,9 @@ export function doneLast(value: string, at: number): string | null {
 
 /**
  * The item of a checklist whose line holds `from` moved before the item whose line holds `to` (after it when `after`), with
- * the deeper lines under it. The two must be items of the same checklist (the run `doneLast` works on) and outside code fences.
- * The whole new text, or null when they are not, or the item would stay where it is. Every line keeps its own line ending.
+ * the deeper lines under it. Both must be task items outside code fences. They can be in the same checklist (the run `doneLast`
+ * works on) or in two (under two titles): then the item takes the indent of the one it lands next to. The whole new text, or null
+ * when they are not, `to` is inside the item itself, or the item would stay where it is. Every line keeps its own line ending.
  */
 export function moveTaskItem(
   value: string,
@@ -557,15 +558,56 @@ export function moveTaskItem(
   if (!ok(from) || !ok(to)) return null;
   const parts = splitLines(value);
   const kFrom = lineAt(parts.starts, from);
+  const kTo = lineAt(parts.starts, to);
   const run = taskRun(parts.lines, kFrom);
   if (!run) return null;
   const a = run.items.findIndex((it) => it.first === kFrom);
-  const b = run.items.findIndex((it) => it.first === lineAt(parts.starts, to));
-  if (a < 0 || b < 0 || a === b) return null;
-  const order = run.items.map((_, i) => i).filter((i) => i !== a);
-  order.splice(order.indexOf(b) + (after ? 1 : 0), 0, a);
-  if (order.every((n, i) => n === i)) return null;
-  return reorder(value, parts, run, order);
+  const b = run.items.findIndex((it) => it.first === kTo);
+  if (a < 0) return null;
+  if (b >= 0) {
+    if (a === b) return null;
+    const order = run.items.map((_, i) => i).filter((i) => i !== a);
+    order.splice(order.indexOf(b) + (after ? 1 : 0), 0, a);
+    if (order.every((n, i) => n === i)) return null;
+    return reorder(value, parts, run, order);
+  }
+  return moveToOtherRun(parts.lines, run.items[a], kTo, after);
+}
+
+/**
+ * `moveTaskItem` between two checklists: the lines of `item` cut out and put before the task item at line `kTo` (after it, and the
+ * deeper lines under it, when `after`), indented like it. Null when `kTo` is no task item, or inside `item`.
+ */
+function moveToOtherRun(
+  lines: string[],
+  item: TaskRun["items"][number],
+  kTo: number,
+  after: boolean,
+): string | null {
+  if (kTo >= item.first && kTo <= item.last) return null;
+  const target = taskRun(lines, kTo)?.items.find((it) => it.first === kTo);
+  if (!target) return null;
+  const indentOf = (line: string) => /^[ \t]*/.exec(line)?.[0] ?? "";
+  const was = indentOf(lines[item.first]);
+  const now = indentOf(lines[kTo]);
+  const eol = lines.find((l) => l.endsWith("\n"))?.endsWith("\r\n")
+    ? "\r\n"
+    : "\n";
+  // The last line of the text may have no ending: every line gets one while the lines trade places, and the new last one gives it up
+  const endsClean = lines[lines.length - 1].endsWith("\n");
+  const all = lines.map((l) => (l.endsWith("\n") ? l : l + eol));
+  // The deeper lines of the item are indented further than it: they keep what is beyond its own indent
+  const moved = all
+    .slice(item.first, item.last + 1)
+    .map((l) =>
+      l.trim() === "" || was === now ? l : now + l.slice(was.length),
+    );
+  const at = after ? target.last + 1 : target.first;
+  const rest = all.filter((_, i) => i < item.first || i > item.last);
+  const gone = item.last - item.first + 1;
+  rest.splice(at > item.last ? at - gone : at, 0, ...moved);
+  const text = rest.join("");
+  return endsClean ? text : text.replace(/\r?\n$/, "");
 }
 
 /**

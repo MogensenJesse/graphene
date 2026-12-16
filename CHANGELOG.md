@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+- **First start:** Graphene asks you to sign in before it makes or asks for a vault, and a vault from your account can be your first one
+
+### Fixes
+- **Drag and drop:** dragging a note, folder, task, list or checklist item to the top or bottom edge of the list scrolls it, with the mouse too, so it can be dropped at either end
+- **Checklists:** an item can be dragged into the checklist under another title
+- **Phone:** the menu of a long press on text closes when you move the selection by its handles
+
 ## v2.4.1
 
 ### New

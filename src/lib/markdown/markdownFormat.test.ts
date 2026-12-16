@@ -350,13 +350,18 @@ test("moveTaskItem moves an item, with its sub-items, among the items of its che
     moveTaskItem(nested, nested.indexOf("a2"), nested.indexOf("a1"), false),
     "- [ ] a\n  - [ ] a2\n  - [ ] a1\n- [ ] b",
   );
-  // two checklists are not one: a sub-item cannot go among its parent's siblings, nor over a blank line
+  // two checklists (a sub-list, or a blank line between): the item lands next to the one it is dropped on, and takes its indent
   assert.equal(
     moveTaskItem(nested, nested.indexOf("a1"), nested.indexOf("b"), true),
-    null,
+    "- [ ] a\n  - [ ] a2\n- [ ] b\n- [ ] a1",
   );
   const cut = "- [ ] a\n\n- [ ] b";
-  assert.equal(moveTaskItem(cut, 0, cut.indexOf("b"), true), null);
+  assert.equal(
+    moveTaskItem(cut, 0, cut.indexOf("b"), true),
+    "\n- [ ] b\n- [ ] a",
+  );
+  // never into itself
+  assert.equal(moveTaskItem(nested, 0, nested.indexOf("a2"), false), null);
 
   // every line keeps its own ending, with or without one at the very end
   assert.equal(
@@ -375,6 +380,46 @@ test("moveTaskItem moves an item, with its sub-items, among the items of its che
   assert.equal(
     moveTaskItem(`${fence}\n- [ ] a\n- [ ] b\n${fence}`, 8, 16, true),
     null,
+  );
+});
+
+test("moveTaskItem moves an item to the checklist under another title", () => {
+  const doc = "## Fixes\n- [ ] one\n- [x] two\n\n## Done\n- [x] old\n";
+  const at = (s: string) => doc.indexOf(s);
+  assert.equal(
+    moveTaskItem(doc, at("two"), at("old"), true),
+    "## Fixes\n- [ ] one\n\n## Done\n- [x] old\n- [x] two\n",
+  );
+  assert.equal(
+    moveTaskItem(doc, at("one"), at("old"), false),
+    "## Fixes\n- [x] two\n\n## Done\n- [ ] one\n- [x] old\n",
+  );
+  // and back up, from the last line of a text that has no ending
+  const open = "## A\n- [ ] a\n\n## B\n- [ ] b";
+  assert.equal(
+    moveTaskItem(open, open.indexOf("b"), open.indexOf("a"), true),
+    "## A\n- [ ] a\n- [ ] b\n\n## B",
+  );
+
+  // an item takes its sub-items along and the indent of the item it lands next to; a sub-item moves out or in the same way
+  const nested = "## A\n- [ ] a\n  - [ ] a1\n\n## B\n- [ ] b";
+  assert.equal(
+    moveTaskItem(nested, nested.indexOf("a\n"), nested.indexOf("b"), true),
+    "## A\n\n## B\n- [ ] b\n- [ ] a\n  - [ ] a1",
+  );
+  assert.equal(
+    moveTaskItem(nested, nested.indexOf("a1"), nested.indexOf("b"), false),
+    "## A\n- [ ] a\n\n## B\n- [ ] a1\n- [ ] b",
+  );
+  assert.equal(
+    moveTaskItem(nested, nested.indexOf("b"), nested.indexOf("a1"), true),
+    "## A\n- [ ] a\n  - [ ] a1\n  - [ ] b\n\n## B",
+  );
+
+  // CRLF stays CRLF
+  assert.equal(
+    moveTaskItem("- [ ] a\r\n\r\n- [ ] b", 0, 13, true),
+    "\r\n- [ ] b\r\n- [ ] a",
   );
 });
 

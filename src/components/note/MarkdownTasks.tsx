@@ -14,7 +14,7 @@ import VaultImage from "./VaultImage";
 /** What the checkboxes of a rendered note can do. */
 export interface TaskActions {
   toggle: (offset: number) => void;
-  /** Where the checklist that holds the item at `offset` starts: items of one checklist can trade places. Null when it is no item. */
+  /** Where the checklist that holds the item at `offset` starts: an item prefers a place among those of its own checklist. Null when it is no item. */
   runOf: (offset: number) => number | null;
   /** A pointer went down on the grip of the item at `offset` (`run`: where its checklist starts): starts that item's drag. */
   drag?: (
@@ -63,7 +63,8 @@ function TaskItem({
     );
   }
   const text = wordsOf(node).replace(/\s+/g, " ").trim();
-  // The item can be dragged among the items of its own checklist (the drop rows are found by these data attributes: useDragToFolder)
+  // The item can be dragged next to the other items of the note, those of its own checklist first (the drop rows are found by these
+  // data attributes: useDragToFolder)
   const run = actions?.drag ? actions.runOf(offset) : null;
   const sortable =
     run === null

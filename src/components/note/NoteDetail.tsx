@@ -106,7 +106,8 @@ function NoteDetail({
     if (searchMark) foldsHandled.add(searchMark);
   }, [searchMark]);
 
-  // A checklist item is dragged by its grip, and lands among the items of its own checklist (the rows carry data-sort-*)
+  // A checklist item is dragged by its grip, and lands next to another item of the note, in its own checklist or another (the rows
+  // carry data-sort-*)
   const { drag, startDrag } = useDragToFolder((source, _target, near) => {
     if (source.kind === "checkItem" && near)
       onMoveChecklistItem(

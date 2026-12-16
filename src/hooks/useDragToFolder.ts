@@ -17,7 +17,8 @@ import {
 } from "../lib/ui/dragStore";
 import { useLatest } from "./useLatest";
 
-// A folder or group is judged by its header; a checklist item by its own box. All three land only among their siblings
+// A folder or group is judged by its header; a checklist item by its own box. All three land among their siblings first (a checklist
+// item also lands next to the items of other checklists: see `locate`)
 const byHeader = (kind: DragKind) => kind === "folder" || kind === "taskGroup";
 const siblingsOnly = (kind: DragKind) => byHeader(kind) || kind === "checkItem";
 
@@ -60,6 +61,8 @@ function locate(
   let target: string | null | undefined;
   let near: NearRow | null = null;
   let mark: HTMLElement | null = null;
+  // A checklist item can also land in another checklist (under another title): the nearest such row, when none of its own is under the pointer
+  let other: { row: NearRow; mark: HTMLElement } | null = null;
   for (const el of document.elementsFromPoint(x, y) as HTMLElement[]) {
     const drop = el.dataset.folderDropId;
     if (target === undefined && drop !== undefined)
@@ -107,6 +110,25 @@ function locate(
       near = { id, after: y > r.top + r.height / 2 };
       mark = el;
     }
+    // Not the sub-items of the dragged item itself: it cannot go into its own list
+    if (
+      !other &&
+      id !== undefined &&
+      id !== source.id &&
+      source.kind === "checkItem" &&
+      kind === "checkItem" &&
+      el.dataset.sortParent !== source.parent &&
+      !el.parentElement?.closest(
+        `[data-sort-kind="checkItem"][data-sort-id="${source.id}"]`,
+      )
+    ) {
+      const r = el.getBoundingClientRect();
+      other = { row: { id, after: y > r.top + r.height / 2 }, mark: el };
+    }
+  }
+  if (!near && other) {
+    near = other.row;
+    mark = other.mark;
   }
   return { target, near, mark };
 }
@@ -207,6 +229,7 @@ export function useDragToFolder(onDrop: DropHandler): {
         // The pointer first: the ghost mounts with the view and starts where it is
         drag.movePointer(x, y);
         drag.set({ source, overId: undefined });
+        scroller = scrollParentOf(row as Element);
         window.addEventListener("keydown", handleKey, true);
       };
 
@@ -221,11 +244,20 @@ export function useDragToFolder(onDrop: DropHandler): {
         });
       };
 
-      // A finger near the top or bottom of the list moves it, a frame at a time while it stays there
+      // A pointer near the top or bottom of the list moves it, a frame at a time while it stays there
       const edgeScroll = () => {
         edgeRaf = null;
         if (!active || cancelled || !scroller) return;
         const box = scroller.getBoundingClientRect();
+        // A mouse that has left the list (onto the Trash button, out over the pane) leaves it alone; a finger past the edge is the fast end
+        if (
+          !touch &&
+          (at.x < box.left ||
+            at.x > box.right ||
+            at.y < box.top ||
+            at.y > box.bottom)
+        )
+          return;
         const step = edgeStep(at.y, box.top, box.bottom);
         if (!step) return;
         const before = scroller.scrollTop;
@@ -248,11 +280,9 @@ export function useDragToFolder(onDrop: DropHandler): {
             return;
           begin(at.x, at.y);
         }
-        if (touch) {
-          if (Math.hypot(at.x - start.x, at.y - start.y) > HOLD_SLOP_PX)
-            dragged = true;
-          if (edgeRaf === null) edgeRaf = requestAnimationFrame(edgeScroll);
-        }
+        if (touch && Math.hypot(at.x - start.x, at.y - start.y) > HOLD_SLOP_PX)
+          dragged = true;
+        if (edgeRaf === null) edgeRaf = requestAnimationFrame(edgeScroll);
 
         if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
         const { x, y } = at;
@@ -331,7 +361,6 @@ export function useDragToFolder(onDrop: DropHandler): {
         holdTimer = window.setTimeout(() => {
           holdTimer = null;
           held = true;
-          scroller = scrollParentOf(row as Element);
           begin(at.x, at.y);
         }, HOLD_MS);
         // Blocking (not passive), or the browser scrolls before the page can say no

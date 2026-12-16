@@ -47,7 +47,6 @@ import { BackCovered } from "./hooks/useBack";
 import { useDeleteUndo } from "./hooks/useDeleteUndo";
 import { useFileDrop } from "./hooks/useFileDrop";
 import type { SearchMark } from "./hooks/useFind";
-import { useFirstSignIn } from "./hooks/useFirstSignIn";
 import { useFolderActions } from "./hooks/useFolderActions";
 import { useFolderCascades } from "./hooks/useFolderCascades";
 import { useFolders } from "./hooks/useFolders";
@@ -69,10 +68,16 @@ import { useVaultLive, useVaultLoad } from "./hooks/useVaultSession";
 import { useVaults, type Vaults } from "./hooks/useVaults";
 import { useVersionHistory } from "./hooks/useVersionHistory";
 import { DROP_HINT, DROP_HINT_PICTURES, DROP_HINT_TASKS } from "./lib/fileDrop";
+import { shouldWelcome, signInOffered } from "./lib/firstLaunch";
 import { leaveGate } from "./lib/leaveGate";
 import { extOf } from "./lib/paths";
 import { perfRender } from "./lib/perf";
-import { HAS_WINDOW_BUTTONS, IS_MAC, IS_TOUCH } from "./lib/platform";
+import {
+  HAS_WINDOW_BUTTONS,
+  IS_MAC,
+  IS_MOBILE,
+  IS_TOUCH,
+} from "./lib/platform";
 import { reportError, reportNotice } from "./lib/reportError";
 import { restoreNotice } from "./lib/restoreNotice";
 import { DEFAULT_LIST_ID, type Task } from "./lib/tasks/taskStore";
@@ -84,7 +89,7 @@ const SettingsDialog = lazy(
   () => import("./components/dialogs/SettingsDialog"),
 );
 const UpdateDialog = lazy(() => import("./components/dialogs/UpdateDialog"));
-const SignInDialog = lazy(() => import("./components/dialogs/SignInDialog"));
+const Welcome = lazy(() => import("./components/dialogs/Welcome"));
 
 // The longest the window waits for pending writes before it closes (or the updater installs)
 const FLUSH_CAP_MS = 2000;
@@ -939,8 +944,19 @@ function App() {
     if (picking) showWindow();
   }, [picking]);
 
-  // A new install offers sign-in once, as soon as a vault is open
-  const firstSignIn = useFirstSignIn(vaults.firstRun, vaultPath !== null);
+  // A new install starts with the sign-in, before the first vault: the account may have one to bring. After it (or "Not now") the phone
+  // makes its own vault and a computer shows the picker
+  const [welcomed, setWelcomed] = useState(signInOffered);
+  const welcome = shouldWelcome({
+    firstRun: vaults.firstRun,
+    vaultOpen: vaultPath !== null,
+    offered: welcomed,
+  });
+  const { startPrivate } = vaults;
+  const endWelcome = useCallback(async () => {
+    if (IS_MOBILE) await startPrivate();
+    setWelcomed(true);
+  }, [startPrivate]);
 
   // Still loading
   if (!vaults.ready) return null;
@@ -948,8 +964,14 @@ function App() {
   return (
     <ContextMenuProvider>
       {vaultPath === null ? (
-        // No vault yet (first run, or the last one was removed): choose one
-        <VaultPicker onChoose={vaults.add} unreadable={vaults.corrupt} />
+        welcome ? (
+          <Suspense fallback={null}>
+            <Welcome vaults={vaults} onDone={() => void endWelcome()} />
+          </Suspense>
+        ) : (
+          // No vault yet (first run, or the last one was removed): choose one
+          <VaultPicker onChoose={vaults.add} unreadable={vaults.corrupt} />
+        )
       ) : (
         <>
           <VaultPathContext.Provider value={vaultPath}>
@@ -988,7 +1010,6 @@ function App() {
                 onClose={closeUpdate}
               />
             )}
-            {firstSignIn.open && <SignInDialog onClose={firstSignIn.close} />}
           </Suspense>
         </>
       )}

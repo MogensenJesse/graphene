@@ -3,15 +3,15 @@ import { readPref, writePref } from "./prefs";
 const KEY = "graphene.signInOffered";
 
 /**
- * The first launch offers sign-in once: when the saved list of vaults was empty at start (a new install, not an update), a vault is
- * open now, it was not offered before and nobody is signed in.
+ * The first launch starts with the sign-in, before any vault is made or chosen: an account can bring its own vaults, and the empty
+ * one a new install would get first would be in the way. It is the welcome when the saved list of vaults was empty at start (a new
+ * install, not an update), no vault is open yet and it was not offered before.
  */
-export const shouldOfferSignIn = (s: {
+export const shouldWelcome = (s: {
   firstRun: boolean;
   vaultOpen: boolean;
   offered: boolean;
-  signedIn: boolean;
-}): boolean => s.firstRun && s.vaultOpen && !s.offered && !s.signedIn;
+}): boolean => s.firstRun && !s.vaultOpen && !s.offered;
 
 export const signInOffered = (): boolean => readPref(KEY) !== null;
 
