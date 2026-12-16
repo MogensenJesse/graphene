@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.4.2
+
 ### Changed
 - **First start:** Graphene asks you to sign in before it makes or asks for a vault, and a vault from your account can be your first one
 
