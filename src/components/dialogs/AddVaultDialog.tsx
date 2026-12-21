@@ -16,9 +16,9 @@ import {
   openFolder,
 } from "../settings/vaultAdd";
 import Button from "../ui/Button";
-import Checkbox from "../ui/Checkbox";
 import Modal from "../ui/Modal";
 import Segmented from "../ui/Segmented";
+import Switch from "../ui/Switch";
 
 type Way = "create" | "open" | "account";
 
@@ -106,10 +106,10 @@ function AddVaultDialog({
 
   // Only for a device that is signed in: the account is what a vault would sync to
   const syncBox = session && (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
-    <label className="settings__check">
-      <Checkbox checked={sync} onChange={(e) => setSync(e.target.checked)} />
-      Sync this vault with your account (needs a paid account)
+    // biome-ignore lint/a11y/noLabelWithoutControl: Switch renders an <input>
+    <label className="settings__switch">
+      <span className="settings__label">Sync this vault</span>
+      <Switch checked={sync} onChange={(e) => setSync(e.target.checked)} />
     </label>
   );
 
@@ -156,21 +156,16 @@ function AddVaultDialog({
             {IS_MOBILE ? (
               <p className="settings__muted">{PRIVATE_VAULT_NOTICE}</p>
             ) : (
-              <>
-                <div className="add-vault__where">
-                  <Button size="sm" onClick={() => void chooseLocation()}>
-                    {location ? "Change location…" : "Choose location…"}
-                  </Button>
-                  <span className="settings__vault-path">
-                    {location
-                      ? joinPath(location, name.trim() || "…")
-                      : "Where the new folder goes"}
-                  </span>
-                </div>
-                <p className="settings__muted">
-                  Graphene makes a new, empty folder with this name there.
-                </p>
-              </>
+              <div className="add-vault__where">
+                <Button size="sm" onClick={() => void chooseLocation()}>
+                  {location ? "Change location…" : "Choose location…"}
+                </Button>
+                <span className="settings__vault-path">
+                  {location
+                    ? joinPath(location, name.trim() || "…")
+                    : "Where the new folder goes"}
+                </span>
+              </div>
             )}
             {syncBox}
           </div>
@@ -178,9 +173,7 @@ function AddVaultDialog({
 
         {way === "open" && (
           <p className="settings__text">
-            Use a folder that already has notes in it, for example one you used
-            with another app. Its notes stay where they are. A folder cannot be
-            inside another vault.
+            Pick a folder that already has notes. They stay where they are.
           </p>
         )}
         {way === "open" && syncBox}
@@ -188,15 +181,12 @@ function AddVaultDialog({
         {way === "account" &&
           (!session ? (
             <p className="settings__text">
-              Sign in to bring a synced vault from your other devices to this
-              one.
+              Sign in to bring a vault from your account.
             </p>
           ) : remotes === null ? (
             <p className="settings__muted">Looking for your vaults…</p>
           ) : remotes.length === 0 ? (
-            <p className="settings__text">
-              There is no other synced vault on your account.
-            </p>
+            <p className="settings__text">No other vaults on your account.</p>
           ) : (
             <>
               {remotes.length > 1 && (

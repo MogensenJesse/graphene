@@ -72,11 +72,11 @@ function AboutPanel({ updater, onShowUpdate }: AboutPanelProps) {
                 {result}
               </p>
             )}
-            <p className="settings__muted">
-              {canInstall
-                ? "Graphene also checks a few seconds after it starts."
-                : "This is a development build: it never updates itself."}
-            </p>
+            {!canInstall && (
+              <p className="settings__muted">
+                This is a development build: it never updates itself.
+              </p>
+            )}
           </section>
         )}
 

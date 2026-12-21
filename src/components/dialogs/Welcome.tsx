@@ -86,12 +86,10 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
         {!session ? (
           <>
             <p className="vault-picker__desc">
-              Your notes are files on this device. Sign in to keep a vault in
-              step across your devices and to share folders and lists with other
-              people. Enter your email address and Graphene sends a six-digit
-              code; the first time, that makes your account. A paid account
-              keeps every vault in step by itself; a new account starts on the
-              free plan.
+              Your notes are files on this device. Sign in to sync them across
+              your devices and to share folders and lists. Graphene emails a
+              six-digit code; the first time, it makes your account. Syncing
+              needs the paid plan.
             </p>
             <SignInForm onSignedIn={() => undefined} />
             <Button onClick={() => finish.current()}>Not now</Button>

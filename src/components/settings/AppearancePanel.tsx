@@ -189,10 +189,6 @@ function AppearancePanel() {
             options={THEME_OPTIONS}
             onChange={chooseTheme}
           />
-          <p className="settings__muted">
-            System follows the device&apos;s light or dark setting and changes
-            with it.
-          </p>
         </section>
       </div>
 
@@ -202,7 +198,7 @@ function AppearancePanel() {
           title="Note font"
           sample="The quick brown fox jumps over the lazy dog. 0123456789"
           sampleClassName="settings__sample--note"
-          hint="Used for reading and editing. In the editor the raw Markdown lines only line up in a monospaced font."
+          hint="Raw Markdown lines only line up in a monospaced font."
         />
 
         <FontField
@@ -210,7 +206,7 @@ function AppearancePanel() {
           title="Code font"
           sample="const total = items.reduce((sum, n) => sum + n, 0);"
           sampleClassName="settings__sample--code"
-          hint="Used for code blocks and inline code. Also the editor's font while the note font is Default."
+          hint="Also the editor's font while the note font is Default."
         />
       </div>
 
@@ -224,11 +220,7 @@ function AppearancePanel() {
             options={WRAP_OPTIONS}
             onChange={setCodeWrap}
           />
-          <p className="settings__muted">
-            Long lines in code blocks, and in a note that is only code in the
-            editor, either continue on the next row or scroll sideways. Alt+Z
-            switches it anywhere.
-          </p>
+          <p className="settings__muted">Alt+Z switches it anywhere.</p>
         </section>
 
         <section className="settings__field">
@@ -240,9 +232,6 @@ function AppearancePanel() {
             options={TEXT_SIZES}
             onChange={chooseSize}
           />
-          <p className="settings__muted">
-            Changes note text and code. The interface has its own size below.
-          </p>
         </section>
 
         <section className="settings__field">
@@ -254,10 +243,6 @@ function AppearancePanel() {
             options={TEXT_SIZES}
             onChange={chooseUiSize}
           />
-          <p className="settings__muted">
-            Changes the text of the sidebar, menus, dialogs and task lists.
-            Notes have their own size above.
-          </p>
         </section>
       </div>
     </>

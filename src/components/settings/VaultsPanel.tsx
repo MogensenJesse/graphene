@@ -1,23 +1,13 @@
 import { useEffect, useState } from "react";
 import { useUnpairedRemotes } from "../../hooks/useUnpairedRemotes";
 import type { Vaults } from "../../hooks/useVaults";
-import { IS_MOBILE, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
+import { IS_MOBILE } from "../../lib/platform";
 import { exportVault } from "../../lib/vault/vaultExport";
 import type { VaultEntry } from "../../lib/vault/vaultList";
 import AddVaultDialog from "../dialogs/AddVaultDialog";
 import Button from "../ui/Button";
-import Checkbox from "../ui/Checkbox";
-import ConfirmBar from "../ui/ConfirmBar";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  TextCursorInputIcon,
-} from "../ui/Icon";
-import IconButton from "../ui/IconButton";
-import InlineInput from "../ui/InlineInput";
-import Tooltip from "../ui/Tooltip";
-import { VaultSync } from "./VaultSync";
-import { downloadAll } from "./vaultAdd";
+import VaultCard from "./VaultCard";
+import { type AddResult, downloadAll, downloadVault } from "./vaultAdd";
 
 interface VaultsPanelProps {
   vaults: Vaults;
@@ -29,9 +19,9 @@ interface VaultsPanelProps {
   onOpenAccount: () => void;
 }
 
-// Add (the Add a vault dialog), open, rename, order, export and remove vaults, choose which ones AI assistants may use and which ones sync.
-// On a phone (Android, iOS) the vaults are folders the app keeps inside its own storage (no folder picker, no assistants, no order): a new one needs a
-// name, and deleting one deletes its notes, so its Delete offers a zip of them first.
+// The vaults, one card each (VaultCard): open, rename, order, export, remove, choose which ones AI assistants may use and which ones sync.
+// This is the list: the vaults of this device, then the vaults of the account that this device lacks (the account is where the vaults
+// live, so they are listed too, with Download), what a card reports back, and the Add a vault dialog.
 function VaultsPanel({
   vaults,
   initialMessage,
@@ -39,11 +29,10 @@ function VaultsPanel({
   onOpenAccount,
 }: VaultsPanelProps) {
   const { recheck } = vaults;
-  // The vaults of the account that this device does not have, for "Download all" and for joining one
+  // The vaults of the account that this device does not have, to download and for joining one
   const { remotes, refresh } = useUnpairedRemotes(vaults.vaults);
-  const [downloading, setDownloading] = useState(false);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
+  // What is being downloaded: a vault of the account (its id) or "all"; one download at a time (each picks a folder or opens a vault)
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(initialMessage);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,13 +57,13 @@ function VaultsPanel({
       );
   };
 
-  const downloadEverything = async () => {
+  const bring = async (what: string, job: () => Promise<AddResult>) => {
     setMessage(null);
     setNotice(null);
-    setDownloading(true);
-    const result = await downloadAll(vaults, remotes ?? []);
-    setDownloading(false);
-    // The first one that came is open now: Settings closes to show it
+    setDownloading(what);
+    const result = await job();
+    setDownloading(null);
+    // The vault that came (the first one, for all) is open now: Settings closes to show it
     if (result.added) onClose();
     else setMessage(result.message);
   };
@@ -95,223 +84,56 @@ function VaultsPanel({
   };
 
   const rename = (vault: VaultEntry, name: string) => {
-    setRenaming(null);
-    if (name === vault.name) return;
     if (!vaults.rename(vault.path, name))
       setMessage(`Another vault is already called "${name}".`);
   };
 
   return (
     <>
-      <p className="settings__text">
-        {IS_MOBILE
-          ? `A vault is a separate set of notes. Switch between them from the top of the list. ${PRIVATE_VAULT_NOTICE}`
-          : "A vault is a folder of notes. Switch between them from the top of the sidebar. Vaults cannot overlap: a folder may not be inside another vault."}
-      </p>
-
-      {remotes && remotes.length > 0 && (
-        <div className="settings__row">
-          <p className="settings__text">
-            {remotes.length === 1
-              ? "1 vault on your account is not on this device."
-              : `${remotes.length} vaults on your account are not on this device.`}
-          </p>
-          <Button
-            size="sm"
-            disabled={downloading}
-            onClick={() => void downloadEverything()}
-          >
-            {downloading
-              ? "Downloading…"
-              : remotes.length === 1
-                ? "Download"
-                : "Download all"}
-          </Button>
-        </div>
-      )}
-
-      <ul className="settings__vaults">
-        {vaults.vaults.map((vault, index) => {
-          const current = vault.path === vaults.active;
-          const missing = vaults.isMissing(vault.path);
-          return (
-            <li key={vault.path} className="settings__vault">
-              <div className="settings__vault-head">
-                {renaming === vault.path ? (
-                  <span className="settings__vault-rename" data-owns-escape>
-                    <InlineInput
-                      className="settings__input"
-                      initial={vault.name}
-                      ariaLabel={`New name for ${vault.name}`}
-                      onCommit={(name) => rename(vault, name)}
-                      onCancel={() => setRenaming(null)}
-                    />
-                  </span>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="settings__vault-name"
-                      onClick={() => {
-                        setMessage(null);
-                        setRenaming(vault.path);
-                      }}
-                    >
-                      {vault.name}
-                    </button>
-                    <Tooltip label="Rename">
-                      <IconButton
-                        size="sm"
-                        aria-label={`Rename ${vault.name}`}
-                        onClick={() => {
-                          setMessage(null);
-                          setRenaming(vault.path);
-                        }}
-                      >
-                        <TextCursorInputIcon size={13} />
-                      </IconButton>
-                    </Tooltip>
-                  </>
-                )}
-                {current && (!IS_MOBILE || vaults.vaults.length > 1) && (
-                  <span className="settings__tag">Open</span>
-                )}
-                {!IS_MOBILE && (
-                  <span className="settings__vault-order">
-                    <Tooltip label="Move up">
-                      <IconButton
-                        size="sm"
-                        aria-label={`Move ${vault.name} up`}
-                        disabled={index === 0}
-                        onClick={() => vaults.move(vault.path, -1)}
-                      >
-                        <ChevronUpIcon size={14} />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip label="Move down">
-                      <IconButton
-                        size="sm"
-                        aria-label={`Move ${vault.name} down`}
-                        disabled={index === vaults.vaults.length - 1}
-                        onClick={() => vaults.move(vault.path, 1)}
-                      >
-                        <ChevronDownIcon size={14} />
-                      </IconButton>
-                    </Tooltip>
-                  </span>
-                )}
-              </div>
-
-              {!IS_MOBILE && (
-                <p className="settings__vault-path">{vault.path}</p>
-              )}
-              {missing && (
-                <p className="settings__error">
-                  Folder not found. Connect the drive or remove this vault.
+      <ul className="settings__cards">
+        {vaults.vaults.map((vault, index) => (
+          <VaultCard
+            key={vault.path}
+            vault={vault}
+            index={index}
+            vaults={vaults}
+            remotes={remotes}
+            exporting={exporting}
+            onOpen={() => open(vault)}
+            onRename={(name) => rename(vault, name)}
+            onExport={() => exportZip(vault)}
+            onRemove={() => {
+              setNotice(null);
+              if (IS_MOBILE) erase(vault);
+              else vaults.remove(vault.path);
+            }}
+            onAction={() => setMessage(null)}
+            onOpenAccount={onOpenAccount}
+            onJoined={refresh}
+          />
+        ))}
+        {remotes?.map((remote) => (
+          <li key={remote.id}>
+            <div className="settings__group settings__group--remote">
+              <section className="settings__field">
+                <h3 className="settings__label">{remote.name}</h3>
+                <Button
+                  size="sm"
+                  className="settings__control"
+                  disabled={downloading !== null}
+                  onClick={() =>
+                    void bring(remote.id, () => downloadVault(vaults, remote))
+                  }
+                >
+                  {downloading === remote.id ? "Downloading…" : "Download"}
+                </Button>
+                <p className="settings__muted">
+                  On your account, not on this device
                 </p>
-              )}
-
-              <VaultSync
-                vault={vault}
-                missing={missing}
-                open={current}
-                onOpenAccount={onOpenAccount}
-                remotes={remotes}
-                setSyncOff={(off) => vaults.setSyncOff(vault.path, off)}
-                onJoined={refresh}
-              />
-
-              {removing === vault.path ? (
-                <ConfirmBar
-                  question={
-                    IS_MOBILE
-                      ? `Delete "${vault.name}" and every note in it? This cannot be undone.`
-                      : `Remove "${vault.name}" from Graphene? The folder and its notes stay on your computer.`
-                  }
-                  confirmLabel={IS_MOBILE ? "Delete" : "Remove"}
-                  confirmDisabled={exporting === vault.path}
-                  extra={
-                    IS_MOBILE && (
-                      <Button
-                        size="sm"
-                        disabled={exporting !== null || missing}
-                        onClick={() => exportZip(vault)}
-                      >
-                        {exporting === vault.path
-                          ? "Saving…"
-                          : "Save as zip first"}
-                      </Button>
-                    )
-                  }
-                  onConfirm={() => {
-                    setNotice(null);
-                    setRemoving(null);
-                    if (IS_MOBILE) erase(vault);
-                    else vaults.remove(vault.path);
-                  }}
-                  onCancel={() => setRemoving(null)}
-                />
-              ) : (
-                // On Android the last vault has no Delete (the app always has one), but it can be saved as a zip
-                <div className="settings__vault-foot">
-                  {!IS_MOBILE && (
-                    // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
-                    <label className="settings__check">
-                      <Checkbox
-                        checked={vault.assistantAccess}
-                        onChange={(e) =>
-                          vaults.setAssistantAccess(
-                            vault.path,
-                            e.target.checked,
-                          )
-                        }
-                      />
-                      Share with AI assistants
-                    </label>
-                  )}
-                  <span className="settings__vault-actions">
-                    {!current && (
-                      <Button
-                        size="sm"
-                        disabled={missing}
-                        onClick={() => open(vault)}
-                      >
-                        Open
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      disabled={missing || exporting !== null}
-                      onClick={() => exportZip(vault)}
-                    >
-                      {exporting === vault.path ? "Saving…" : "Save as zip"}
-                    </Button>
-                    {(!IS_MOBILE || vaults.vaults.length > 1) && (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => {
-                          setMessage(null);
-                          setRemoving(vault.path);
-                        }}
-                      >
-                        {IS_MOBILE ? "Delete" : "Remove"}
-                      </Button>
-                    )}
-                  </span>
-                </div>
-              )}
-              {removing !== vault.path &&
-                !IS_MOBILE &&
-                vault.assistantAccess && (
-                  <p className="settings__muted">
-                    AI assistants you have connected can read and change the
-                    notes and tasks in this vault.
-                  </p>
-                )}
-            </li>
-          );
-        })}
+              </section>
+            </div>
+          </li>
+        ))}
       </ul>
 
       {message && (
@@ -335,6 +157,16 @@ function VaultsPanel({
         >
           Add vault…
         </Button>
+        {remotes && remotes.length > 1 && (
+          <Button
+            disabled={downloading !== null}
+            onClick={() =>
+              void bring("all", () => downloadAll(vaults, remotes))
+            }
+          >
+            {downloading === "all" ? "Downloading…" : "Download all"}
+          </Button>
+        )}
       </div>
       {adding && (
         <AddVaultDialog

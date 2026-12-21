@@ -90,6 +90,12 @@
     border-radius: var(--radius-lg);
   }
 
+  // A vault of the account that is not on this device: an outline, as the card of what is not here yet
+  &__group--remote {
+    background: transparent;
+    border-style: dashed;
+  }
+
   &__group > &__field + &__field {
     border-top: 0.5px solid var(--color-border-secondary);
   }
@@ -333,66 +339,49 @@
     border-radius: var(--radius-pill);
   }
 
-  &__vault-order {
-    display: flex;
-    gap: 2px;
-    margin-left: auto;
-  }
-
+  // A folder is one line; the whole path is its tooltip
   &__vault-path {
+    min-width: 0;
     font-size: var(--fs-md);
     color: var(--color-text-tertiary);
-    overflow-wrap: anywhere;
+    @include mixins.ellipsis;
     user-select: text;
   }
 
-  &__vault-sync {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 4px;
+  // The path sits close under the name it belongs to
+  &__field > &__vault-path {
+    margin-top: -4px;
   }
 
-  // "Sync": the heading of the block under a vault's name and folder
-  &__vault-sync-title {
-    margin: 0;
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    color: var(--color-text-secondary);
-  }
-
-  // "Join a vault on your account": under the switch of a vault that does not sync yet
-  &__vault-join {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
-  }
-
-  &__vault-foot {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 4px;
-  }
-
+  // The buttons at the right of a vault's name: Open (not the open vault) and the "…" menu
   &__vault-actions {
     display: flex;
-    gap: 12px;
-    margin-left: auto;
+    align-items: center;
+    gap: var(--space-3);
   }
 
-  &__check {
+  // The cards of the vaults, one under the other
+  &__cards {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // A switch and its name on one line, the whole line a target (a phone's finger); what the row says about it follows below
+  &__switch {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
-    font-size: var(--fs-md);
-    color: var(--color-text-secondary);
+    justify-content: space-between;
+    gap: 16px;
     cursor: pointer;
+  }
 
-    .checkbox {
-      margin: 0;
-    }
+  &__switch + &__muted,
+  &__switch + &__error {
+    margin-top: -4px;
   }
 }
 
@@ -493,5 +482,10 @@
       min-height: 40px;
     }
 
+    // A switch line is as tall as a finger; the margin takes it back out of the card's padding, so the card keeps its height
+    .settings__switch {
+      min-height: var(--touch);
+      margin-block: -10px;
+    }
   }
 }

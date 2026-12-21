@@ -11,6 +11,7 @@
 // Components. The shared primitives come first, so a partial that restyles one wins at equal specificity.
 @use 'components/Button';
 @use 'components/Checkbox';
+@use 'components/Switch';
 @use 'components/ConfirmBar';
 @use 'components/ItemHeader';
 @use 'components/CodeBlock';

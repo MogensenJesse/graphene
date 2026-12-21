@@ -22,7 +22,7 @@ const megabytes = (bytes: number) =>
   `${(bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 })} MB`;
 
 // The account that syncing needs: a code mailed to an email address signs in, or makes the account the first time (no password).
-// What is synced is chosen per vault, in the Vaults section. `vaultPaths` are the vaults of this device, which stop syncing when the
+// A vault syncs by itself on a paid account; each one has its own switch in the Vaults section. `vaultPaths` are the vaults of this device, which stop syncing when the
 // account is deleted.
 function AccountPanel({
   vaultPaths,
@@ -115,10 +115,7 @@ function AccountPanel({
               {tier === null ? "…" : tier === "paid" ? "Paid" : "Free"}
             </span>
             {tier === "free" && (
-              <p className="settings__muted">
-                Syncing is a paid feature. You can sign in, but a vault does not
-                sync until the account is on the paid plan.
-              </p>
+              <p className="settings__muted">Syncing needs the paid plan.</p>
             )}
           </section>
         </div>
@@ -144,9 +141,9 @@ function AccountPanel({
           </>
         )}
         <SharedWithYou vault={activeVault} />
-        <p className="settings__text">
-          Turn syncing on for a vault in the Vaults section. Your notes stay in
-          your vault's folder as plain files; sync only copies them.
+        <p className="settings__muted">
+          Your notes stay in the vault folders as plain files; sync only copies
+          them.
         </p>
         {deleting ? (
           <ConfirmBar
@@ -203,9 +200,8 @@ function AccountPanel({
           </div>
         )}
         <p className="settings__muted">
-          Copy diagnostics puts a few lines about syncing on this device on the
-          clipboard, to paste into a message when something is missing. It has
-          no notes, names or email address in it.
+          Copy diagnostics copies a few lines about syncing, with no notes,
+          names or email address.
         </p>
         {othersOut && (
           <p className="settings__muted">
@@ -230,9 +226,8 @@ function AccountPanel({
         </p>
       )}
       <p className="settings__text">
-        Sign in to keep a vault in step across your devices. Enter your email
-        address and Graphene sends a six-digit code; the first time, that makes
-        your account.
+        Sign in to sync your vaults. Graphene emails a six-digit code; the first
+        time, it makes your account.
       </p>
       <SignInForm
         onSignedIn={(next) => {
