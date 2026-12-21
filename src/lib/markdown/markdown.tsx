@@ -8,16 +8,18 @@ import { useClipboard } from "../../hooks/useClipboard";
 import { openLink } from "../openLink";
 import rehypeCodeLines from "./rehypeCodeLines";
 import rehypeSections from "./rehypeSections";
+import rehypeSourceOffsets, { sourceSpan } from "./rehypeSourceOffsets";
 
 // No `as const` — it makes the array readonly and triggers TS4104 on remarkPlugins
 export const REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 
 // Colours fenced code by its language tag (```js), untagged or unknown tags stay plain, then puts each line in a span for
 // the line numbers (rehypeCodeLines), and last wraps each heading with what is under it in a section the reading view can fold
-// (rehypeSections).
+// (rehypeSections). Each block also says where it stands in the text (rehypeSourceOffsets), for the position the editor opens at.
 export const REHYPE_PLUGINS = [
   rehypeHighlight,
   rehypeCodeLines,
+  rehypeSourceOffsets,
   rehypeSections,
 ];
 
@@ -28,10 +30,11 @@ function languageOf(children: ReactNode): string {
 }
 
 // Fenced code in notes gets a copy button and a language label
-function MarkdownPre({ children }: { children?: ReactNode }) {
+function MarkdownPre({ at, children }: { at?: string; children?: ReactNode }) {
   const { copy, copied } = useClipboard();
   return (
     <CodeBlock
+      at={at}
       lang={languageOf(children)}
       copied={copied}
       onCopy={(text) => copy(text.replace(/\n$/, ""))}
@@ -42,10 +45,12 @@ function MarkdownPre({ children }: { children?: ReactNode }) {
 }
 
 export const MARKDOWN_COMPONENTS: Components = {
-  pre: ({ children }) => <MarkdownPre>{children}</MarkdownPre>,
+  pre: ({ node, children }) => (
+    <MarkdownPre at={sourceSpan(node?.position)}>{children}</MarkdownPre>
+  ),
   // A table wider than the column scrolls sideways inside its own box instead of crushing the cells (see _NoteDetail)
-  table: ({ children }) => (
-    <div className="md-table">
+  table: ({ node, children }) => (
+    <div className="md-table" data-at={sourceSpan(node?.position)}>
       <table>{children}</table>
     </div>
   ),

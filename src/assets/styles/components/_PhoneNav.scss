@@ -96,7 +96,7 @@
   display: none;
 }
 
-// The brand in the list's header is a button (Trash and Settings are behind it, see SidebarHeader): as tall as a finger, and it takes
+// The brand in the list's header is a button (the account, Trash and Settings are behind it, see SidebarHeader): as tall as a finger, and it takes
 // the taps the drag strip would otherwise get
 .app__sidebar--screen .sidebar__brand--menu {
   height: var(--touch);

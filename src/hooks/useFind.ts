@@ -227,8 +227,8 @@ export function useFoundTask(
   }, [found]);
 }
 
-/** Scrolls a textarea so the text at `offset` is in view. A hidden copy of the text measures where that is. */
-function scrollToOffset(el: HTMLTextAreaElement, offset: number): void {
+/** How far down a textarea's content the line of the text at `offset` ends (a hidden copy of the text measures it) */
+function lineBottomAt(el: HTMLTextAreaElement, offset: number): number {
   const style = getComputedStyle(el);
   const mirror = document.createElement("div");
   for (const p of [
@@ -256,7 +256,29 @@ function scrollToOffset(el: HTMLTextAreaElement, offset: number): void {
   document.body.appendChild(mirror);
   const bottom = mirror.scrollHeight; // the bottom of the match's line
   mirror.remove();
-  const line = Number.parseFloat(style.lineHeight) || 20;
+  return bottom;
+}
+
+const lineHeightOf = (el: HTMLTextAreaElement) =>
+  Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
+
+/** Scrolls a textarea so the line of the text at `offset` is at its top (the first line: the very top, padding and all). */
+export function scrollOffsetToTop(
+  el: HTMLTextAreaElement,
+  offset: number,
+): void {
+  const style = getComputedStyle(el);
+  const top =
+    lineBottomAt(el, offset) -
+    lineHeightOf(el) -
+    (Number.parseFloat(style.paddingBottom) || 0);
+  el.scrollTop = top <= (Number.parseFloat(style.paddingTop) || 0) ? 0 : top;
+}
+
+/** Scrolls a textarea so the text at `offset` is in view. */
+function scrollToOffset(el: HTMLTextAreaElement, offset: number): void {
+  const bottom = lineBottomAt(el, offset);
+  const line = lineHeightOf(el);
   if (bottom - line < el.scrollTop || bottom > el.scrollTop + el.clientHeight)
     el.scrollTop = Math.max(0, bottom - el.clientHeight / 2);
 }

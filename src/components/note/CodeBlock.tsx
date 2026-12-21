@@ -4,6 +4,8 @@ import Tooltip from "../ui/Tooltip";
 
 interface CodeBlockProps {
   children: ReactNode;
+  // Where the block stands in the note's text, "start:end" (lib/markdown/rehypeSourceOffsets)
+  at?: string;
   // The fence's language tag; nothing is shown for an untagged block
   lang?: string;
   copied: boolean;
@@ -11,11 +13,11 @@ interface CodeBlockProps {
   onCopy: (text: string) => void;
 }
 
-function CodeBlock({ children, lang, copied, onCopy }: CodeBlockProps) {
+function CodeBlock({ children, at, lang, copied, onCopy }: CodeBlockProps) {
   const preRef = useRef<HTMLPreElement>(null);
 
   return (
-    <div className="code-block">
+    <div className="code-block" data-at={at}>
       <pre ref={preRef}>{children}</pre>
       <div className="code-block__bar">
         {lang && <span className="code-block__lang">{lang}</span>}

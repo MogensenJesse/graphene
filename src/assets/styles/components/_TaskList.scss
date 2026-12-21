@@ -24,15 +24,27 @@ $done: 'li.task-list-item:has(> input:checked, > p > input:checked)';
   .task-grip {
     position: absolute;
     left: -22px;
-    top: 0.15em;
+    top: 0.08em; // with the checkbox below, the middle of the first line's letters (not of its line box)
     display: grid;
     place-items: center;
     width: 20px;
-    height: 1.6em;
+    height: calc(var(--lh-prose) * 1em);
     color: var(--color-text-tertiary);
     cursor: grab;
     opacity: 0;
     user-select: none;
+  }
+
+  // The checkbox sits a little lower than in Settings: its middle (7px above its bottom edge) is then 0.31em above the baseline, the middle of the
+  // letters between the lowercase and the capitals, at any text size. The grip's middle is the same line.
+  li.task-list-item > input.checkbox,
+  li.task-list-item > p > input.checkbox {
+    vertical-align: calc(0.31em - 7px);
+  }
+
+  // A paragraph in a loose list has a shorter line than the item's own
+  li.task-list-item:has(> p) > .task-grip {
+    height: calc(var(--lh-relaxed) * 1em);
   }
 
   li.task-list-item:hover > .task-grip,

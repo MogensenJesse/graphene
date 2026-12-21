@@ -11,6 +11,7 @@ import { noteColor } from "../../lib/fileFormat";
 import { doneLast, neighbourTaskItem } from "../../lib/markdown/markdownFormat";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
+import { provideReadingPosition } from "../../lib/ui/readingPosition";
 import type { Folder, Item } from "../../types";
 import ColumnResizer from "../ui/ColumnResizer";
 import type { MenuEntry } from "../ui/ContextMenu";
@@ -86,6 +87,7 @@ function NoteDetail({
 }: NoteDetailProps) {
   perfRender("NoteDetail");
   const markdownRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   // The rendered note text only (not the word count under it), for find
   const textRef = useRef<HTMLDivElement>(null);
   const find = useFindState(findSignal);
@@ -95,6 +97,12 @@ function NoteDetail({
   const { copy } = useClipboard();
 
   const noteId = note.id;
+
+  // Edit opens the editor where this view is scrolled to (see lib/ui/readingPosition)
+  useEffect(
+    () => provideReadingPosition(noteId, () => bodyRef.current),
+    [noteId],
+  );
 
   // A note that a search result opened, or that the find bar is used in, shows every section open until another note is shown:
   // a match is never hidden in a fold, and the folds do not close under the reader
@@ -280,6 +288,7 @@ function NoteDetail({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: mouse-only shortcut, keyboard users have Ctrl+E and the Edit button. Double-click on empty space (not on text, so word-select still works) starts editing */}
       <div
         className="note-detail__body"
+        ref={bodyRef}
         data-scrollbar
         onContextMenu={handleBodyMenu}
         onDoubleClick={(e) => {

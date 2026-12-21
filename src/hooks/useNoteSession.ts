@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { Mode } from "../components/app/appMode";
 import type { SidebarTab } from "../components/sidebar/sidebarTabs";
+import { keepReadingPosition } from "../lib/ui/readingPosition";
 import type { Folder, Item, ItemKind } from "../types";
 import { useEditConflict } from "./useEditConflict";
 import type { AddItemFields, UpdateItemFields, useItems } from "./useItems";
@@ -225,6 +226,7 @@ export function useNoteSession({
   });
 
   const handleEdit = useStable(() => {
+    keepReadingPosition(); // the editor opens at the text the reading view shows
     editingIdRef.current = selectedId;
     setMode("edit");
   });
@@ -307,6 +309,7 @@ export function useNoteSession({
   // something else, so bump the key to remount it on this item.
   const handleEditItem = useStable((id: string) => {
     closeFloating(); // a phone: the editor is a screen above the list
+    keepReadingPosition();
     leaveEditor();
     setSelectedId(id);
     setSelectedFolderId(null);
