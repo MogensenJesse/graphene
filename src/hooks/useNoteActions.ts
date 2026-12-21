@@ -4,6 +4,7 @@ import {
   moveTaskItem,
   toggleTaskAt,
 } from "../lib/markdown/markdownFormat";
+import { moveUnit, type Unit } from "../lib/markdown/moveUnit";
 import { reportError } from "../lib/reportError";
 import type { ColorKey } from "../lib/tasks/taskStore";
 import type { Item } from "../types";
@@ -68,6 +69,15 @@ export function useNoteActions({
     },
   );
 
+  // A block, a section or a list item of the text moved before or after another of its kind (lib/markdown/moveUnit)
+  const handleMoveUnit = useStable(
+    (id: string, from: Unit, to: Unit, after: boolean) => {
+      const item = itemsRef.current.find((i) => i.id === id);
+      const body = item && moveUnit(item.body, from, to, after);
+      if (body) updateItem(id, { body });
+    },
+  );
+
   // A note's colour is a line in its frontmatter (lib/fileFormat `noteColor`): changing it is an edit like any other, so it syncs
   const handleColorItem = useStable((id: string, color: ColorKey | null) => {
     const source = itemsRef.current.find((i) => i.id === id);
@@ -102,6 +112,7 @@ export function useNoteActions({
     handleToggleTask,
     handleSortChecklist,
     handleMoveChecklistItem,
+    handleMoveUnit,
     handleColorItem,
     handleDuplicate,
   };

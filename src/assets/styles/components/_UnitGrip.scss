@@ -1,0 +1,31 @@
+// The handle that drags a piece of a note's text in the reading view (components/note/UnitGrip): one grip in the left margin, level with
+// the first line of the piece the mouse is over. A heading has the fold arrow (_MarkdownFold.scss) just beside it, further out; the column's
+// edge strip (_ColumnResizer.scss) is beyond both. Not drawn on a touch screen: the long-press menu has Move up and Move down.
+
+.note-detail__markdown {
+  .unit-grip {
+    position: absolute;
+    left: -18px;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: calc(var(--lh-prose) * 1em);
+    margin-top: 0.08em;
+    color: var(--color-text-tertiary);
+    cursor: grab;
+    user-select: none;
+    animation: var(--anim-fade);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-text-primary);
+      }
+    }
+  }
+
+  @media (pointer: coarse) {
+    .unit-grip {
+      display: none;
+    }
+  }
+}

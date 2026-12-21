@@ -1,6 +1,6 @@
 // Marks each block of a rendered note with where it stands in the note's text: data-at="start:end" (offsets in the text the renderer was
 // given). The reading view's scroll position can then be told in text (lib/ui/readingPosition), and the editor opens at the same words.
-// Code blocks and tables are marked by their own components (lib/markdown/markdown), which do not pass the plugin's attribute on.
+// Code blocks and tables are drawn by components of their own (lib/markdown/markdown), which pass the attributes on (rehypeMoveUnits `dataProps`).
 import type { Element, Root } from "hast";
 
 const BLOCKS = new Set([
@@ -8,6 +8,8 @@ const BLOCKS = new Set([
   "li",
   "blockquote",
   "hr",
+  "pre",
+  "table",
   "h1",
   "h2",
   "h3",

@@ -441,6 +441,7 @@ function MainApp({
     handleToggleTask,
     handleSortChecklist,
     handleMoveChecklistItem,
+    handleMoveUnit,
     handleColorItem,
     handleDuplicate,
   } = useNoteActions({
@@ -622,6 +623,7 @@ function MainApp({
           onToggleTask={handleToggleTask}
           onSortChecklist={handleSortChecklist}
           onMoveChecklistItem={handleMoveChecklistItem}
+          onMoveUnit={handleMoveUnit}
           findSignal={findSignal}
           searchMark={searchMark?.id === selectedItem.id ? searchMark : null}
           deleteKeyEnabled

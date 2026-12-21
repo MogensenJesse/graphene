@@ -7,10 +7,13 @@ import {
   useFindState,
   useSearchMark,
 } from "../../hooks/useFind";
+import { useLatest } from "../../hooks/useLatest";
 import { noteColor } from "../../lib/fileFormat";
 import { doneLast, neighbourTaskItem } from "../../lib/markdown/markdownFormat";
+import type { Unit, UnitKind } from "../../lib/markdown/moveUnit";
 import { openLink } from "../../lib/openLink";
 import { perfRender } from "../../lib/perf";
+import type { DragKind } from "../../lib/ui/dragStore";
 import { provideReadingPosition } from "../../lib/ui/readingPosition";
 import type { Folder, Item } from "../../types";
 import ColumnResizer from "../ui/ColumnResizer";
@@ -30,6 +33,7 @@ import FindBar from "./FindBar";
 import ItemActions from "./ItemActions";
 import ItemHeader from "./ItemHeader";
 import type { TaskActions } from "./MarkdownTasks";
+import UnitGrip from "./UnitGrip";
 import WordCount from "./WordCount";
 
 // The search results whose note has been shown all open already (see `shown` in NoteDetail)
@@ -60,6 +64,8 @@ interface NoteDetailProps {
     to: number,
     after: boolean,
   ) => void;
+  // Move a block, a section or a list item of the text before another of its kind (after it when `after`): lib/markdown/moveUnit
+  onMoveUnit: (id: string, from: Unit, to: Unit, after: boolean) => void;
   // Goes up on each Ctrl+F; the find bar opens when it changes
   findSignal: number;
   // The word a search result was found by, painted in the text until the next click or key press
@@ -80,6 +86,7 @@ function NoteDetail({
   onToggleTask,
   onSortChecklist,
   onMoveChecklistItem,
+  onMoveUnit,
   findSignal,
   searchMark,
   deleteKeyEnabled,
@@ -116,15 +123,73 @@ function NoteDetail({
 
   // A checklist item is dragged by its grip, and lands next to another item of the note, in its own checklist or another (the rows
   // carry data-sort-*)
+  // The other pieces of the text (a block, a section, a list item) are dragged by the grip in the margin (UnitGrip). The page says where each
+  // is (data-sort-*), so a drop is only done on the text the drag began on: if it changed meanwhile, what the ids point at may be gone
+  const bodyNow = useLatest(note.body);
+  const heldBody = useRef("");
+  const unitAt = (el: Element | null): Unit | null => {
+    const d = (el as HTMLElement | null)?.dataset;
+    if (!d?.sortKind || !d.sortId || !d.sortEnd) return null;
+    const num = (s?: string) => (s === undefined ? undefined : Number(s));
+    return {
+      kind: d.sortKind as UnitKind,
+      start: Number(d.sortId.slice(1)),
+      end: Number(d.sortEnd),
+      gapAfter: num(d.sortGapAfter),
+      gapBefore: num(d.sortGapBefore),
+    };
+  };
+  const moveUnitIfSame = (
+    then: string,
+    from: Element | null,
+    to: Element | null,
+    after: boolean,
+  ) => {
+    const a = unitAt(from);
+    const b = unitAt(to);
+    if (a && b && bodyNow.current === then) onMoveUnit(noteId, a, b, after);
+  };
   const { drag, startDrag } = useDragToFolder((source, _target, near) => {
-    if (source.kind === "checkItem" && near)
+    if (!near) return;
+    if (source.kind === "checkItem")
       onMoveChecklistItem(
         noteId,
         Number(source.id),
         Number(near.id),
         near.after,
       );
+    else if (
+      source.kind === "block" ||
+      source.kind === "section" ||
+      source.kind === "listItem"
+    ) {
+      const byId = (id: string) =>
+        markdownRef.current?.querySelector(`[data-sort-id="${id}"]`) ?? null;
+      moveUnitIfSame(
+        heldBody.current,
+        byId(source.id),
+        byId(near.id),
+        near.after,
+      );
+    }
   });
+  const grabUnit = useCallback(
+    (e: React.PointerEvent, el: HTMLElement) => {
+      heldBody.current = bodyNow.current;
+      // The words of a section are its heading's
+      const words =
+        (el.dataset.sortKind === "section" ? el.firstElementChild : el) ?? el;
+      startDrag(e, {
+        kind: el.dataset.sortKind as DragKind,
+        id: el.dataset.sortId ?? "",
+        label:
+          (words.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40) ||
+          "Block",
+        parent: el.dataset.sortParent,
+      });
+    },
+    [startDrag, bodyNow],
+  );
   const dragItem = useCallback<NonNullable<TaskActions["drag"]>>(
     (e, item) =>
       startDrag(e, {
@@ -170,6 +235,26 @@ function NoteDetail({
     // The step up or down: what dragging by the grip does, for a finger (the grip is not drawn on a touch screen)
     const above = neighbourTaskItem(note.body, itemAt, -1);
     const below = neighbourTaskItem(note.body, itemAt, 1);
+    // A piece of the text that is not a checklist item: a step up or down among those of its kind (a section among its parent's, a list item
+    // among its list's, a block among all the blocks)
+    const piece = Number.isNaN(itemAt)
+      ? (target?.closest("[data-sort-kind]") as HTMLElement | null)
+      : null;
+    const peers = piece
+      ? [
+          ...(markdownRef.current?.querySelectorAll<HTMLElement>(
+            `[data-sort-kind="${piece.dataset.sortKind}"]`,
+          ) ?? []),
+        ].filter(
+          (el) =>
+            piece.dataset.sortKind === "block" ||
+            el.dataset.sortParent === piece.dataset.sortParent,
+        )
+      : [];
+    const at = piece ? peers.indexOf(piece) : -1;
+    const before = peers[at - 1] ?? null;
+    const afterIt = peers[at + 1] ?? null;
+    const then = note.body;
     const here: MenuEntry[] = [
       ...(selection
         ? [{ label: "Copy", keys: "Ctrl+C", onSelect: () => copy(selection) }]
@@ -203,6 +288,22 @@ function NoteDetail({
                 if (below !== null)
                   onMoveChecklistItem(note.id, itemAt, below, true);
               },
+            },
+          ]
+        : []),
+      ...(piece && (before || afterIt)
+        ? [
+            {
+              label: "Move up",
+              icon: <ChevronUpIcon size={14} />,
+              disabled: !before,
+              onSelect: () => moveUnitIfSame(then, piece, before, false),
+            },
+            {
+              label: "Move down",
+              icon: <ChevronDownIcon size={14} />,
+              disabled: !afterIt,
+              onSelect: () => moveUnitIfSame(then, piece, afterIt, true),
             },
           ]
         : []),
@@ -310,6 +411,7 @@ function NoteDetail({
           </div>
           {/* Inside the column, so its edges are as tall as the text and scroll with it */}
           <ColumnResizer />
+          <UnitGrip container={markdownRef} drag={drag} onGrab={grabUnit} />
         </div>
       </div>
 

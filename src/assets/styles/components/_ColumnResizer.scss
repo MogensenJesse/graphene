@@ -20,15 +20,15 @@
     pointer-events: auto;
     outline: none;
 
-    // Each strip sits outside the text's margin, where a checklist's grip and a heading's arrow are (components/_TaskList.scss,
-    // _MarkdownFold.scss: both end 4px out and start 26px out), so they never lie under it. It stays inside the pane where the
-    // pane's padding is narrow (a phone).
+    // Each strip sits outside the text's margin, where a checklist's grip, a block's grip and a heading's arrow are (components/_TaskList.scss,
+    // _UnitGrip.scss, _MarkdownFold.scss: they end 2px out and start 34px out at most), so they never lie under it. It stays inside the
+    // pane where the pane's padding is narrow (a phone).
     &--left {
-      left: max(-40px, calc(4px - var(--pane-pad, 44px)));
+      left: max(-44px, calc(0px - var(--pane-pad, 44px)));
     }
 
     &--right {
-      right: max(-40px, calc(4px - var(--pane-pad, 44px)));
+      right: max(-44px, calc(0px - var(--pane-pad, 44px)));
     }
 
     // A thin line shows where the edge is when it is pointed at, focused or dragged

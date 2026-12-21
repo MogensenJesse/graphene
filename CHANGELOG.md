@@ -8,6 +8,7 @@
 - **Phone:** the Graphene menu (the logo) is the same in Notes and Tasks and holds your account: the email (opens Settings > Account), Trash (Notes), Settings and **Sign out**; signed out it offers **Sign in**
 
 ### New
+- **Move text by dragging:** in a note's reading view, hover a paragraph, heading, code block, table, quote or list item and drag the grip in the margin to reorder it; a heading takes its section along. On a phone, long-press and choose **Move up** or **Move down**
 - **Join a vault:** a folder that already has notes can be merged with a vault on your account (Settings > Vaults, **Join a vault on your account**), so a second device no longer needs an empty folder. Nothing is deleted
 - **Download all:** a new device brings every vault of your account at once, into one folder you choose once (Welcome, Add vault, Settings > Vaults, beside **Add vault…**)
 

@@ -6,14 +6,19 @@
 //   - the pointer goes to whoever follows it (the ghost), straight onto its element, never through React.
 
 // Notes and tasks (and to-do lists) land next to any peer or as a whole on a container; folders and groups only among their siblings
-// A checklist item of a note in the read view lands only among the items of its own checklist (`parent` is where that starts)
+// A checklist item of a note in the read view lands only among the items of its own checklist (`parent` is where that starts). The other
+// pieces of a note's text land as lib/markdown/moveUnit says: a block next to any block, a section among those of its parent (a heading and
+// what is under it), a list item among the items of its list first
 export type DragKind =
   | "item"
   | "folder"
   | "task"
   | "taskList"
   | "taskGroup"
-  | "checkItem";
+  | "checkItem"
+  | "block"
+  | "section"
+  | "listItem";
 
 /** What is dragged. A folder (or group) can only be put among its siblings: those whose parent id is `parent` ("" for the root). */
 export interface DragSource {

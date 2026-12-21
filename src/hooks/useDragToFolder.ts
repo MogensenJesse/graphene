@@ -17,10 +17,22 @@ import {
 } from "../lib/ui/dragStore";
 import { useLatest } from "./useLatest";
 
-// A folder or group is judged by its header; a checklist item by its own box. All three land among their siblings first (a checklist
-// item also lands next to the items of other checklists: see `locate`)
-const byHeader = (kind: DragKind) => kind === "folder" || kind === "taskGroup";
-const siblingsOnly = (kind: DragKind) => byHeader(kind) || kind === "checkItem";
+// A folder, group or section of a note is judged by its header; a checklist item by its own box. They all land among their siblings
+// first (a checklist or list item also lands next to the items of other lists: see `locate`), and a block of a note next to any block
+const byHeader = (kind: DragKind) =>
+  kind === "folder" || kind === "taskGroup" || kind === "section";
+const siblingsOnly = (kind: DragKind) =>
+  byHeader(kind) ||
+  kind === "checkItem" ||
+  kind === "listItem" ||
+  kind === "block";
+// A piece of a note's list lands next to those of other lists too, when none of its own is under the pointer
+const acrossLists = (kind: DragKind) =>
+  kind === "checkItem" || kind === "listItem";
+
+// The row a section is judged by: its heading
+const headerOf = (el: HTMLElement): Element =>
+  /^H[1-6]$/.test(el.tagName) ? el : (el.firstElementChild ?? el);
 
 /** A row the dragged one would land next to: before it, or after it when `after`. */
 export interface NearRow {
@@ -100,12 +112,16 @@ function locate(
       id !== undefined &&
       id !== source.id &&
       alike &&
-      (!siblingsOnly(source.kind) || el.dataset.sortParent === source.parent)
+      (!siblingsOnly(source.kind) ||
+        source.kind === "block" ||
+        el.dataset.sortParent === source.parent)
     ) {
       const row =
-        byHeader(source.kind) && kind === source.kind
-          ? (el.firstElementChild ?? el)
-          : el;
+        source.kind === "section"
+          ? headerOf(el)
+          : byHeader(source.kind) && kind === source.kind
+            ? (el.firstElementChild ?? el)
+            : el;
       const r = row.getBoundingClientRect();
       near = { id, after: y > r.top + r.height / 2 };
       mark = el;
@@ -115,11 +131,11 @@ function locate(
       !other &&
       id !== undefined &&
       id !== source.id &&
-      source.kind === "checkItem" &&
-      kind === "checkItem" &&
+      acrossLists(source.kind) &&
+      kind === source.kind &&
       el.dataset.sortParent !== source.parent &&
       !el.parentElement?.closest(
-        `[data-sort-kind="checkItem"][data-sort-id="${source.id}"]`,
+        `[data-sort-kind="${source.kind}"][data-sort-id="${source.id}"]`,
       )
     ) {
       const r = el.getBoundingClientRect();

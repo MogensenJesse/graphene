@@ -8,12 +8,12 @@
 
   .md-fold {
     position: absolute;
-    left: -26px;
+    left: -34px; // beside the grip that drags the section (_UnitGrip.scss), which is 18px out
     top: 50%;
     translate: 0 -50%;
     display: grid;
     place-items: center;
-    width: 22px;
+    width: 16px;
     height: 22px;
     padding: 0;
     border: 0;
@@ -52,6 +52,8 @@
 
   @media (pointer: coarse) {
     .md-fold {
+      left: -26px; // no grip beside it on a touch screen
+      width: 22px;
       opacity: 0.55;
     }
   }

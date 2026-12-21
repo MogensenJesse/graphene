@@ -60,6 +60,7 @@ export function FoldSection({
   const folded = key !== undefined && !!folds?.folded.has(key);
   return (
     <section
+      {...rest}
       className={className}
       data-fold={key}
       data-folded={folded ? "true" : undefined}

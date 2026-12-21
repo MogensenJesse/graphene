@@ -436,7 +436,10 @@ export function toggleTaskAt(body: string, offset: number): string | null {
 const TASK_LINE = /^([ \t]*)(?:[*+-]|\d{1,9}[.)])[ \t]+\[([ xX])\]/;
 
 /** The text as lines that keep their own endings, and where each starts. */
-function splitLines(value: string): { lines: string[]; starts: number[] } {
+export function splitLines(value: string): {
+  lines: string[];
+  starts: number[];
+} {
   const lines = value.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const starts: number[] = [];
   let pos = 0;
@@ -448,7 +451,7 @@ function splitLines(value: string): { lines: string[]; starts: number[] } {
 }
 
 /** The index of the line that holds the character at `at`. */
-function lineAt(starts: number[], at: number): number {
+export function lineAt(starts: number[], at: number): number {
   let lo = 0;
   let hi = starts.length - 1;
   while (lo < hi) {
