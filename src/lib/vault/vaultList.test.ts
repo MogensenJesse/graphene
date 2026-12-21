@@ -5,6 +5,7 @@ import {
   checkNewVault,
   EMPTY_CONFIG,
   folderName,
+  folderNameFor,
   moveVault,
   nameTaken,
   newVaultNameProblem,
@@ -14,6 +15,7 @@ import {
   serializeVaultConfig,
   setActive,
   setAssistantAccess,
+  setSyncOff,
   uniqueName,
   type VaultConfig,
 } from "./vaultList";
@@ -295,5 +297,72 @@ describe("changing the list", () => {
     ).toHaveLength(3);
     expect(setActive(three, "d:/a").active).toBe("D:/a");
     expect(setActive(three, "D:/nope")).toBe(three);
+  });
+});
+
+describe("syncOff", () => {
+  test("is read only when it is exactly true", () => {
+    const parsed = parseVaultConfig({
+      vaults: [
+        { path: "D:/a", name: "A", syncOff: true },
+        { path: "D:/b", name: "B", syncOff: false },
+        { path: "D:/c", name: "C", syncOff: "yes" },
+        { path: "D:/d", name: "D" },
+      ],
+    });
+    expect(parsed.vaults.map((v) => v.syncOff)).toEqual([
+      true,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("a file from before it has no key, and a vault that syncs is written without one", () => {
+    const a = vault("D:/a", "A");
+    const written = serializeVaultConfig(config([a])) as {
+      vaults: Record<string, unknown>[];
+    };
+    expect("syncOff" in written.vaults[0]).toBe(false);
+  });
+
+  test("is written when set, and read back", () => {
+    const off = setSyncOff(config([vault("D:/a", "A")]), "D:/a", true);
+    const written = serializeVaultConfig(off);
+    expect(
+      parseVaultConfig(JSON.parse(JSON.stringify(written))).vaults[0],
+    ).toEqual({ ...vault("D:/a", "A"), syncOff: true });
+  });
+
+  test("setSyncOff turns it on and off again without leaving a key behind", () => {
+    const start = config([vault("D:/a", "A"), vault("D:/b", "B")]);
+    const off = setSyncOff(start, "d:/A", true); // the path is compared the way every other call does
+    expect(off.vaults.map((v) => v.syncOff)).toEqual([true, undefined]);
+    const on = setSyncOff(off, "D:/a", false);
+    expect(on.vaults[0]).toEqual(vault("D:/a", "A"));
+    expect("syncOff" in on.vaults[0]).toBe(false);
+    expect(setSyncOff(start, "D:/nope", true)).toEqual(start);
+  });
+
+  test("addVault can add a vault that stays on this device", () => {
+    const added = addVault(EMPTY_CONFIG, "D:/a", "A", true);
+    if ("kind" in added) throw new Error("not added");
+    expect(added.entry.syncOff).toBe(true);
+    const plain = addVault(EMPTY_CONFIG, "D:/a", "A");
+    if ("kind" in plain) throw new Error("not added");
+    expect("syncOff" in plain.entry).toBe(false);
+  });
+});
+
+describe("folderNameFor", () => {
+  test("leaves out what a folder cannot have", () => {
+    expect(folderNameFor("Notes")).toBe("Notes");
+    expect(folderNameFor("Plans/2026: v2?")).toBe("Plans2026 v2");
+    expect(folderNameFor("Work. ")).toBe("Work");
+  });
+
+  test("falls back to Vault when nothing is left", () => {
+    expect(folderNameFor("???")).toBe("Vault");
+    expect(folderNameFor("  ")).toBe("Vault");
   });
 });

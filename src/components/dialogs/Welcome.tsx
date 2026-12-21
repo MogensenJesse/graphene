@@ -8,7 +8,7 @@ import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { remoteVaults } from "../../lib/sync/service";
 import { explain } from "../../lib/sync/syncMessages";
 import SignInForm from "../settings/SignInForm";
-import { downloadVault } from "../settings/vaultAdd";
+import { downloadAll, downloadVault } from "../settings/vaultAdd";
 import AppBand from "../ui/AppBand";
 import Button from "../ui/Button";
 import { HexagonIcon } from "../ui/Icon";
@@ -67,6 +67,15 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
     else setMessage(result.message);
   };
 
+  const downloadEverything = async (all: ScopeInfo[]) => {
+    setBusy(true);
+    setMessage(null);
+    const result = await downloadAll(vaults, all);
+    setBusy(false);
+    if (result.added) markSignInOffered();
+    else setMessage(result.message);
+  };
+
   return (
     <div className="vault-picker" data-tauri-drag-region>
       <div className="vault-picker__card welcome">
@@ -80,8 +89,9 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
               Your notes are files on this device. Sign in to keep a vault in
               step across your devices and to share folders and lists with other
               people. Enter your email address and Graphene sends a six-digit
-              code; the first time, that makes your account. Syncing is a paid
-              feature, and a new account starts on the free plan.
+              code; the first time, that makes your account. A paid account
+              keeps every vault in step by itself; a new account starts on the
+              free plan.
             </p>
             <SignInForm onSignedIn={() => undefined} />
             <Button onClick={() => finish.current()}>Not now</Button>
@@ -95,6 +105,15 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
                 <p className="vault-picker__desc">
                   Bring a vault from your account, or start with a new one.
                 </p>
+                {remotes.length > 1 && (
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => void downloadEverything(remotes)}
+                  >
+                    Download all
+                  </Button>
+                )}
                 <ul className="settings__vaults welcome__vaults">
                   {remotes.map((remote) => (
                     <li key={remote.id} className="settings__vault">

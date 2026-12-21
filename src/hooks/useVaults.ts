@@ -23,11 +23,18 @@ import {
   renameVault,
   setActive,
   setAssistantAccess,
+  setSyncOff,
   type VaultConfig,
   type VaultEntry,
   type VaultProblem,
 } from "../lib/vault/vaultList";
 import { useLatest } from "./useLatest";
+
+/** How a vault is added: `open` (default true) makes it the open one, `syncOff` keeps it on this device only. */
+export interface AddOptions {
+  open?: boolean;
+  syncOff?: boolean;
+}
 
 type CreateResult = "created" | "empty" | "taken" | "unsaved" | "failed";
 type EraseResult = "erased" | "last" | "unsaved" | "failed";
@@ -51,7 +58,7 @@ export interface Vaults {
   /** "missing": the folder is gone. "unsaved": a note or a task could not be saved, so the switch was held back once (the toast says so) */
   switchTo: (path: string) => Promise<"opened" | "missing" | "unsaved">;
   /** Adds the folder and opens it. A problem (already a vault, overlaps one) means nothing was added; so does null when the unsaved changes held it back (the toast says so). */
-  add: (path: string) => Promise<VaultProblem | null>;
+  add: (path: string, options?: AddOptions) => Promise<VaultProblem | null>;
   /** Takes it off the list; the folder and its notes stay on disk. False when the unsaved changes held it back (the open vault stays). */
   remove: (path: string) => Promise<boolean>;
   /**
@@ -62,6 +69,7 @@ export interface Vaults {
   create: (
     name: string,
     prepare?: (path: string) => void,
+    options?: AddOptions,
   ) => Promise<CreateResult>;
   /**
    * Android, first run: makes the app's own vault `Notes` and opens it. The first start does not make it itself, so that the
@@ -77,6 +85,8 @@ export interface Vaults {
   rename: (path: string, name: string) => boolean;
   move: (path: string, delta: -1 | 1) => void;
   setAssistantAccess: (path: string, assistantAccess: boolean) => void;
+  /** The person keeps this vault on this device only (true), or lets the account sync it again (false). Does not start or stop a sync. */
+  setSyncOff: (path: string, syncOff: boolean) => void;
 }
 
 async function missingKeys(vaults: VaultEntry[]): Promise<Set<string>> {
@@ -188,13 +198,15 @@ export function useVaults(
   );
 
   const add = useCallback(
-    async (path: string) => {
-      if (!(await leave.current())) return null;
-      const result = addVault(configRef.current, path);
+    async (path: string, { open = true, syncOff = false }: AddOptions = {}) => {
+      if (open && !(await leave.current())) return null;
+      const result = addVault(configRef.current, path, undefined, syncOff);
       if ("kind" in result) return result;
-      flush.current(); // what was typed while it waited
+      if (open) flush.current(); // what was typed while it waited
       markMissing(path, false);
-      commit(setActive(result.config, result.entry.path));
+      commit(
+        open ? setActive(result.config, result.entry.path) : result.config,
+      );
       return null;
     },
     [commit, flush, leave, markMissing],
@@ -227,6 +239,7 @@ export function useVaults(
     async (
       name: string,
       prepare?: (path: string) => void,
+      { open = true, syncOff = false }: AddOptions = {},
     ): Promise<CreateResult> => {
       const clean = name.trim();
       if (clean === "") return "empty";
@@ -234,14 +247,16 @@ export function useVaults(
       if (switching.current) return "failed"; // a second tap while the first is still making it
       switching.current = true;
       try {
-        if (!(await leave.current())) return "unsaved";
+        if (open && !(await leave.current())) return "unsaved";
         const path = await makePrivateVaultFolder(nanoid());
-        const result = addVault(configRef.current, path, clean);
+        const result = addVault(configRef.current, path, clean, syncOff);
         if ("kind" in result) return "failed"; // a folder of its own cannot overlap another vault
         prepare?.(path);
-        flush.current(); // what was typed while it waited
+        if (open) flush.current(); // what was typed while it waited
         markMissing(path, false);
-        commit(setActive(result.config, result.entry.path));
+        commit(
+          open ? setActive(result.config, result.entry.path) : result.config,
+        );
         return "created";
       } catch (err) {
         console.error("[vaults] could not make the vault:", err);
@@ -295,6 +310,12 @@ export function useVaults(
     [commit],
   );
 
+  const keepHere = useCallback(
+    (path: string, syncOff: boolean) =>
+      commit(setSyncOff(configRef.current, path, syncOff)),
+    [commit],
+  );
+
   const isMissing = useCallback(
     (path: string) => missing.has(pathKey(path)),
     [missing],
@@ -322,6 +343,7 @@ export function useVaults(
       rename,
       move,
       setAssistantAccess: allowAssistants,
+      setSyncOff: keepHere,
     }),
     [
       ready,
@@ -341,6 +363,7 @@ export function useVaults(
       rename,
       move,
       allowAssistants,
+      keepHere,
     ],
   );
 }

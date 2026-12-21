@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useUnpairedRemotes } from "../../hooks/useUnpairedRemotes";
 import type { Vaults } from "../../hooks/useVaults";
 import { IS_MOBILE, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
 import { exportVault } from "../../lib/vault/vaultExport";
@@ -16,6 +17,7 @@ import IconButton from "../ui/IconButton";
 import InlineInput from "../ui/InlineInput";
 import Tooltip from "../ui/Tooltip";
 import { VaultSync } from "./VaultSync";
+import { downloadAll } from "./vaultAdd";
 
 interface VaultsPanelProps {
   vaults: Vaults;
@@ -37,6 +39,9 @@ function VaultsPanel({
   onOpenAccount,
 }: VaultsPanelProps) {
   const { recheck } = vaults;
+  // The vaults of the account that this device does not have, for "Download all" and for joining one
+  const { remotes, refresh } = useUnpairedRemotes(vaults.vaults);
+  const [downloading, setDownloading] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -61,6 +66,17 @@ function VaultsPanel({
       setMessage(
         `"${vault.name}" is gone from the list, but its files could not be deleted.`,
       );
+  };
+
+  const downloadEverything = async () => {
+    setMessage(null);
+    setNotice(null);
+    setDownloading(true);
+    const result = await downloadAll(vaults, remotes ?? []);
+    setDownloading(false);
+    // The first one that came is open now: Settings closes to show it
+    if (result.added) onClose();
+    else setMessage(result.message);
   };
 
   const exportZip = async (vault: VaultEntry) => {
@@ -92,6 +108,27 @@ function VaultsPanel({
           ? `A vault is a separate set of notes. Switch between them from the top of the list. ${PRIVATE_VAULT_NOTICE}`
           : "A vault is a folder of notes. Switch between them from the top of the sidebar. Vaults cannot overlap: a folder may not be inside another vault."}
       </p>
+
+      {remotes && remotes.length > 0 && (
+        <div className="settings__row">
+          <p className="settings__text">
+            {remotes.length === 1
+              ? "1 vault on your account is not on this device."
+              : `${remotes.length} vaults on your account are not on this device.`}
+          </p>
+          <Button
+            size="sm"
+            disabled={downloading}
+            onClick={() => void downloadEverything()}
+          >
+            {downloading
+              ? "Downloading…"
+              : remotes.length === 1
+                ? "Download"
+                : "Download all"}
+          </Button>
+        </div>
+      )}
 
       <ul className="settings__vaults">
         {vaults.vaults.map((vault, index) => {
@@ -179,6 +216,9 @@ function VaultsPanel({
                 missing={missing}
                 open={current}
                 onOpenAccount={onOpenAccount}
+                remotes={remotes}
+                setSyncOff={(off) => vaults.setSyncOff(vault.path, off)}
+                onJoined={refresh}
               />
 
               {removing === vault.path ? (

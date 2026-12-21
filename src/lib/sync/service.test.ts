@@ -2,6 +2,7 @@
 // time per vault, a notice when the sync wrote into the vault, and a folder that is waiting to download a server vault.
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
+import { parseNoteFile } from "../fileFormat";
 import { clearSyncLog, recentSyncs } from "./syncLog";
 import { FakeIo } from "./testing/fakeIo";
 import { FakeServer } from "./testing/fakeServer";
@@ -14,6 +15,7 @@ const h = vi.hoisted(() => ({
   deleteAccount: async (): Promise<void> => {},
   deletedVaults: [] as string[],
   pulls: 0,
+  headError: null as Error | null,
 }));
 
 vi.mock("./account", () => ({
@@ -32,6 +34,10 @@ vi.mock("./account", () => ({
       const r = (h.server as FakeServer).remote();
       return {
         ...r,
+        head: async () => {
+          if (h.headError) throw h.headError;
+          return r.head();
+        },
         pull: async (since: number) => {
           h.pulls++;
           return r.pull(since);
@@ -66,6 +72,7 @@ beforeEach(() => {
   h.ios.clear();
   h.server = new FakeServer();
   h.pulls = 0;
+  h.headError = null;
   h.createVault = async () => "scope-1";
   h.deleteAccount = async () => {};
   h.deletedVaults = [];
@@ -377,4 +384,80 @@ test("a full sync asks the server to collect unused pictures at most every 12 ho
   } finally {
     vi.useRealTimers();
   }
+});
+
+/** The notes of a vault in memory: title and text of each live file */
+const notesOf = (io: FakeIo) =>
+  [...io.files]
+    .filter(([p]) => p.endsWith(".md") && !p.startsWith(".trash/"))
+    .map(([, f]) => parseNoteFile(f.text))
+    .map((n) => ({ title: n.title, body: n.body }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+test("a folder that waits for a download can be asked about until its first sync", async () => {
+  service.expectDownload("/wait", "scope-w");
+  assert.equal(service.downloadScope("/wait"), "scope-w");
+  assert.equal(service.downloadScope("/other"), null);
+  h.ios.set("/wait", new FakeIo());
+  await service.syncVaultNow("/wait");
+  assert.equal(service.downloadScope("/wait"), null);
+});
+
+test("joining a vault that has notes merges it with the account's: nothing is deleted and a clash keeps both texts", async () => {
+  const a = new FakeIo();
+  a.note("n1");
+  a.note("n2");
+  a.state = state("acct");
+  h.ios.set("/a", a);
+  await service.syncVaultNow("/a");
+
+  const b = new FakeIo();
+  b.note("n2", { body: "written on the other device" }); // the same note, other words
+  b.note("n3");
+  h.ios.set("/b", b);
+  await service.joinVault("/b", "acct");
+  assert.equal(JSON.parse(b.state ?? "{}").scope, "acct");
+  await service.syncVaultNow("/b");
+  await service.syncVaultNow("/a");
+
+  const expected = [
+    { title: "Note n1", body: "body of n1" },
+    { title: "Note n2", body: "written on the other device" },
+    { title: "Note n2 (conflict copy)", body: "body of n2" },
+    { title: "Note n3", body: "body of n3" },
+  ];
+  assert.deepEqual(notesOf(b), expected);
+  assert.deepEqual(notesOf(a), expected); // the other device has all of it too
+});
+
+test("joining a copy of the same notes makes no conflict copies", async () => {
+  const a = new FakeIo();
+  a.note("n1");
+  a.state = state("acct");
+  h.ios.set("/a", a);
+  await service.syncVaultNow("/a");
+  const b = new FakeIo();
+  b.note("n1");
+  h.ios.set("/b", b);
+  await service.joinVault("/b", "acct");
+  const report = await service.syncVaultNow("/b");
+  assert.equal(report?.copies, 0);
+  assert.deepEqual(notesOf(b), [{ title: "Note n1", body: "body of n1" }]);
+});
+
+test("joining does nothing to a vault that syncs already", async () => {
+  const b = new FakeIo();
+  b.state = state("mine");
+  h.ios.set("/b", b);
+  await service.joinVault("/b", "acct");
+  assert.equal(JSON.parse(b.state ?? "{}").scope, "mine");
+});
+
+test("joining is refused before anything is written when the account is not on the paid plan", async () => {
+  h.headError = new ApiError("paid", 402, "PT402");
+  const b = new FakeIo();
+  b.note("n1");
+  h.ios.set("/b", b);
+  await assert.rejects(service.joinVault("/b", "acct"), ApiError);
+  assert.equal(b.state, null);
 });

@@ -61,6 +61,10 @@ export function expectDownload(vault: string, scope: string) {
   expected.set(pathKey(vault), scope);
 }
 
+/** The server vault a folder is waiting to download (it has no sync state until its first sync), else null. */
+export const downloadScope = (vault: string): string | null =>
+  expected.get(pathKey(vault)) ?? null;
+
 export const fresh = (scope: string): SyncState => ({
   scope,
   cursor: 0,
@@ -397,6 +401,20 @@ export async function startSyncing(vault: string, name: string) {
   const io = vaultIoTauri(vault);
   if (await loadSyncState(io)) return;
   const scope = await api().createVault(name);
+  await io.writeState(JSON.stringify(fresh(scope)));
+  void syncVaultNow(vault);
+}
+
+/**
+ * Pairs a vault that has notes with a vault of the account, and syncs it at once: that sync merges the two. A note that is in both and the
+ * same is one note; when both changed the same words this device keeps its text and the account's becomes a "(conflict copy)"; every
+ * other note, folder and task goes to the side that lacks it. Nothing is deleted. Does nothing for a vault that syncs already.
+ */
+export async function joinVault(vault: string, scope: string) {
+  const io = vaultIoTauri(vault);
+  if (await loadSyncState(io)) return;
+  // One call the server answers only for a paid account (PT402) that is in this vault (PT403): nothing is written here for a refusal
+  await api().remote(scope).head();
   await io.writeState(JSON.stringify(fresh(scope)));
   void syncVaultNow(vault);
 }

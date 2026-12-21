@@ -11,10 +11,12 @@ import { newVaultNameProblem } from "../../lib/vault/vaultList";
 import {
   type AddResult,
   createVault,
+  downloadAll,
   downloadVault,
   openFolder,
 } from "../settings/vaultAdd";
 import Button from "../ui/Button";
+import Checkbox from "../ui/Checkbox";
 import Modal from "../ui/Modal";
 import Segmented from "../ui/Segmented";
 
@@ -46,6 +48,8 @@ function AddVaultDialog({
   const session = useSyncExternalStore(subscribeSession, getSession);
   const [way, setWay] = useState<Way>("create");
   const [name, setName] = useState("");
+  // A paid account syncs a vault by itself; unticked keeps this one on this device only
+  const [sync, setSync] = useState(true);
   // Where the new folder goes (a computer; Android keeps its vaults in the app's own storage)
   const [location, setLocation] = useState<string | null>(null);
   // The vaults of the account this device does not have yet; null while they are being looked up
@@ -86,7 +90,8 @@ function AddVaultDialog({
   const nameProblem = newVaultNameProblem(name, vaults.vaults, !IS_MOBILE);
   const canCreate = !nameProblem && (IS_MOBILE || location !== null);
   const create = () => {
-    if (canCreate) void run(() => createVault(vaults, name, location));
+    if (canCreate)
+      void run(() => createVault(vaults, name, location, !sync && !!session));
   };
 
   const chooseLocation = async () => {
@@ -98,6 +103,15 @@ function AddVaultDialog({
       setMessage("That folder could not be chosen.");
     }
   };
+
+  // Only for a device that is signed in: the account is what a vault would sync to
+  const syncBox = session && (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders an <input>
+    <label className="settings__check">
+      <Checkbox checked={sync} onChange={(e) => setSync(e.target.checked)} />
+      Sync this vault with your account (needs a paid account)
+    </label>
+  );
 
   const signIn = () => {
     onClose();
@@ -158,6 +172,7 @@ function AddVaultDialog({
                 </p>
               </>
             )}
+            {syncBox}
           </div>
         )}
 
@@ -168,6 +183,7 @@ function AddVaultDialog({
             inside another vault.
           </p>
         )}
+        {way === "open" && syncBox}
 
         {way === "account" &&
           (!session ? (
@@ -182,24 +198,39 @@ function AddVaultDialog({
               There is no other synced vault on your account.
             </p>
           ) : (
-            <ul className="settings__vaults">
-              {remotes.map((remote) => (
-                <li key={remote.id} className="settings__vault">
-                  <div className="settings__vault-head">
-                    <span className="settings__vault-name">{remote.name}</span>
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(() => downloadVault(vaults, remote))
-                      }
-                    >
-                      {IS_MOBILE ? "Download" : "Download into a folder…"}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              {remotes.length > 1 && (
+                <div className="settings__row">
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void run(() => downloadAll(vaults, remotes))}
+                  >
+                    Download all
+                  </Button>
+                </div>
+              )}
+              <ul className="settings__vaults">
+                {remotes.map((remote) => (
+                  <li key={remote.id} className="settings__vault">
+                    <div className="settings__vault-head">
+                      <span className="settings__vault-name">
+                        {remote.name}
+                      </span>
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(() => downloadVault(vaults, remote))
+                        }
+                      >
+                        {IS_MOBILE ? "Download" : "Download into a folder…"}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           ))}
       </div>
       <footer className="modal__footer">
@@ -223,7 +254,9 @@ function AddVaultDialog({
             <Button
               variant="primary"
               disabled={busy}
-              onClick={() => void run(() => openFolder(vaults))}
+              onClick={() =>
+                void run(() => openFolder(vaults, !sync && !!session))
+              }
             >
               Choose folder…
             </Button>

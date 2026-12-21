@@ -43,6 +43,7 @@ import UndoBars from "./components/ui/UndoBars";
 import WindowBrand from "./components/ui/WindowBrand";
 import WindowControls from "./components/ui/WindowControls";
 import { useAndroidLifecycle } from "./hooks/useAndroidLifecycle";
+import { useAutoSync } from "./hooks/useAutoSync";
 import { BackCovered } from "./hooks/useBack";
 import { useDeleteUndo } from "./hooks/useDeleteUndo";
 import { useFileDrop } from "./hooks/useFileDrop";
@@ -878,6 +879,7 @@ function App() {
     return gate.go;
   }, [flushPendingSave]);
   const vaults = useVaults(flushNow, canLeaveVault);
+  useAutoSync(vaults);
   const vaultPath = vaults.active;
 
   // The vault that was open could not be found at start and another one opened: say so, once. The toast is mounted with the rest

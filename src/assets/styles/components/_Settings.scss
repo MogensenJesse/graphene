@@ -361,6 +361,14 @@
     color: var(--color-text-secondary);
   }
 
+  // "Join a vault on your account": under the switch of a vault that does not sync yet
+  &__vault-join {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
   &__vault-foot {
     display: flex;
     align-items: center;

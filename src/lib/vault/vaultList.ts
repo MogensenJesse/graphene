@@ -8,6 +8,7 @@
 // }
 // `assistantAccess` says whether AI assistants may use the vault. `shared` is the same flag under its old name (sharing with people
 // needs that word for itself), written too for an MCP bundle installed from before; reading takes `assistantAccess` first.
+// `syncOff` (written only when true) is "keep this vault on this device only": a paid account syncs a vault by itself unless it is set.
 import { joinPath } from "../paths";
 
 export interface VaultEntry {
@@ -15,6 +16,8 @@ export interface VaultEntry {
   name: string;
   /** Whether AI assistants may use it */
   assistantAccess: boolean;
+  /** Never started syncing by itself (lib/sync/autoSync.ts); the person switched it off. Absent means false. */
+  syncOff?: boolean;
 }
 
 export interface VaultConfig {
@@ -62,11 +65,14 @@ export function uniqueName(
   return candidate;
 }
 
-function readEntry(
-  value: unknown,
-): { path: string; name: string | null; assistantAccess: boolean } | null {
+function readEntry(value: unknown): {
+  path: string;
+  name: string | null;
+  assistantAccess: boolean;
+  syncOff?: true;
+} | null {
   if (typeof value !== "object" || value === null) return null;
-  const { path, name, assistantAccess, shared } = value as Record<
+  const { path, name, assistantAccess, shared, syncOff } = value as Record<
     string,
     unknown
   >;
@@ -77,6 +83,7 @@ function readEntry(
     // on unless it was switched off; the new key wins, the old one is for a file an older Graphene wrote
     assistantAccess:
       typeof assistantAccess === "boolean" ? assistantAccess : shared !== false,
+    ...(syncOff === true ? { syncOff: true as const } : {}),
   };
 }
 
@@ -175,6 +182,13 @@ export function checkNewVault(
 export const nameTaken = (vaults: VaultEntry[], name: string): boolean =>
   vaults.some((v) => v.name.toLowerCase() === name.trim().toLowerCase());
 
+/** A folder name for a vault called `name`: what a folder cannot have is left out; "Vault" when nothing is left */
+export const folderNameFor = (name: string): string =>
+  name
+    .replace(/[<>:"/\\|?*]/g, "")
+    .trim()
+    .replace(/[. ]+$/, "") || "Vault";
+
 /** Why a new vault cannot have this name, or null. `asFolder`: the name becomes the name of its folder (not on Android, where the folder is the app's own). */
 export function newVaultNameProblem(
   name: string,
@@ -190,11 +204,15 @@ export function newVaultNameProblem(
   return null;
 }
 
-/** Adds a vault at the end, open to assistants. It does not become the open one. Without a `name` it is the folder's; a name a vault has gets a number. */
+/**
+ * Adds a vault at the end, open to assistants. It does not become the open one. Without a `name` it is the folder's; a name a vault has gets
+ * a number. `syncOff`: the vault is kept on this device only.
+ */
 export function addVault(
   config: VaultConfig,
   path: string,
   name?: string,
+  syncOff = false,
 ): { config: VaultConfig; entry: VaultEntry } | VaultProblem {
   const problem = checkNewVault(config, path);
   if (problem) return problem;
@@ -202,6 +220,7 @@ export function addVault(
     path,
     name: uniqueName(name ?? folderName(path), config.vaults),
     assistantAccess: true,
+    ...(syncOff ? { syncOff: true } : {}),
   };
   return {
     config: {
@@ -239,6 +258,16 @@ export const setAssistantAccess = (
   path: string,
   assistantAccess: boolean,
 ): VaultConfig => mapVault(config, path, (v) => ({ ...v, assistantAccess }));
+
+/** `syncOff` is kept in the file only when true, so the entry of a vault that syncs is what it always was */
+export const setSyncOff = (
+  config: VaultConfig,
+  path: string,
+  syncOff: boolean,
+): VaultConfig =>
+  mapVault(config, path, ({ syncOff: _was, ...rest }) =>
+    syncOff ? { ...rest, syncOff: true } : rest,
+  );
 
 /** The vault with this path becomes the open one; a path that is not on the list changes nothing */
 export function setActive(config: VaultConfig, path: string): VaultConfig {

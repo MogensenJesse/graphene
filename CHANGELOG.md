@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+- **Sync starts by itself:** on a paid account every vault syncs without a switch: a new vault from the start, the ones you have already on the next start. Untick **Sync this vault** (Settings > Vaults, or when you add a vault) to keep one on this device only
+
+### New
+- **Join a vault:** a folder that already has notes can be merged with a vault on your account (Settings > Vaults, **Join a vault on your account**), so a second device no longer needs an empty folder. Nothing is deleted
+- **Download all:** a new device brings every vault of your account at once, into one folder you choose once (Welcome, Add vault, Settings > Vaults)
+
 ## v2.4.2
 
 ### Changed
