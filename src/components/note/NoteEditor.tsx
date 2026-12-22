@@ -32,6 +32,7 @@ import { activeFormats, doneLast } from "../../lib/markdown/markdownFormat";
 import { perfRender } from "../../lib/perf";
 import { takeReadingPosition } from "../../lib/ui/readingPosition";
 import { isCodeBody } from "../../lib/utils";
+import { relinkAttachments } from "../../lib/vault/attachments";
 import type { Folder, Item, ItemKind } from "../../types";
 import Button from "../ui/Button";
 import ColumnResizer from "../ui/ColumnResizer";
@@ -60,6 +61,23 @@ const WORD_COUNT_DELAY_MS = 300;
 const CODE_SEED = "```\n\n```";
 const CODE_SEED_CARET = 4;
 
+// Puts a text that did not come from the keyboard into the textarea, as an edit Ctrl+Z walks back: the caret stays at its words, and
+// the focus where it was. False when the browser did not take the edit
+function putText(el: HTMLTextAreaElement, value: string): boolean {
+  const focused = document.activeElement;
+  replaceText(el, {
+    value,
+    ss: mapCaret(el.value, value, el.selectionStart),
+    se: mapCaret(el.value, value, el.selectionEnd),
+  });
+  if (focused !== el) {
+    if (focused instanceof HTMLElement && focused !== document.body)
+      focused.focus();
+    else el.blur(); // nothing had it: a phone's keyboard stays down
+  }
+  return el.value === value;
+}
+
 // Tab inserts spaces instead of leaving the field. execCommand is deprecated but is the only way
 // to insert text without wiping the textarea's undo history.
 function insertTabOnTab(e: React.KeyboardEvent<HTMLTextAreaElement>): void {
@@ -80,6 +98,8 @@ interface NoteEditorProps {
   // Create-or-update and keep the editor open (the parent decides which). Resolves false when the write failed.
   onSave: (fields: AddItemFields) => Promise<boolean>;
   onDirtyChange?: (isDirty: boolean) => void;
+  // Another folder for the open note (only a draft that is not saved yet keeps its folder here)
+  onMove: (id: string, folderId: string | null) => void;
   onDone: () => void;
   canLeave: boolean;
   // Focus the text on mount, so typing can start (default). Off on a phone for a blank draft behind the list (the soft keyboard
@@ -111,6 +131,7 @@ function NoteEditor({
   defaultFolderId,
   onSave,
   onDirtyChange,
+  onMove,
   onDone,
   canLeave,
   focusOnMount = true,
@@ -127,11 +148,9 @@ function NoteEditor({
   const seedBody = newKind === "code" ? CODE_SEED : "";
   const [title, setTitle] = useState(initialItem?.title ?? "");
   const [body, setBody] = useState(initialItem?.body ?? seedBody);
-  // An existing root-level item has folderId null, so `??` chaining would wrongly pick the default
-  const [folderId, setFolderId] = useState<string | null>(() => {
-    if (initialItem) return initialItem.folderId;
-    return defaultFolderId ?? null;
-  });
+  // The folder of an existing note is the note's own (it can be moved from the sidebar while it is open here); only a draft picks one here
+  const [draftFolderId, setDraftFolderId] = useState(defaultFolderId ?? null);
+  const folderId = initialItem ? initialItem.folderId : draftFolderId;
 
   const [caret, setCaret] = useState(0);
   const [selEnd, setSelEnd] = useState(0); // where the selection ends (= caret when nothing is selected)
@@ -228,15 +247,11 @@ function NoteEditor({
   const isDirty = useMemo(() => {
     if (saving) return true;
     if (initialItem) {
-      return (
-        resolvedTitle !== initialItem.title ||
-        body !== initialItem.body ||
-        folderId !== initialItem.folderId
-      );
+      return resolvedTitle !== initialItem.title || body !== initialItem.body;
     }
     // A new draft only counts once there is content beyond the seed, so an untouched draft never creates an item
     return title.length > 0 || body !== seedBody;
-  }, [saving, title, resolvedTitle, body, seedBody, folderId, initialItem]);
+  }, [saving, title, resolvedTitle, body, seedBody, initialItem]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -306,21 +321,22 @@ function NoteEditor({
     if (!theirs || !initialItem || !el) return;
     const merged = mergeEdit(initialItem, typed.current, theirs);
     if (!merged) return;
-    if (merged.body !== el.value) {
-      const focused = document.activeElement;
-      replaceText(el, {
-        value: merged.body,
-        ss: mapCaret(el.value, merged.body, el.selectionStart),
-        se: mapCaret(el.value, merged.body, el.selectionEnd),
-      });
-      if (focused instanceof HTMLElement && focused !== el) focused.focus();
-      // The browser did not take the edit: set the text the other way, which forgets the undo history but never the text
-      if (el.value !== merged.body) setBody(merged.body);
-    }
+    // The browser did not take the edit: set the text the other way, which forgets the undo history but never the text
+    if (merged.body !== el.value && !putText(el, merged.body))
+      setBody(merged.body);
     setTitle(merged.title);
-    setFolderId(merged.folderId);
     onKeepMine(); // their version is the note from here on; the merged text is what the next save puts over it
   }, [theirs, initialItem, onKeepMine]);
+
+  // In another folder the links to pictures need another number of "../": the saved text got it with the move, and so does this one
+  const linkedFrom = useRef(folderId);
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const next = relinkAttachments(el.value, linkedFrom.current, folderId);
+    linkedFrom.current = folderId;
+    if (next !== el.value && !putText(el, next)) setBody(next);
+  }, [folderId]);
 
   // The Android Back key does what Done does: back to the read view. A new draft with no note to go back to has no Done, so Back
   // leaves the app from there
@@ -347,11 +363,7 @@ function NoteEditor({
   }, [isDirty, conflict, save, onDone]);
 
   // Image links are relative to the folder the note is saved in (the open item's, else the one picked for the draft)
-  const handlePaste = useImageInsert(
-    textareaRef,
-    initialItem ? initialItem.folderId : folderId,
-    insertImagesRef,
-  );
+  const handlePaste = useImageInsert(textareaRef, folderId, insertImagesRef);
 
   const changePickerOpen = (open: boolean) => {
     setPickerOpen(open);
@@ -445,7 +457,9 @@ function NoteEditor({
         onTabOut={() => textareaRef.current?.focus()}
         folders={folders}
         folderId={folderId}
-        onFolderChange={setFolderId}
+        onFolderChange={(to) =>
+          initialItem ? onMove(initialItem.id, to) : setDraftFolderId(to)
+        }
         isDirty={isDirty}
         actions={
           <div className="item-header__actions">

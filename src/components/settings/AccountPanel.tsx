@@ -10,9 +10,14 @@ import {
 } from "../../lib/sync/account";
 import { buildDiagnostics } from "../../lib/sync/diagnostics";
 import type { Tier } from "../../lib/sync/neonApi";
-import { type Device, SessionNotFresh } from "../../lib/sync/neonAuth";
+import {
+  type Device,
+  SessionNotFresh,
+  Unreachable,
+} from "../../lib/sync/neonAuth";
 import { deleteAccount } from "../../lib/sync/service";
 import { accountProblem } from "../../lib/sync/syncMessages";
+import type { VaultEntry } from "../../lib/vault/vaultList";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
 import SharedWithYou from "./SharedWithYou";
@@ -22,16 +27,17 @@ const megabytes = (bytes: number) =>
   `${(bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 })} MB`;
 
 // The account that syncing needs: a code mailed to an email address signs in, or makes the account the first time (no password).
-// A vault syncs by itself on a paid account; each one has its own switch in the Vaults section. `vaultPaths` are the vaults of this device, which stop syncing when the
+// A vault syncs by itself on a paid account; each one has its own switch in the Vaults section. `vaults` are the vaults of this device, which stop syncing when the
 // account is deleted.
 function AccountPanel({
-  vaultPaths,
+  vaults,
   activeVault,
 }: {
-  vaultPaths: string[];
+  vaults: VaultEntry[];
   /** The open vault: an invitation that is accepted here goes into it. */
   activeVault: string | null;
 }) {
+  const vaultPaths = vaults.map((v) => v.path);
   const session = useSyncExternalStore(subscribeSession, getSession);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +49,8 @@ function AccountPanel({
     used: number;
     quota: number;
   } | null>(null);
+  // What stands in for the plan and the storage: until they are here, and when they do not come
+  const [noInfo, setNoInfo] = useState("…");
   const [deviceList, setDeviceList] = useState<Device[]>([]);
   // The sentence when the server will not list the devices because this sign-in is more than a day old
   const [devicesRefused, setDevicesRefused] = useState<string | null>(null);
@@ -53,6 +61,7 @@ function AccountPanel({
   useEffect(() => {
     setTier(null);
     setStorage(null);
+    setNoInfo("…");
     setDeviceList([]);
     setDevicesRefused(null);
     setOthersOut(false);
@@ -64,7 +73,10 @@ function AccountPanel({
         setTier(info.tier);
         setStorage({ used: info.usedBytes, quota: info.quotaBytes });
       },
-      () => {}, // the sync's own status says what is wrong
+      // The sync's own status says what is wrong
+      (err) =>
+        !cancelled &&
+        setNoInfo(err instanceof Unreachable ? "Offline" : "Not available"),
     );
     devices().then(
       (list) => {
@@ -106,13 +118,13 @@ function AccountPanel({
             <span className="settings__value">
               {storage
                 ? `${megabytes(storage.used)} of ${megabytes(storage.quota)}`
-                : "…"}
+                : noInfo}
             </span>
           </section>
           <section className="settings__field">
             <h3 className="settings__label">Plan</h3>
             <span className="settings__value">
-              {tier === null ? "…" : tier === "paid" ? "Paid" : "Free"}
+              {tier === null ? noInfo : tier === "paid" ? "Paid" : "Free"}
             </span>
             {tier === "free" && (
               <p className="settings__muted">Syncing needs the paid plan.</p>
@@ -140,7 +152,7 @@ function AccountPanel({
             </div>
           </>
         )}
-        <SharedWithYou vault={activeVault} />
+        <SharedWithYou vault={activeVault} vaults={vaults} />
         <p className="settings__muted">
           Your notes stay in the vault folders as plain files; sync only copies
           them.

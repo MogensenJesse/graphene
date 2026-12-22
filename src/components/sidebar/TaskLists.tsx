@@ -139,11 +139,9 @@ function TaskLists({
 
   // The list's menu (right-click and "…"), the same one the heading of the Tasks pane offers
   const entriesOf = (list: TaskList): MenuEntry[] =>
-    listEntries(api, list, {
+    listEntries(api, list, shareMarks, {
       rename: () => setRenaming(list.id),
       remove: () => setConfirming(list.id),
-      share: () =>
-        shareMarks.open({ kind: "list", id: list.id, name: list.name }),
     });
 
   const groupEntries = (group: TaskGroup): MenuEntry[] => [

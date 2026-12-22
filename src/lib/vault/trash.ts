@@ -14,7 +14,12 @@ import { fileName, joinPath } from "../paths";
 import { writeAtomic } from "./atomicWrite";
 import { ATTACH_DIR, unusedImages } from "./attachments";
 import { writeItem } from "./itemFiles";
-import { folderAbsPath, itemFileName, itemFilePath } from "./itemPaths";
+import {
+  folderAbsPath,
+  itemFileName,
+  itemFilePath,
+  TRASH_DIR,
+} from "./itemPaths";
 import { tauriFs } from "./tauriFs";
 import { requireRoot } from "./vaultRoot";
 import {
@@ -25,8 +30,6 @@ import {
   stampOf,
 } from "./vaultScan";
 import { tracked, writeState } from "./writeTracking";
-
-const TRASH_DIR = ".trash";
 
 function trashFilePath(vaultPath: string, item: Item): string {
   return joinPath(vaultPath, TRASH_DIR, itemFileName(item));

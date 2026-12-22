@@ -94,6 +94,14 @@ export function useVaultSync({
       setSyncOff(true); // it would start again by itself otherwise
     });
 
+  // The copy on the account is gone: forget it, and make a new one from the notes that are here
+  const startAgain = () =>
+    run(async () => {
+      await stopSyncing(vault.path);
+      await startSyncing(vault.path, vault.name);
+      setSyncOff(false);
+    });
+
   // The vault of the account that has this vault's name comes first: it is most likely the same vault
   const joinable = [...(remotes ?? [])].sort(
     (a, b) =>
@@ -112,6 +120,7 @@ export function useVaultSync({
     toggle,
     join,
     eraseCopy,
+    startAgain,
     joinable,
     sameName: (remote: ScopeInfo) =>
       nameKey(remote.name) === nameKey(vault.name),

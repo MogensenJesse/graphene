@@ -115,6 +115,15 @@ export class VaultLooksWiped extends Error {
   }
 }
 
+/** The file is there but cannot be read now. It stops the run: taking it for a note that was deleted here would delete it everywhere. */
+export class NoteUnreadable extends Error {
+  constructor(note: NoteFile) {
+    super(
+      `"${note.title || note.path}" cannot be read right now, so syncing stopped there. It goes on once the file can be opened.`,
+    );
+  }
+}
+
 const noteStampKey = (n: NoteFile) =>
   `${n.path}|${n.mtimeMs}|${n.size}|${n.trashed ? 1 : 0}`;
 
@@ -421,9 +430,8 @@ export function createVaultStore(
         const n = (await notes()).get(id);
         if (!n) return null;
         const text = (await io.readNotes([n])).get(id);
-        return text === undefined
-          ? null
-          : { id, kind, payload: notePayload(n, text) };
+        if (text === undefined) throw new NoteUnreadable(n);
+        return { id, kind, payload: notePayload(n, text) };
       }
       if (kind === "folders") {
         await notes();
@@ -561,12 +569,11 @@ export function parseSyncState(text: string): SyncState | null {
   }
 }
 
-/** The saved sync state of a vault, or null when there is none (or it is not a state). */
+/**
+ * The saved sync state of a vault, or null when there is none (or it is not a state). Rejects when it is there but cannot be read: a
+ * vault that syncs must not be taken for one that does not (it would get a second vault on the server).
+ */
 export async function loadSyncState(io: VaultIo): Promise<SyncState | null> {
-  try {
-    const text = await io.readState();
-    return text === null ? null : parseSyncState(text);
-  } catch {
-    return null;
-  }
+  const text = await io.readState();
+  return text === null ? null : parseSyncState(text);
 }

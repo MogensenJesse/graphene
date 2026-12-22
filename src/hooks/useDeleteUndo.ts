@@ -64,12 +64,14 @@ export function useDeleteUndo({
   };
 
   const handleDelete = useStable((id: string) => {
-    // A question about an outside change is open on this note: keep the editor's text as a copy first, and trash their version
-    if (conflict?.id === id) editorFlush.current?.();
+    // What was typed last goes to the trash with the note, so Undo brings all of it back. With a question about an outside change open
+    // the editor's text is kept as a copy instead, and their version goes to the trash
+    if (editingIdRef.current === id || conflict?.id === id)
+      editorFlush.current?.();
     const item = itemsRef.current.find((i) => i.id === id);
     if (!item) return;
     // The editor goes with the item. Left set, the next new draft's first save would update a
-    // missing item instead of creating one. Edits typed in the last moment go with the note.
+    // missing item instead of creating one.
     if (editingIdRef.current === id) editingIdRef.current = null;
     // A failed trash puts the note back (and says so), so its Undo has nothing to undo
     deleteItem(id).then((trashed) => {

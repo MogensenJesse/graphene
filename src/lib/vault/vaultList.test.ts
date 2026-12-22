@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   addVault,
+  adoptAccountName,
   assistantVaults,
   checkNewVault,
   EMPTY_CONFIG,
@@ -12,6 +13,7 @@ import {
   parseVaultConfig,
   removeVault,
   renameVault,
+  sawAccountName,
   serializeVaultConfig,
   setActive,
   setAssistantAccess,
@@ -297,6 +299,59 @@ describe("changing the list", () => {
     ).toHaveLength(3);
     expect(setActive(three, "d:/a").active).toBe("D:/a");
     expect(setActive(three, "D:/nope")).toBe(three);
+  });
+});
+
+describe("the name on the account", () => {
+  const look = (c: VaultConfig, path: string, name: string) =>
+    adoptAccountName(
+      c,
+      path,
+      name,
+      c.vaults.find((v) => v.path === path)?.accountName,
+    );
+
+  test("the first look only remembers it, a change there is taken", () => {
+    let c = config([vault("D:/a", "Work"), vault("D:/b", "Notes 2")]);
+    c = look(c, "D:/a", "Notes");
+    expect(c.vaults[0]).toMatchObject({ name: "Work", accountName: "Notes" });
+    expect(look(c, "D:/a", "Notes")).toBe(c); // nothing new: nothing to save
+    c = look(c, "D:/a", "Office");
+    expect(c.vaults[0]).toMatchObject({
+      name: "Office",
+      accountName: "Office",
+    });
+  });
+
+  test("a name another vault has here gets a number, and is not taken again at the next look", () => {
+    let c = config([vault("D:/a", "Work"), vault("D:/b", "Notes")]);
+    c = look(look(c, "D:/a", "Work"), "D:/a", "notes");
+    expect(c.vaults[0]).toMatchObject({
+      name: "notes 2",
+      accountName: "notes",
+    });
+    expect(look(c, "D:/a", "notes")).toBe(c);
+  });
+
+  test("an answer from before this device renamed the vault itself is not taken", () => {
+    const c = look(config([vault("D:/a", "Work")]), "D:/a", "Work");
+    const renamed = renameVault(c, "D:/a", "Office") as VaultConfig;
+    // not sent yet, or refused: the account still has the old name, and this device keeps the new one
+    expect(look(renamed, "D:/a", "Work")).toBe(renamed);
+    // sent, and an answer that was asked for before that comes in late
+    const sent = sawAccountName(renamed, "D:/a", "Office");
+    expect(adoptAccountName(sent, "D:/a", "Work", "Work")).toBe(sent);
+  });
+
+  test("it is kept in the file, and forgotten when the vault is paired with another copy", () => {
+    const c = look(config([vault("D:/a", "Work")]), "D:/a", "Notes");
+    const read = parseVaultConfig(
+      JSON.parse(JSON.stringify(serializeVaultConfig(c))),
+    );
+    expect(read.vaults).toEqual(c.vaults);
+    expect(setSyncOff(c, "D:/a", false).vaults[0]).toEqual(
+      vault("D:/a", "Work"),
+    );
   });
 });
 

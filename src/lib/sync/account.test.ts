@@ -108,7 +108,7 @@ test("signing in gives Rust the email and the code, keeps only who it is, and th
 test("a failure of a command turns into the page's own errors", async () => {
   stubStorage();
   const account = await startApp();
-  const { AuthError, SessionExpired } = await import("./neonAuth");
+  const { AuthError, SessionExpired, Unreachable } = await import("./neonAuth");
   host.answer = () => {
     throw {
       kind: "auth",
@@ -133,6 +133,7 @@ test("a failure of a command turns into the page's own errors", async () => {
   };
   const offline = await account.requestCode("a@b.test").catch((e) => e);
   expect(offline).not.toBeInstanceOf(AuthError);
+  expect(offline).toBeInstanceOf(Unreachable);
   expect(offline.message).toBe("error sending request");
 });
 
@@ -151,7 +152,9 @@ test("signing out drops the session here at once and then tells Rust", async () 
   await account.loadSession();
   const told: unknown[] = [];
   account.subscribeSession(() => told.push(account.getSession()));
+  expect(account.choseSignOut()).toBe(false);
   const leaving = account.leave();
+  expect(account.choseSignOut()).toBe(true);
   expect(account.getSession()).toBeNull(); // before Rust, and the server, have answered
   expect(told).toEqual([null]);
   expect(commands()).toEqual(["auth_session", "auth_sign_out"]);

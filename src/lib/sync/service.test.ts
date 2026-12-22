@@ -9,17 +9,25 @@ import { FakeServer } from "./testing/fakeServer";
 
 const h = vi.hoisted(() => ({
   signedIn: true,
+  choseSignOut: false,
   ios: new Map<string, unknown>(),
   server: undefined as unknown,
   createVault: async (_n: string): Promise<string> => "scope-1",
   deleteAccount: async (): Promise<void> => {},
   deletedVaults: [] as string[],
+  /** Runs before a vault is deleted on the account: a refusal */
+  deleteVault: null as (() => Promise<void>) | null,
+  /** The vaults on the account, by id */
+  names: new Map<string, string>(),
   pulls: 0,
   headError: null as Error | null,
+  /** Runs before a pull is answered: what happens while a sync waits for the server */
+  duringPull: null as (() => Promise<void> | void) | null,
 }));
 
 vi.mock("./account", () => ({
   getSession: () => (h.signedIn ? { userId: "u", email: "e" } : null),
+  choseSignOut: () => h.choseSignOut,
   leave: async () => {
     h.signedIn = false;
   },
@@ -27,9 +35,16 @@ vi.mock("./account", () => ({
     createVault: (n: string) => h.createVault(n),
     deleteAccount: () => h.deleteAccount(),
     deleteVault: async (scope: string) => {
+      await h.deleteVault?.();
       h.deletedVaults.push(scope);
     },
-    listScopes: async () => [],
+    listScopes: async () =>
+      [...h.names].map(([id, name]) => ({ id, name, kind: "vault" })),
+    renameVault: async (scope: string, name: string) => {
+      if (!h.names.has(scope))
+        throw new ApiError("no such vault", 403, "PT403");
+      h.names.set(scope, name);
+    },
     remote: () => {
       const r = (h.server as FakeServer).remote();
       return {
@@ -40,6 +55,7 @@ vi.mock("./account", () => ({
         },
         pull: async (since: number) => {
           h.pulls++;
+          await h.duringPull?.();
           return r.pull(since);
         },
       };
@@ -61,6 +77,7 @@ vi.mock("./vaultIoTauri", () => {
 });
 
 const { ApiError } = await import("./neonApi");
+const { Unreachable } = await import("./neonAuth");
 const service = await import("./service");
 const messages = await import("./syncMessages");
 const status = await import("./syncStatus");
@@ -69,13 +86,41 @@ const state = (scope = "s") => JSON.stringify({ scope, cursor: 0, docs: {} });
 
 beforeEach(() => {
   h.signedIn = true;
+  h.choseSignOut = false;
   h.ios.clear();
   h.server = new FakeServer();
   h.pulls = 0;
   h.headError = null;
+  h.duringPull = null;
   h.createVault = async () => "scope-1";
   h.deleteAccount = async () => {};
   h.deletedVaults = [];
+  h.deleteVault = null;
+  h.names.clear();
+});
+
+test("a vault that syncs has its name on the account, for the other devices; one that does not is left alone", async () => {
+  const vault = new FakeIo();
+  vault.state = state("s1");
+  h.ios.set("/a", vault);
+  h.names.set("s1", "Notes");
+  const entry = (path: string, accountName?: string) => ({
+    path,
+    name: "x",
+    assistantAccess: true,
+    accountName,
+  });
+  assert.equal(await service.renameOnAccount("/a", "Work"), true);
+  assert.equal(await service.renameOnAccount("/b", "Other"), false);
+  assert.deepEqual(
+    await service.accountNames([entry("/a", "Notes"), entry("/b")]),
+    [{ path: "/a", name: "Work", was: "Notes" }],
+  );
+  h.names.clear();
+  await assert.rejects(service.renameOnAccount("/a", "Gone"), ApiError);
+  assert.deepEqual(await service.accountNames([entry("/a")]), []);
+  h.signedIn = false;
+  assert.deepEqual(await service.accountNames([entry("/a")]), []);
 });
 
 test("a vault that does not sync is left alone", async () => {
@@ -93,6 +138,33 @@ test("a signed-out device says so and does not call the server", async () => {
   assert.equal(status.getStatus("/a").state, "error");
   assert.match(status.getStatus("/a").message ?? "", /signed out/);
   assert.equal(h.pulls, 0);
+  // signed out by the person themself: no warning
+  h.choseSignOut = true;
+  assert.equal(await service.syncVaultNow("/a"), null);
+  assert.deepEqual(status.getStatus("/a"), {
+    state: "idle",
+    at: null,
+    message: null,
+  });
+});
+
+test("a vault whose copy on the account was deleted elsewhere is marked, and starting again makes a new one", async () => {
+  const vault = new FakeIo();
+  vault.note("a1");
+  vault.state = state();
+  h.ios.set("/a", vault);
+  h.duringPull = () => {
+    throw new ApiError("no such vault", 403, "PT403");
+  };
+  assert.equal(await service.syncVaultNow("/a"), null);
+  assert.equal(status.getStatus("/a").gone, true);
+  h.duringPull = null;
+  await service.stopSyncing("/a");
+  h.createVault = async () => "scope-new";
+  await service.startSyncing("/a", "Notes");
+  assert.equal((await service.syncVaultNow("/a"))?.pulled, 0);
+  assert.equal(JSON.parse(vault.state ?? "{}").scope, "scope-new");
+  assert.equal(status.getStatus("/a").gone, undefined);
 });
 
 test("a sync uploads, records the time, and only a sync that wrote into the vault says so", async () => {
@@ -249,7 +321,12 @@ test("each way a sync fails has a sentence", () => {
     messages.explain(new ApiError("x", 429, "PT429")),
     /paused for a minute/,
   );
-  assert.match(messages.explain(new Error("boom")), /Could not reach/);
+  assert.match(messages.explain(new Unreachable("boom")), /Could not reach/);
+  // a file that is in use is not the network's fault
+  assert.match(
+    messages.explain("failed to open file: Access is denied. (os error 5)"),
+    /on this device/,
+  );
 });
 
 test("starting to sync makes a server vault once, and a free account is refused before anything is kept", async () => {
@@ -284,6 +361,28 @@ test("deleting the synced copy of a vault removes it from the server and stops s
   assert.equal(h.signedIn, true); // only the vault, not the account
 });
 
+test("deleting a vault everywhere reaches its copy on the account, also one still to download, and changes nothing when that fails", async () => {
+  const vault = new FakeIo();
+  vault.state = state("sc");
+  h.ios.set("/a", vault);
+  h.deleteVault = async () => {
+    throw new Unreachable("offline");
+  };
+  await assert.rejects(service.deleteFromAccount("/a"), Unreachable);
+  assert.equal(await service.pairedScope("/a"), "sc");
+  // deleted on another device meanwhile: that is what was asked for
+  h.deleteVault = async () => {
+    throw new ApiError("no such vault", 403, "PT403");
+  };
+  await service.deleteFromAccount("/a");
+  assert.equal(await service.pairedScope("/a"), null);
+  h.deleteVault = null;
+  service.expectDownload("/new", "waiting");
+  await service.deleteFromAccount("/new");
+  await service.deleteFromAccount("/never-synced");
+  assert.deepEqual(h.deletedVaults, ["waiting"]);
+});
+
 test("deleting the account stops every vault syncing and signs out, and a refusal changes nothing here", async () => {
   const a = new FakeIo();
   const b = new FakeIo();
@@ -315,6 +414,73 @@ test("a folder that waits for a download gets its state at the first sync, once"
   await service.stopSyncing("/new");
   assert.equal(await service.syncVaultNow("/new"), null); // not made again
   assert.equal(vault.state, null);
+});
+
+test("switching sync off while one runs stops it: nothing is written into the vault or sent after that, and it stays off", async () => {
+  const other = new FakeIo();
+  other.note("b1");
+  other.state = state();
+  h.ios.set("/b", other);
+  await service.syncVaultNow("/b");
+
+  const vault = new FakeIo();
+  vault.note("a1");
+  vault.state = state();
+  h.ios.set("/a", vault);
+  h.duringPull = () => service.stopSyncing("/a");
+  assert.equal(await service.syncVaultNow("/a"), null);
+  assert.equal(vault.state, null);
+  assert.equal(vault.files.size, 1); // b1 did not come any more
+  assert.equal((h.server as FakeServer).docs.has("a1"), false);
+  assert.deepEqual(status.getStatus("/a"), {
+    state: "idle",
+    at: null,
+    message: null,
+  });
+
+  // switched on again while the stopped run is still going: the new run is a run of its own
+  vault.state = state();
+  let again: Promise<unknown> | undefined;
+  h.duringPull = async () => {
+    h.duringPull = null;
+    await service.stopSyncing("/a");
+    vault.state = state();
+    again = service.syncVaultNow("/a");
+  };
+  assert.equal(await service.syncVaultNow("/a"), null);
+  await again;
+  assert.equal(vault.files.size, 2);
+  assert.equal(status.getStatus("/a").state, "idle");
+  assert.ok(status.getStatus("/a").at);
+});
+
+test("a folder that waits for a download counts as waiting until its state is written", async () => {
+  const vault = new FakeIo();
+  const seen: (string | null)[] = [];
+  vault.writeState = async (t) => {
+    seen.push(service.downloadScope("/new"));
+    vault.state = t;
+  };
+  h.ios.set("/new", vault);
+  service.expectDownload("/new", "scope-8");
+  await service.syncVaultNow("/new");
+  assert.equal(seen[0], "scope-8");
+  assert.equal(service.downloadScope("/new"), null);
+});
+
+test("a sync state that cannot be read is an error, never a vault that does not sync", async () => {
+  const vault = new FakeIo();
+  vault.readState = async () => {
+    throw new Error("locked");
+  };
+  h.ios.set("/a", vault);
+  let made = 0;
+  h.createVault = async () => `scope-${++made}`;
+  await assert.rejects(service.startSyncing("/a", "A"), /locked/);
+  await assert.rejects(service.scopeHere("/a"), /locked/);
+  assert.equal(made, 0);
+  await service.syncVaultNow("/a");
+  assert.equal(status.getStatus("/a").state, "error");
 });
 
 test("the diagnostics log has a sync that did something and each failure, but not a poll that found nothing", async () => {

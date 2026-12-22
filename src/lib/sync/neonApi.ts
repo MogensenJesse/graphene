@@ -1,6 +1,6 @@
 // The server's functions (server/migrations/) called over the Neon Data API (POST /rpc/<name> with the JWT), and the
 // `Remote` the sync engine uses, made from them for one scope.
-import { API_URL, type Http } from "./neonAuth";
+import { API_URL, type Http, Unreachable } from "./neonAuth";
 import type { Change, PushResult, Remote, RemoteDoc } from "./types";
 
 /** A refusal by the server. `code` is its SQLSTATE (PT402: not on the paid tier, PT403: not a member) or the Data API's own. */
@@ -102,20 +102,24 @@ export function createApi(
     args: Record<string, unknown> = {},
     retry = true,
   ): Promise<T> {
-    const res = await http(`${API_URL}/rpc/${name}`, {
+    const init = {
       method: "POST",
       headers: {
         Authorization: `Bearer ${await token()}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(args),
-    });
+    };
+    const lost = (err: unknown): never => {
+      throw new Unreachable(String(err));
+    };
+    const res = await http(`${API_URL}/rpc/${name}`, init).catch(lost);
     // The first call after a long idle can be refused with 401 and works when repeated: get a new token and try once more
     if (res.status === 401 && retry) {
       forget();
       return rpc(name, args, false);
     }
-    const text = await res.text();
+    const text = await res.text().catch(lost);
     if (!res.ok) {
       let body: { message?: string; code?: string } = {};
       try {
@@ -127,7 +131,11 @@ export function createApi(
         body.code ?? "",
       );
     }
-    return (text ? JSON.parse(text) : null) as T;
+    try {
+      return (text ? JSON.parse(text) : null) as T;
+    } catch (err) {
+      return lost(err); // a page of the Wi-Fi's own sign-in, not our server
+    }
   }
 
   return {
@@ -146,6 +154,9 @@ export function createApi(
     deleteAccount: () => rpc<null>("delete_account"),
     createVault: (name: string) =>
       rpc<string>("create_vault", { p_name: name }),
+    /** Gives the copy of a vault on the account another name (migration 012). */
+    renameVault: (scope: string, name: string) =>
+      rpc<null>("rename_vault", { p_scope: scope, p_name: name }),
     listScopes: () => rpc<ScopeInfo[]>("list_scopes"),
 
     // Sharing (migration 008)

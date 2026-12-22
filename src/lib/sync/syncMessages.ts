@@ -1,11 +1,11 @@
 import { VaultMissingError } from "../vault/vaultRoot";
 import { SyncIncomplete } from "./engine";
 import { ApiError } from "./neonApi";
-import { AuthError } from "./neonAuth";
+import { AuthError, Unreachable } from "./neonAuth";
 import { MountMissing } from "./partition";
 import { type ShareRecord, shareKind } from "./shares";
 import type { SyncProgress } from "./types";
-import { VaultLooksWiped } from "./vaultStore";
+import { NoteUnreadable, VaultLooksWiped } from "./vaultStore";
 
 /** What a finished sync says when it left pictures out (see MAX_IMAGE in engine.ts). */
 export const tooBigImages = (n: number) =>
@@ -41,12 +41,13 @@ export function explain(err: unknown): string {
     if (err.shareClosed)
       return "The owner's plan ended, so this share is closed.";
     if (err.status === 403)
-      return "This account no longer has access to this synced vault.";
+      return "This vault is no longer on the account that is signed in: its synced copy was deleted, or it is from another account. Your notes stay here.";
     return `The sync service refused: ${err.message}`;
   }
   if (
     err instanceof AuthError ||
     err instanceof VaultLooksWiped ||
+    err instanceof NoteUnreadable ||
     err instanceof MountMissing ||
     err instanceof ShareError
   )
@@ -54,8 +55,10 @@ export function explain(err: unknown): string {
   if (err instanceof SyncIncomplete) return `${err.message}.`;
   if (err instanceof VaultMissingError)
     return "The vault's folder is not there, so nothing was synced.";
+  if (err instanceof Unreachable)
+    return "Could not reach the sync service. Your notes stay as they are here and sync when it is back.";
   console.error("[sync]", err);
-  return "Could not reach the sync service. Your notes stay as they are here and sync when it is back.";
+  return "Something went wrong on this device (a file may be in use or protected), so not everything was synced. The next sync tries again.";
 }
 
 const WHAT = { folder: "folder", list: "task list", note: "note" } as const;
@@ -65,7 +68,7 @@ export function explainShare(rec: ShareRecord, err: unknown): string {
   const what = WHAT[shareKind(rec)];
   let text: string;
   if (err instanceof ApiError && err.status === 403)
-    text = `You are not in this share any more, or it was ended. Open Share… and choose to keep the ${what} as your own copy.`;
+    text = `You are not in this share any more, or it was ended. Open Sharing… and choose to keep the ${what} as your own copy.`;
   else if (err instanceof ApiError && err.overQuota && rec.role !== "owner")
     text = `${rec.from ?? "The owner"} is over the storage limit, so nothing new was sent to this share. Nothing is lost here.`;
   else text = explain(err);
@@ -77,12 +80,14 @@ export function failureCode(err: unknown): string {
   if (err instanceof ApiError)
     return `the server refused (HTTP ${err.status}${err.code ? `, ${err.code}` : ""})`;
   if (err instanceof AuthError) return "sign-in problem";
+  if (err instanceof Unreachable) return "not reached";
   if (err instanceof VaultLooksWiped) return "the vault looks wiped";
+  if (err instanceof NoteUnreadable) return "a note cannot be read";
   if (err instanceof MountMissing) return "a shared folder is missing";
   if (err instanceof SyncIncomplete)
     return "incomplete (a read or a write failed)";
   if (err instanceof VaultMissingError) return "the vault folder is missing";
-  return `not reached or unexpected (${err instanceof Error ? err.name : typeof err})`;
+  return `unexpected (${err instanceof Error ? err.name : typeof err})`;
 }
 
 /** What the person is told when the device lets go of a share (PT410: removed, left or ended; PT411: the owner's plan ended). */

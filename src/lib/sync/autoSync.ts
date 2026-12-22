@@ -11,7 +11,7 @@ export interface AutoSyncDeps {
   tier: () => Promise<Tier>;
   /** The vaults of the account */
   remotes: () => Promise<ScopeInfo[]>;
-  /** The server's id of a vault that syncs on this device (or is about to download one), else null */
+  /** The server's id of a vault that syncs on this device (or is about to download one), else null. Rejects when it cannot be told now */
   scopeOf: (path: string) => Promise<string | null>;
   /** Makes the server vault and starts the first sync (`startSyncing`) */
   start: (path: string, name: string) => Promise<void>;
@@ -61,17 +61,22 @@ export async function autoStartSync(
   );
   if (waiting.length === 0) return out;
 
-  const scopes = new Map<string, string | null>(
-    await Promise.all(
-      vaults.map(
-        async (v) => [pathKey(v.path), await deps.scopeOf(v.path)] as const,
-      ),
-    ),
+  // A vault whose sync state cannot be read stays out of the map: it is skipped now and looked at again at the next reason
+  const scopes = new Map<string, string | null>();
+  await Promise.all(
+    vaults.map(async (v) => {
+      try {
+        scopes.set(pathKey(v.path), await deps.scopeOf(v.path));
+      } catch (err) {
+        console.error("[autoSync]", err);
+      }
+    }),
   );
   const unsynced: VaultEntry[] = [];
   for (const v of waiting) {
-    if (scopes.get(pathKey(v.path)) === null) unsynced.push(v);
-    else tried.add(pathKey(v.path)); // it syncs: nothing to start, and no need to look at it again
+    const scope = scopes.get(pathKey(v.path));
+    if (scope === null) unsynced.push(v);
+    else if (scope !== undefined) tried.add(pathKey(v.path)); // it syncs: nothing to start, and no need to look at it again
   }
   if (unsynced.length === 0) return out;
 

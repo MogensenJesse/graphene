@@ -1,4 +1,5 @@
-// The Add a vault dialog (dialogs/AddVaultDialog.tsx): a way to pick, and what that way needs below it.
+// The Add a vault dialog (dialogs/AddVaultDialog.tsx): a way to pick, and what that way needs below it. The Delete vault dialog
+// (dialogs/DeleteVaultDialog.tsx) is made of the same parts.
 .add-vault {
   --modal-width: 480px;
 
@@ -23,6 +24,11 @@
   .settings__vault-head .btn {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  // All of it can be read: it says what is deleted
+  &__path {
+    overflow-wrap: anywhere;
   }
 
   // The button, and the path the new folder will have beside it

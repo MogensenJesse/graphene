@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { requestCode, signIn } from "../../lib/sync/account";
 import type { Tier } from "../../lib/sync/neonApi";
 import { accountProblem } from "../../lib/sync/syncMessages";
@@ -10,8 +10,15 @@ function SignInForm({ onSignedIn }: { onSignedIn: (tier: Tier) => void }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [again, setAgain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+
+  // The code is what comes next: after the mail was asked for, and after a wrong one (a disabled field cannot take the focus)
+  useEffect(() => {
+    if (sent && !busy) codeField.current?.focus();
+  }, [sent, busy]);
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true);
@@ -30,9 +37,17 @@ function SignInForm({ onSignedIn }: { onSignedIn: (tier: Tier) => void }) {
     void run(async () => {
       await requestCode(email);
       setSent(true);
+      setAgain(false);
       setCode("");
     });
   };
+
+  const sendAgain = () =>
+    void run(async () => {
+      await requestCode(email);
+      setAgain(true);
+      setCode("");
+    });
 
   const verify = (e: FormEvent) => {
     e.preventDefault();
@@ -44,23 +59,32 @@ function SignInForm({ onSignedIn }: { onSignedIn: (tier: Tier) => void }) {
 
   return (
     <>
+      {sent && (
+        <p className="settings__text" role="status">
+          {again
+            ? `A new code is on its way to ${email.trim()}.`
+            : `A code is on its way to ${email.trim()}.`}
+        </p>
+      )}
       <form
         className="settings__row settings__row--wrap"
         onSubmit={sent ? verify : send}
       >
-        <input
-          className="settings__input"
-          type="email"
-          autoComplete="email"
-          placeholder="Email address"
-          aria-label="Email address"
-          value={email}
-          disabled={busy || sent}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        {sent && (
+        {!sent ? (
           <input
             className="settings__input"
+            type="email"
+            autoComplete="email"
+            placeholder="Email address"
+            aria-label="Email address"
+            value={email}
+            disabled={busy}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        ) : (
+          <input
+            className="settings__input"
+            ref={codeField}
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -78,6 +102,11 @@ function SignInForm({ onSignedIn }: { onSignedIn: (tier: Tier) => void }) {
         >
           {sent ? "Sign in" : "Send code"}
         </Button>
+        {sent && (
+          <Button variant="link" disabled={busy} onClick={sendAgain}>
+            Send again
+          </Button>
+        )}
         {sent && (
           <Button
             variant="link"

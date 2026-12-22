@@ -23,22 +23,26 @@ export function useNoteActions({
   updateItem,
   addItem,
   loadBodies,
+  askMoveItem,
   handleSelect,
 }: Pick<Items, "itemsRef" | "updateItem" | "addItem" | "loadBodies"> & {
+  /** Asks first when the note moves into or out of a share (useShareUi) */
+  askMoveItem: (id: string, folderId: string | null, go: () => void) => void;
   /** Opens a note in its reading view (the copy of a duplicate) */
   handleSelect: (id: string) => void;
 }) {
   // Notes put in a new order: each rank is saved with the note (no new "edited" date); the dragged one
   // may also have landed in another folder
   const handleReorderItems = useStable(
-    (
-      ranks: Record<string, number>,
-      movedId: string,
-      folderId: string | null,
-    ) => {
-      for (const [id, order] of Object.entries(ranks))
-        updateItem(id, id === movedId ? { folderId, order } : { order }, false);
-    },
+    (ranks: Record<string, number>, movedId: string, folderId: string | null) =>
+      askMoveItem(movedId, folderId, () => {
+        for (const [id, order] of Object.entries(ranks))
+          updateItem(
+            id,
+            id === movedId ? { folderId, order } : { order },
+            false,
+          );
+      }),
   );
 
   const handleRename = useStable((id: string, title: string) => {

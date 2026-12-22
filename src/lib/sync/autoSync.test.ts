@@ -90,6 +90,21 @@ test("a vault that was switched off, is missing or already syncs is left alone, 
   assert.equal(calls.remotes, 0);
 });
 
+test("a vault whose sync state cannot be read is skipped this time, and the others start", async () => {
+  const { calls, deps } = setup();
+  const tried = new Set<string>();
+  const out = await autoStartSync([vault("A"), vault("B")], none, tried, {
+    ...deps,
+    scopeOf: async (path) => {
+      if (path === "D:/A") throw new Error("locked");
+      return null;
+    },
+  });
+  assert.deepEqual(calls.started, ["D:/B"]);
+  assert.deepEqual(out.failed, []);
+  assert.equal(tried.size, 1); // A is looked at again next time
+});
+
 test("a free account starts nothing and is not asked about the vaults of the account", async () => {
   const { calls, deps } = setup({ tier: "free" });
   const out = await autoStartSync([vault("A")], none, new Set(), deps);

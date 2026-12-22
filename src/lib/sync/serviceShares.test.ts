@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
 vi.mock("./account", () => ({
   getSession: () =>
     h.user ? { userId: h.user, email: `${h.user}@example.org` } : null,
+  choseSignOut: () => false,
   syncToken: async () => "token",
   leave: async () => {
     h.user = "";
@@ -405,6 +406,27 @@ test("a shared folder that is renamed by the app stays shared; one renamed by an
   assert.deepEqual(live(cloud.servers.get(share)), ["a1", "a2"]); // not deleted for anyone
 });
 
+test("what came for the vault is told to the open screen even when one of its shares failed", async () => {
+  const { ann, ben } = await annAndBen();
+  const other = new FakeIo();
+  h.ios.set("/ben2", other);
+  service.expectDownload("/ben2", personalOf("/ben"));
+  await sync("ben", "/ben2");
+  other.note("b9");
+  await sync("ben", "/ben2");
+  assert.ok(ann);
+  // the shared folder is gone from this disk: the share stops, the rest does not
+  for (const p of [...ben.files.keys()])
+    if (p.startsWith("From Ann/")) ben.files.delete(p);
+  ben.folderList.delete("From Ann");
+  const told: string[] = [];
+  const off = status.onApplied((v) => told.push(v));
+  assert.equal(await sync("ben", "/ben"), null);
+  off();
+  assert.equal(status.getStatus("/ben").state, "error");
+  assert.deepEqual(told, ["/ben"]);
+});
+
 test("another account that signs in on the device does not sync the share and does not let go of it, even one the server says was removed from it", async () => {
   const { share } = await annAndBen();
   cloud.gone.set(share, new Set(["cat"])); // cat was in this share once: their call would say PT410
@@ -412,7 +434,7 @@ test("another account that signs in on the device does not sync the share and do
   assert.equal((await service.listShares("/ann")).length, 1);
   assert.match(
     status.getStatus("/ann").message ?? "",
-    /Could not|no longer has access/,
+    /no longer on the account/,
   );
 });
 
@@ -817,6 +839,64 @@ test("a shared note is set up by itself on the owner's other device where the ow
   assert.equal(await as("ben", () => service.autoSetUpShares("/benphone")), 1);
   await sync("ben", "/benphone");
   assert.deepEqual(filesIn(benPhone, "From Ann"), ["a1"]);
+});
+
+test("in an account with several vaults a shared note is set up only in the vault it is from, or where the person put it", async () => {
+  const { share } = await annSharesANote();
+  const work = await vaultOf("ann", "/annwork");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/annwork")), 0);
+  assert.deepEqual(await service.listShares("/annwork"), []);
+  await sync("ann", "/annwork");
+  assert.deepEqual([...work.files.keys()], []);
+  // a new device with both vaults: only the first one gets it
+  await secondDevice("ann", "/workphone", "/annwork");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/workphone")), 0);
+  await secondDevice("ann", "/phone", "/ann");
+  assert.equal(await as("ann", () => service.autoSetUpShares("/phone")), 1);
+
+  // a member: the folder list of the vault they put it in names its place
+  await sync("ben", "/ben");
+  await vaultOf("ben", "/benwork");
+  assert.equal(await as("ben", () => service.autoSetUpShares("/benwork")), 0);
+  await secondDevice("ben", "/benphone", "/ben");
+  assert.equal(await as("ben", () => service.autoSetUpShares("/benphone")), 1);
+  assert.equal((await service.listShares("/benphone"))[0].scope, share);
+});
+
+test("a shared list is only ever set up on its own list: another one would send that list's tasks to everyone in the share", async () => {
+  const ann = await vaultOf("ann", "/ann");
+  await changeIndex(ann.tasks, "/ann", (i) =>
+    addList(addList(i, { id: "groceries", name: "Groceries" }), {
+      id: "secret",
+      name: "Secret",
+    }),
+  );
+  await changeTasks(ann.tasks, "/ann", "secret", () => [
+    makeTask({ id: "s1", title: "Gift", now: "2026-01-01T00:00:00.000Z" }),
+  ]);
+  await sync("ann", "/ann");
+  const share = await as("ann", () =>
+    service.shareList("/ann", "groceries", "Groceries"),
+  );
+  await sync("ann", "/ann");
+  await secondDevice("ann", "/phone", "/ann");
+  const info = {
+    id: share,
+    kind: "share",
+    name: "Groceries",
+    role: "owner",
+    head: 0,
+  } as const;
+  await assert.rejects(
+    as("ann", () => service.setUpShare("/phone", info, { list: "secret" })),
+    /not the shared list/,
+  );
+  await sync("ann", "/phone");
+  assert.equal(cloud.servers.get(share)?.docs.has("secret"), false);
+  await as("ann", () =>
+    service.setUpShare("/phone", info, { list: "groceries" }),
+  );
+  assert.equal((await service.listShares("/phone")).length, 1);
 });
 
 test("a note cannot be shared from a shared folder or when it is not there, a second invitation goes to the same share, and a folder that holds a shared note cannot be shared", async () => {
@@ -1323,4 +1403,37 @@ test("a note moved out of a shared folder is deleted in the share for the others
   assert.ok(!doc("a0", share)?.deleted);
   assert.ok(doc("a0", personal)?.deleted);
   assert.deepEqual(filesIn(ben, "From Ann"), ["a0", "a2"]);
+});
+
+test("a share is set up in a new place by its name: a new folder for a folder, a list for a list", async () => {
+  const { share } = await annAndBen();
+  await vaultOf("ann", "/work");
+  const info = (id: string, name: string) =>
+    ({ id, kind: "share", name, role: "owner", head: 0 }) as const;
+  await as("ann", () =>
+    service.setUpShare("/work", info(share, "Plans"), { name: "Our plans" }),
+  );
+  await sync("ann", "/work");
+  assert.equal((await service.listShares("/work"))[0].at, "Our plans");
+  assert.ok(filesIn(h.ios.get("/work") as FakeIo, "Our plans").length > 0);
+
+  const ann = h.ios.get("/ann") as FakeIo;
+  await changeIndex(ann.tasks, "/ann", (i) =>
+    addList(i, { id: "groceries", name: "Groceries" }),
+  );
+  await sync("ann", "/ann");
+  const list = await as("ann", () =>
+    service.shareList("/ann", "groceries", "Groceries"),
+  );
+  await sync("ann", "/ann");
+  await as("ann", () =>
+    service.setUpShare("/work", info(list, "Groceries"), { name: "Shopping" }),
+  );
+  const work = h.ios.get("/work") as FakeIo;
+  assert.deepEqual(
+    (await readIndex(work.tasks, "/work")).lists
+      .filter((l) => l.id === "groceries")
+      .map((l) => l.name),
+    ["Shopping"],
+  );
 });

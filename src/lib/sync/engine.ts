@@ -42,6 +42,15 @@ export class SyncIncomplete extends Error {
   }
 }
 
+/** A report of a sync that has done nothing yet. */
+export const noReport = (): SyncReport => ({
+  pulled: 0,
+  pushed: 0,
+  merged: 0,
+  copies: 0,
+  skippedImages: 0,
+});
+
 export interface SyncDeps {
   remote: Remote;
   local: LocalStore;
@@ -54,19 +63,16 @@ export interface SyncDeps {
 /**
  * Syncs until nothing is left to push. `state` is changed in place (and handed to `local.save` as it goes). `quick` is for a poll of a
  * window left open: when nothing changed here and the server's newest seq is the cursor, that one cheap `head` call is all it costs.
+ * `report` is filled as it goes, so a caller that gives its own knows what was done before a failure.
  */
 export async function syncVault(
   { remote, local, newId, progress }: SyncDeps,
   state: SyncState,
-  { quick = false }: { quick?: boolean } = {},
+  {
+    quick = false,
+    report = noReport(),
+  }: { quick?: boolean; report?: SyncReport } = {},
 ): Promise<SyncReport> {
-  const report: SyncReport = {
-    pulled: 0,
-    pushed: 0,
-    merged: 0,
-    copies: 0,
-    skippedImages: 0,
-  };
   const tooBig = new Set<string>();
 
   const known = (kind: DocKind, rev: number, payload: string) =>

@@ -2,6 +2,7 @@
 // both offer the same entries and a delete asks and undoes the same way.
 import type { TasksApi } from "../../hooks/useTasks";
 import { placeNear } from "../../lib/order";
+import { reportError } from "../../lib/reportError";
 import {
   DEFAULT_LIST_ID,
   openCount,
@@ -11,6 +12,7 @@ import {
   type TaskList,
   topLevel,
 } from "../../lib/tasks/taskStore";
+import { type ShareMarks, shareOf } from "../sharing/ShareContext";
 import type { MenuEntry } from "../ui/ContextMenu";
 import {
   ChevronDownIcon,
@@ -20,9 +22,8 @@ import {
   NoFolderIcon,
   TextCursorInputIcon,
   TrashIcon,
-  UsersIcon,
 } from "../ui/Icon";
-import { colorEntry } from "./menuEntries";
+import { colorEntry, shareEntry } from "./menuEntries";
 
 /** Move up and Move down, for whoever cannot drag: one place over among the siblings, in the order shown. */
 export function shiftEntries(
@@ -54,12 +55,13 @@ export function shiftEntries(
 
 /**
  * Rename, Share…, Colour, Move up and down, Move to group and Delete list. `rename` and `remove` start the field and the question, which
- * live with the caller; `share` opens the Share dialog for the list (and is not offered where there is no sharing).
+ * live with the caller. A shared list is not deleted: the list would go from everyone in the share.
  */
 export function listEntries(
   api: TasksApi,
   list: TaskList,
-  actions: { rename: () => void; remove: () => void; share?: () => void },
+  marks: ShareMarks,
+  actions: { rename: () => void; remove: () => void },
 ): MenuEntry[] {
   const groups = sortedGroups(api.index);
   const rename: MenuEntry = {
@@ -69,17 +71,12 @@ export function listEntries(
   };
   // The default list is pinned above the lists, with an icon and no colour: it has no place to move to and cannot be deleted
   if (list.id === DEFAULT_LIST_ID) return [rename];
+  const shared = shareOf(marks.shares, "list", list.id) !== undefined;
   return [
     rename,
-    ...(actions.share
-      ? [
-          {
-            label: "Share…",
-            icon: <UsersIcon size={14} />,
-            onSelect: actions.share,
-          } satisfies MenuEntry,
-        ]
-      : []),
+    shareEntry(shared, () =>
+      marks.open({ kind: "list", id: list.id, name: list.name }),
+    ),
     colorEntry(list.color, (color) => api.updateList(list.id, { color })),
     // Outside any group a list moves among the groups too
     ...(list.groupId
@@ -121,7 +118,12 @@ export function listEntries(
       label: "Delete list",
       icon: <TrashIcon size={14} />,
       danger: true,
-      onSelect: actions.remove,
+      onSelect: shared
+        ? () =>
+            reportError(
+              `Could not delete the list "${list.name}". It is shared, and deleting it would delete it for everyone in the share. Open Sharing… and stop sharing or leave first.`,
+            )
+        : actions.remove,
     },
   ];
 }

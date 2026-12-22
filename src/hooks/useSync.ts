@@ -20,6 +20,8 @@ interface SyncOptions {
   changeKey: unknown;
   /** What the sync wrote into the vault has to be read: the notes (rescan) and the tasks. */
   onApplied: (report: SyncReport) => void;
+  /** Resolves once the writes started so far are on the disk. */
+  settled: () => Promise<unknown>;
 }
 
 /**
@@ -27,7 +29,8 @@ interface SyncOptions {
  * seconds after a change, when this device signs in, when someone comes back to a window that stayed open after a pause, and by a poll
  * while the window is open (every minute while the person is about, every ten minutes after five without a key or a click, every thirty
  * after an hour: `pollDelay`). A poll is the quick kind: with nothing changed here and nothing new on the server
- * it is one small `head` call. Everything stops while the window is hidden (Android: the page is paused too).
+ * it is one small `head` call. Everything stops while the window is hidden (Android: the page is paused too), but a change that was still
+ * waiting to be sent goes at once when the person leaves the window: they may pick up another device next.
  * Returns `syncSoon`, for a change that `changeKey` does not see (the trash: Delete forever, Empty trash). The trash is not in the key
  * because it is also read again after a sync and when its bodies load, which would ask for more.
  */
@@ -35,6 +38,7 @@ export function useSync({
   vaultPath,
   changeKey,
   onApplied: applied,
+  settled,
 }: SyncOptions) {
   const apply = useLatest(applied);
   const last = useRef(0);
@@ -100,6 +104,29 @@ export function useSync({
     };
   }, [vaultPath, apply, run]);
 
+  // A change that is not sent yet; `sendNow` does not wait for more of them, only for the last one to be on the disk
+  const waiting = useRef(false);
+  const sendNow = useStable(async () => {
+    waiting.current = false;
+    await settled();
+    last.current = Date.now();
+    await syncVaultNow(vaultPath);
+  });
+  useEffect(() => {
+    const onLeave = () => {
+      if (waiting.current) void sendNow();
+    };
+    const onHide = () => {
+      if (document.hidden) onLeave();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("blur", onLeave); // a computer: a minimised window is not "hidden" to the page
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("blur", onLeave);
+    };
+  }, [sendNow]);
+
   const [asked, setAsked] = useState(0);
   const syncSoon = useCallback(() => setAsked((n) => n + 1), []);
 
@@ -110,9 +137,18 @@ export function useSync({
       first.current = false;
       return;
     }
-    const timer = setTimeout(() => run(), AFTER_CHANGE_MS);
+    // Typed just before the window was hidden: hiding it saved the note, and that is this change
+    if (document.hidden) {
+      void sendNow();
+      return;
+    }
+    waiting.current = true;
+    const timer = setTimeout(() => {
+      if (waiting.current) void run(); // else it was sent when the window was left
+      waiting.current = false;
+    }, AFTER_CHANGE_MS);
     return () => clearTimeout(timer);
-  }, [changeKey, asked, run]);
+  }, [changeKey, asked, run, sendNow]);
 
   return syncSoon;
 }

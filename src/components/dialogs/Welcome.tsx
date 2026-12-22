@@ -1,14 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLatest } from "../../hooks/useLatest";
+import { useVaultHints } from "../../hooks/useVaultHints";
 import type { Vaults } from "../../hooks/useVaults";
 import { markSignInOffered } from "../../lib/firstLaunch";
-import { IS_MOBILE } from "../../lib/platform";
 import { getSession, subscribeSession } from "../../lib/sync/account";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { remoteVaults } from "../../lib/sync/service";
 import { explain } from "../../lib/sync/syncMessages";
 import SignInForm from "../settings/SignInForm";
-import { downloadAll, downloadVault } from "../settings/vaultAdd";
+import { downloadAll } from "../settings/vaultAdd";
 import AppBand from "../ui/AppBand";
 import Button from "../ui/Button";
 import { HexagonIcon } from "../ui/Icon";
@@ -25,6 +25,7 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
   const session = useSyncExternalStore(subscribeSession, getSession);
   // The vaults of the account; null while they are being looked up
   const [remotes, setRemotes] = useState<ScopeInfo[] | null>(null);
+  const hints = useVaultHints(remotes);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -58,19 +59,10 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
     if (nothingToBring) finish.current();
   }, [nothingToBring, finish]);
 
-  const download = async (remote: ScopeInfo) => {
+  const download = async (chosen: ScopeInfo[]) => {
     setBusy(true);
     setMessage(null);
-    const result = await downloadVault(vaults, remote);
-    setBusy(false);
-    if (result.added) markSignInOffered();
-    else setMessage(result.message);
-  };
-
-  const downloadEverything = async (all: ScopeInfo[]) => {
-    setBusy(true);
-    setMessage(null);
-    const result = await downloadAll(vaults, all);
+    const result = await downloadAll(vaults, chosen);
     setBusy(false);
     if (result.added) markSignInOffered();
     else setMessage(result.message);
@@ -107,7 +99,7 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
                   <Button
                     variant="primary"
                     disabled={busy}
-                    onClick={() => void downloadEverything(remotes)}
+                    onClick={() => void download(remotes)}
                   >
                     Download all
                   </Button>
@@ -122,11 +114,16 @@ function Welcome({ vaults, onDone }: WelcomeProps) {
                         <Button
                           size="sm"
                           disabled={busy}
-                          onClick={() => void download(remote)}
+                          onClick={() => void download([remote])}
                         >
-                          {IS_MOBILE ? "Download" : "Download into a folder…"}
+                          Download
                         </Button>
                       </div>
+                      {hints.has(remote.id) && (
+                        <p className="settings__muted">
+                          {hints.get(remote.id)}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>

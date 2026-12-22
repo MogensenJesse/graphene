@@ -8,6 +8,7 @@ import {
   jwtExpiry,
   SessionExpired,
   tokenSource,
+  Unreachable,
   withTimeout,
 } from "./neonAuth";
 
@@ -118,6 +119,15 @@ test("a call is signed, and a 401 gets one new token and one more try", async ()
     createApi(twice.http, tokenOf().token, () => {}).listScopes(),
     ApiError,
   );
+});
+
+test("no answer, or one that is not the server's, is not reached", async () => {
+  const page = "<html>Sign in to the hotel Wi-Fi</html>";
+  for (const answer of [new Error("error sending request"), reply(page)])
+    await assert.rejects(
+      createApi(scripted(answer).http, tokenOf().token, () => {}).listScopes(),
+      Unreachable,
+    );
 });
 
 test("the paid-tier refusal is recognised", async () => {

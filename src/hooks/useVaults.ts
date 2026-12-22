@@ -3,6 +3,14 @@ import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { perfMark } from "../lib/perf";
 import { IS_MOBILE } from "../lib/platform";
+import { reportError } from "../lib/reportError";
+import {
+  accountNames,
+  deleteFromAccount,
+  renameOnAccount,
+  stopSyncing,
+} from "../lib/sync/service";
+import { deleteVaultFolder } from "../lib/vault/deleteVault";
 import { startVault } from "../lib/vault/startVault";
 import {
   deletePrivateVaultFolder,
@@ -14,6 +22,7 @@ import {
 } from "../lib/vault/vault";
 import {
   addVault,
+  adoptAccountName,
   EMPTY_CONFIG,
   findVault,
   moveVault,
@@ -21,6 +30,7 @@ import {
   pathKey,
   removeVault,
   renameVault,
+  sawAccountName,
   setActive,
   setAssistantAccess,
   setSyncOff,
@@ -37,7 +47,7 @@ export interface AddOptions {
 }
 
 type CreateResult = "created" | "empty" | "taken" | "unsaved" | "failed";
-type EraseResult = "erased" | "last" | "unsaved" | "failed";
+type EraseResult = "erased" | "kept" | "last" | "unsaved" | "failed";
 
 export interface Vaults {
   /** False until config.json has been read */
@@ -57,8 +67,11 @@ export interface Vaults {
   recheck: () => Promise<void>;
   /** "missing": the folder is gone. "unsaved": a note or a task could not be saved, so the switch was held back once (the toast says so) */
   switchTo: (path: string) => Promise<"opened" | "missing" | "unsaved">;
-  /** Adds the folder and opens it. A problem (already a vault, overlaps one) means nothing was added; so does null when the unsaved changes held it back (the toast says so). */
-  add: (path: string, options?: AddOptions) => Promise<VaultProblem | null>;
+  /** Adds the folder and opens it. Null: it is added. A problem (already a vault, overlaps one) or "unsaved" (the unsaved changes held it back; the toast says so): it is not. */
+  add: (
+    path: string,
+    options?: AddOptions,
+  ) => Promise<VaultProblem | "unsaved" | null>;
   /** Takes it off the list; the folder and its notes stay on disk. False when the unsaved changes held it back (the open vault stays). */
   remove: (path: string) => Promise<boolean>;
   /**
@@ -77,12 +90,15 @@ export interface Vaults {
    */
   startPrivate: () => Promise<void>;
   /**
-   * Android: takes it off the list AND deletes its folder, with every note in it. Never the last vault: the app would have none and no
-   * way to make one. "failed": it is off the list but its files could not be deleted.
+   * Takes it off the list AND deletes its notes, pictures and tasks on this device; `everywhere` deletes its copy on the account first, and
+   * rejects when that fails (nothing has changed then). "kept": its folder holds other files, so those and the folder stay. "failed": it
+   * is off the list but its files could not be deleted. "last": a phone keeps one vault, it has no way to choose a folder.
    */
-  erase: (path: string) => Promise<EraseResult>;
-  /** False when the name is empty or taken */
+  erase: (path: string, everywhere: boolean) => Promise<EraseResult>;
+  /** False when the name is empty or taken. The copy on the account of a vault that syncs is renamed too (a toast says when that failed). */
   rename: (path: string, name: string) => boolean;
+  /** Takes the names that other devices gave the vaults that sync here. Offline it does nothing. */
+  takeAccountNames: () => Promise<void>;
   move: (path: string, delta: -1 | 1) => void;
   setAssistantAccess: (path: string, assistantAccess: boolean) => void;
   /** The person keeps this vault on this device only (true), or lets the account sync it again (false). Does not start or stop a sync. */
@@ -198,8 +214,11 @@ export function useVaults(
   );
 
   const add = useCallback(
-    async (path: string, { open = true, syncOff = false }: AddOptions = {}) => {
-      if (open && !(await leave.current())) return null;
+    async (
+      path: string,
+      { open = true, syncOff = false }: AddOptions = {},
+    ): Promise<VaultProblem | "unsaved" | null> => {
+      if (open && !(await leave.current())) return "unsaved";
       const result = addVault(configRef.current, path, undefined, syncOff);
       if ("kind" in result) return result;
       if (open) flush.current(); // what was typed while it waited
@@ -275,10 +294,16 @@ export function useVaults(
   }, [commit]);
 
   const erase = useCallback(
-    async (path: string): Promise<EraseResult> => {
-      if (configRef.current.vaults.length <= 1) return "last";
+    async (path: string, everywhere: boolean): Promise<EraseResult> => {
+      if (IS_MOBILE && configRef.current.vaults.length <= 1) return "last";
+      // Asked before anything is deleted; `remove` asks again, for what was typed meanwhile
+      const isOpen = pathKey(configRef.current.active ?? "") === pathKey(path);
+      if (isOpen && !(await leave.current())) return "unsaved";
+      if (everywhere) await deleteFromAccount(path);
       if (!(await remove(path))) return "unsaved";
       try {
+        await stopSyncing(path); // a sync that is still writing would make the folder again
+        if (!IS_MOBILE) return await deleteVaultFolder(path);
         await deletePrivateVaultFolder(path);
         return "erased";
       } catch (err) {
@@ -286,17 +311,56 @@ export function useVaults(
         return "failed";
       }
     },
-    [remove],
+    [remove, leave],
+  );
+
+  // One after the other, each with the name the vault has by then: two quick renames cannot land in the wrong order
+  const telling = useRef<Promise<void>>(Promise.resolve());
+  const tellAccount = useCallback(
+    (path: string): Promise<void> => {
+      telling.current = telling.current.then(async () => {
+        const vault = findVault(configRef.current.vaults, path);
+        if (!vault) return;
+        try {
+          if (await renameOnAccount(vault.path, vault.name))
+            commit(sawAccountName(configRef.current, path, vault.name));
+        } catch (err) {
+          reportError(
+            `"${vault.name}" has its new name on this device only: it could not be changed on your account`,
+            err,
+            () => tellAccount(path),
+          );
+        }
+      });
+      return telling.current;
+    },
+    [commit],
   );
 
   const rename = useCallback(
     (path: string, name: string) => {
       const next = renameVault(configRef.current, path, name);
-      if (next) commit(next);
-      return next !== null;
+      if (!next) return false;
+      commit(next);
+      void tellAccount(path);
+      return true;
     },
-    [commit],
+    [commit, tellAccount],
   );
+
+  const takeAccountNames = useCallback(async () => {
+    // Saving now would save the vault that was opened instead as the open one (see the start)
+    if (fellBack) return;
+    try {
+      const names = await accountNames(configRef.current.vaults);
+      let next = configRef.current;
+      for (const { path, name, was } of names)
+        next = adoptAccountName(next, path, name, was);
+      if (next !== configRef.current) commit(next);
+    } catch (err) {
+      console.error("[vaults] could not look at the account's names:", err);
+    }
+  }, [commit, fellBack]);
 
   const move = useCallback(
     (path: string, delta: -1 | 1) =>
@@ -341,6 +405,7 @@ export function useVaults(
       startPrivate,
       erase,
       rename,
+      takeAccountNames,
       move,
       setAssistantAccess: allowAssistants,
       setSyncOff: keepHere,
@@ -361,6 +426,7 @@ export function useVaults(
       startPrivate,
       erase,
       rename,
+      takeAccountNames,
       move,
       allowAssistants,
       keepHere,

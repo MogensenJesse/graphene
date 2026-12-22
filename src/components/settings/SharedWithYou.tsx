@@ -1,6 +1,7 @@
 // The way into a share for someone who was invited, in the Account panel (a phone has no right-click, so this is the way in there too):
 // the open invitations (accept asks what to call the folder and where it goes; decline), and the shares of this account that this device
-// has not set up yet (another device accepted it, or it is the person's own share on a new device).
+// has not set up yet (another device accepted it, or it is the person's own share on a new device). One that is in another vault of this
+// device is only named: the account's shares are the same in every vault.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/sync/account";
 import type { Invitation, ScopeInfo } from "../../lib/sync/neonApi";
@@ -17,9 +18,14 @@ import {
 import { explain } from "../../lib/sync/syncMessages";
 import { subscribeShares } from "../../lib/sync/syncStatus";
 import { plural } from "../../lib/utils";
+import type { VaultEntry } from "../../lib/vault/vaultList";
 import Button from "../ui/Button";
+import Select from "../ui/Select";
 
 type Places = Awaited<ReturnType<typeof placesFor>>;
+
+/** A share's name without what a folder cannot be called */
+const asName = (share: string) => share.replace(/[\\/:*?"<>|]/g, " ").trim();
 
 function Accept({
   vault,
@@ -32,9 +38,7 @@ function Accept({
   places: Places;
   onDone: () => void;
 }) {
-  const [name, setName] = useState(
-    invite.share.replace(/[\\/:*?"<>|]/g, " ").trim(),
-  );
+  const [name, setName] = useState(asName(invite.share));
   const [parent, setParent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,20 +72,16 @@ function Accept({
         disabled={busy}
         onChange={(e) => setName(e.target.value)}
       />
-      <select
-        className="settings__input"
-        aria-label="Which folder it goes into"
+      <Select
+        label="Which folder it goes into"
+        className="settings__select"
         value={parent}
-        disabled={busy}
-        onChange={(e) => setParent(e.target.value)}
-      >
-        <option value="">Top level</option>
-        {places.folders.map((f) => (
-          <option key={f} value={f}>
-            {f}
-          </option>
-        ))}
-      </select>
+        options={[
+          { value: "", label: "Top level" },
+          ...places.folders.map((f) => ({ value: f, label: f })),
+        ]}
+        onChange={setParent}
+      />
       <Button
         type="submit"
         variant="primary"
@@ -98,6 +98,8 @@ function Accept({
   );
 }
 
+// Where a share goes on this device, asked for by what it is: a list needs only a name (none when the vault has the list already), a note
+// a folder, and a folder is a new one unless the person picks one the vault has
 function SetUp({
   vault,
   share,
@@ -109,44 +111,51 @@ function SetUp({
   places: Places;
   onDone: () => void;
 }) {
-  const [pick, setPick] = useState("");
+  // A folder of the vault; "" is the top of the vault for a note, and a new folder for a folder
+  const [folder, setFolder] = useState("");
+  const [name, setName] = useState(asName(share.name));
   const [count, setCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A share of a note goes into a folder (or the top of the vault) as that one note, not as a folder of its own
   const [what, setWhat] = useState<ShareContent | null>(null);
   useEffect(() => {
     let stale = false;
     shareContent(share.id).then(
       (w) => !stale && setWhat(w),
-      () => {},
+      (err) => !stale && setError(explain(err)),
     );
     return () => {
       stale = true;
     };
   }, [share.id]);
-  const note = what?.kind === "note" ? what : null;
+  const list =
+    what?.kind === "list" && places.lists.some((l) => l.id === what.list)
+      ? what.list
+      : null;
+  const named =
+    (what?.kind === "folder" && folder === "") ||
+    (what?.kind === "list" && list === null);
   const choose = (value: string) => {
-    setPick(value);
+    setFolder(value);
     setCount(0);
-    if (!note && value.startsWith("folder:"))
-      void notesIn(vault, value.slice(7)).then(setCount, () => {});
+    if (what?.kind === "folder" && value !== "")
+      void notesIn(vault, value).then(setCount, () => {});
   };
   const go = async () => {
+    if (!what) return;
     setBusy(true);
     setError(null);
     try {
       await setUpShare(
         vault,
         share,
-        note
-          ? {
-              note: note.note,
-              into: pick === "top:" ? null : pick.slice(7),
-            }
-          : pick.startsWith("folder:")
-            ? { folder: pick.slice(7) }
-            : { list: pick.slice(5) },
+        what.kind === "note"
+          ? { note: what.note, into: folder || null }
+          : named
+            ? { name: name.trim() }
+            : list !== null
+              ? { list }
+              : { folder },
       );
       onDone();
     } catch (err) {
@@ -155,36 +164,44 @@ function SetUp({
     }
   };
   return (
-    <div className="settings__row settings__row--wrap">
-      <select
-        className="settings__input"
-        aria-label="Where it goes on this device"
-        value={pick}
-        disabled={busy}
-        onChange={(e) => choose(e.target.value)}
-      >
-        <option value="">
-          {note ? "Choose where the note goes…" : "Choose a folder or list…"}
-        </option>
-        {note && <option value="top:">The top of the vault</option>}
-        {places.folders.map((f) => (
-          <option key={f} value={`folder:${f}`}>
-            Folder: {f}
-          </option>
-        ))}
-        {!note &&
-          places.lists.map((l) => (
-            <option key={l.id} value={`list:${l.id}`}>
-              Task list: {l.name}
-            </option>
-          ))}
-      </select>
+    <form
+      className="settings__row settings__row--wrap"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void go();
+      }}
+    >
+      {what && what.kind !== "list" && (
+        <Select
+          label="Where it goes on this device"
+          className="settings__select"
+          value={folder}
+          options={[
+            {
+              value: "",
+              label:
+                what.kind === "note" ? "The top of the vault" : "New folder",
+            },
+            ...places.folders.map((f) => ({ value: f, label: f })),
+          ]}
+          onChange={choose}
+        />
+      )}
+      {named && (
+        <input
+          className="settings__input"
+          aria-label="What to call it here"
+          value={name}
+          disabled={busy}
+          onChange={(e) => setName(e.target.value)}
+        />
+      )}
       <Button
+        type="submit"
         variant="primary"
-        disabled={busy || pick === ""}
-        onClick={() => void go()}
+        disabled={busy || !what || (named && name.trim() === "")}
       >
-        Set up here
+        {what || error ? "Set up here" : "Looking…"}
       </Button>
       {count > 0 && (
         <p className="settings__muted">
@@ -196,14 +213,23 @@ function SetUp({
           {error}
         </p>
       )}
-    </div>
+    </form>
   );
 }
 
-/** `vault` is the open vault: what is accepted or set up here goes into it. */
-function SharedWithYou({ vault }: { vault: string | null }) {
+/** `vault` is the open vault: what is accepted or set up here goes into it. `vaults` are all the vaults of this device. */
+function SharedWithYou({
+  vault,
+  vaults,
+}: {
+  vault: string | null;
+  vaults: VaultEntry[];
+}) {
   const [invites, setInvites] = useState<Invitation[]>([]);
-  const [missing, setMissing] = useState<ScopeInfo[]>([]);
+  // The shares that are not in the open vault; `elsewhere` is the vault of this device that has it
+  const [missing, setMissing] = useState<
+    { share: ScopeInfo; elsewhere?: string }[]
+  >([]);
   const [places, setPlaces] = useState<Places>({ folders: [], lists: [] });
   const [opened, setOpened] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -213,13 +239,21 @@ function SharedWithYou({ vault }: { vault: string | null }) {
       setInvites(await api().listInvites());
       if (vault) {
         const have = new Set((await listShares(vault)).map((s) => s.scope));
-        setMissing((await remoteShares()).filter((s) => !have.has(s.id)));
+        const elsewhere = new Map<string, string>();
+        for (const v of vaults)
+          for (const s of await listShares(v.path).catch(() => []))
+            elsewhere.set(s.scope, v.name);
+        setMissing(
+          (await remoteShares())
+            .filter((s) => !have.has(s.id))
+            .map((s) => ({ share: s, elsewhere: elsewhere.get(s.id) })),
+        );
         setPlaces(await placesFor(vault));
       }
     } catch {
       // Offline, or the account is not on the paid plan: the sync's own status says what is wrong
     }
-  }, [vault]);
+  }, [vault, vaults]);
   useEffect(() => {
     void load();
     return subscribeShares(() => void load());
@@ -272,14 +306,16 @@ function SharedWithYou({ vault }: { vault: string | null }) {
         </div>
       ))}
       {vault &&
-        missing.map((s) => (
+        missing.map(({ share: s, elsewhere }) => (
           <div className="shared-with-you__item" key={s.id}>
             <span className="shared-with-you__what">
-              {s.role === "owner"
-                ? `You share “${s.name}”, and it is not on this device yet.`
-                : `“${s.name}” is shared with you and is not on this device yet.`}
+              {elsewhere !== undefined
+                ? `“${s.name}” is in your vault “${elsewhere}”.`
+                : s.role === "owner"
+                  ? `You share “${s.name}”, and it is not on this device yet.`
+                  : `“${s.name}” is shared with you and is not on this device yet.`}
             </span>
-            {opened === s.id ? (
+            {elsewhere !== undefined ? null : opened === s.id ? (
               <SetUp
                 vault={vault}
                 share={s}

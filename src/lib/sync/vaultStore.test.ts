@@ -105,6 +105,16 @@ test("a file that cannot be read now is not taken for a delete or a change", asy
   io.readNotes = read;
 });
 
+test("a note that is there but cannot be read stops the sync of its doc; it is not a note that was deleted here", async () => {
+  io.note("a1");
+  io.note("a2");
+  const store = createVaultStore(V, io);
+  await store.changes(fresh(), sha256);
+  io.readNotes = async () => new Map();
+  await assert.rejects(store.read("a1", "note"), /Note a1|cannot be read/);
+  assert.equal(await store.read("zz", "note"), null); // one that is not there is
+});
+
 test("a note's extra frontmatter lines are written to its file and read back", async () => {
   const store = createVaultStore(V, io);
   const payload = noteJson({

@@ -6,9 +6,9 @@
 // each share, over only its folder or list. A share that the server says the person is not in any more (PT410), or whose owner's plan
 // ended (PT411), is not an error: the device lets go of it, and its folder or list is the person's own, with the next run.
 import { nanoid } from "nanoid";
-import { pathKey } from "../vault/vaultList";
-import { api, getSession, leave } from "./account";
-import { syncVault } from "./engine";
+import { pathKey, type VaultEntry } from "../vault/vaultList";
+import { api, choseSignOut, getSession, leave } from "./account";
+import { noReport, syncVault } from "./engine";
 import { ApiError, type ScopeInfo } from "./neonApi";
 import {
   isFolderMount,
@@ -83,13 +83,6 @@ function collectUnused(scope: string, remote: Pick<Remote, "collectBlobs">) {
   remote.collectBlobs().catch(() => {});
 }
 
-const NOTHING: SyncReport = {
-  pulled: 0,
-  pushed: 0,
-  merged: 0,
-  copies: 0,
-  skippedImages: 0,
-};
 const plus = (a: SyncReport, b: SyncReport): SyncReport => ({
   pulled: a.pulled + b.pulled,
   pushed: a.pushed + b.pushed,
@@ -104,25 +97,61 @@ const describe = (r: SyncReport) =>
 const isQuiet = (r: SyncReport) =>
   r.pulled + r.pushed + r.merged + r.copies === 0;
 
+/** Syncing was switched off while a run was going (`stopSyncing`). It ends the run, and is no failure. */
+class SyncStopped extends Error {}
+
+/** One run of a vault: whether it was stopped, and what it is doing on the disk right now (a stop waits for that). */
+interface Ticket {
+  stopped: boolean;
+  busy: Set<Promise<unknown>>;
+}
+
+const checkStop = (ticket: Ticket) => {
+  if (ticket.stopped) throw new SyncStopped();
+};
+
+/** The same disk side, but once the run is stopped every call of it is refused, so nothing is written after `stopSyncing`. */
+function stoppable<T extends object>(target: T, ticket: Ticket): T {
+  return new Proxy(target, {
+    get(t, key) {
+      const value = Reflect.get(t, key);
+      if (typeof value === "object" && value !== null)
+        return stoppable(value, ticket); // `tasks`
+      if (typeof value !== "function") return value;
+      return async (...args: unknown[]) => {
+        checkStop(ticket);
+        const job = Promise.resolve(value.apply(t, args));
+        ticket.busy.add(job);
+        try {
+          return await job;
+        } finally {
+          ticket.busy.delete(job);
+        }
+      };
+    },
+  });
+}
+
 /** What the scopes of one run of a vault have in common. */
 interface Run {
   vault: string;
   quick: boolean;
+  ticket: Ticket;
   io: ReturnType<typeof vaultIoTauri>;
   disk: ReturnType<typeof shareDiskTauri>;
   progress: (p: SyncProgress) => void;
-  /** The first failure of a run is what the vault's status says; each share's own status has its own */
-  fail: (message: string) => void;
+  /** The first failure of a run is what the vault's status says; each share's own status has its own. `gone`: see `SyncStatus` */
+  fail: (message: string, gone?: boolean) => void;
 }
 
-/** The person's own scope: the vault without its shared parts. Null when it failed (`run.fail` has said why). */
+/** The person's own scope: the vault without its shared parts. When it failed (`run.fail` has said why) the report is what was done before. */
 async function syncOwn(
   run: Run,
   state: SyncState,
   shares: ShareRecord[],
-): Promise<SyncReport | null> {
+): Promise<SyncReport> {
   const { vault, quick, io, disk, progress } = run;
-  let mine: SyncReport | null = null;
+  const mine = noReport();
   // The mounts are what the personal view hides; a folder that another device renamed is told to them, and written down after the run
   const moved = new Set<string>();
   try {
@@ -143,7 +172,7 @@ async function syncOwn(
               });
             },
           });
-    mine = await syncVault(
+    await syncVault(
       {
         remote,
         local: createVaultStore(vault, view, state),
@@ -151,29 +180,33 @@ async function syncOwn(
         progress,
       },
       state,
-      { quick },
+      { quick, report: mine },
     );
     if (!isQuiet(mine)) logSync(state.scope, describe(mine));
     if (!quick) collectUnused(state.scope, remote);
   } catch (err) {
-    run.fail(explain(err));
+    if (err instanceof SyncStopped) throw err;
+    run.fail(explain(err), err instanceof ApiError && err.status === 403);
     logSync(state.scope, `error: ${failureCode(err)}`);
-  }
-  for (const scope of moved) {
-    const rec = shares.find((r) => r.scope === scope);
-    if (rec)
-      await updateShare(disk, scope, (r) => ({ ...r, root: rec.root })).catch(
-        () => {},
-      );
+  } finally {
+    // Also after a stop: the directory has moved, and the share is where it is now
+    for (const scope of moved) {
+      const rec = shares.find((r) => r.scope === scope);
+      if (rec)
+        await updateShare(disk, scope, (r) => ({ ...r, root: rec.root })).catch(
+          () => {},
+        );
+    }
   }
   return mine;
 }
 
-type ShareResult =
-  | { kind: "synced"; report: SyncReport }
-  /** The server says the person is not in the share any more, or it was closed: the device let go of it. `notice` tells them */
-  | { kind: "letGo"; notice: string }
-  | { kind: "skipped" | "failed" };
+interface ShareResult {
+  /** What was done, also when it failed after that */
+  report: SyncReport;
+  /** The server says the person is not in the share any more, or it was closed: the device let go of it, and this tells them */
+  letGo?: string;
+}
 
 /** One share, over only its folder, list or note. `all` is every share of the vault (a shared note is not in a shared folder's scope). */
 async function syncShare(
@@ -183,6 +216,7 @@ async function syncShare(
   all: readonly ShareRecord[],
 ): Promise<ShareResult> {
   const { vault, quick, io, disk, progress } = run;
+  const mine = noReport();
   if (rec.user !== user) {
     // Another account is signed in here: this share is not theirs to sync, and not theirs to let go of
     setShareStatus(rec.scope, {
@@ -190,15 +224,12 @@ async function syncShare(
       at: null,
       message: `"${rec.name}" was set up here by another account, so it is not synced while this one is signed in.`,
     });
-    return { kind: "skipped" };
+    return { report: mine };
   }
-  setShareStatus(rec.scope, {
-    ...getShareStatus(rec.scope),
-    state: "syncing",
-    message: null,
-  });
+  const before = getShareStatus(rec.scope);
+  setShareStatus(rec.scope, { ...before, state: "syncing", message: null });
   try {
-    const stateFile = stateFileOf(disk, rec.scope);
+    const stateFile = stateFileOf(stoppable(disk, run.ticket), rec.scope);
     const notes = () =>
       new Set(all.filter(isNoteShare).map((r) => r.note as string));
     const view = isFolderShare(rec)
@@ -207,7 +238,7 @@ async function syncShare(
         ? shareNoteIo(io, rec.note, () => rec.place ?? null, stateFile)
         : shareListIo(io, vault, rec.list ?? "", stateFile);
     if (rec.list !== undefined) seedListState(rec.state, rec.list);
-    const mine = await syncVault(
+    await syncVault(
       {
         remote: api().remote(rec.scope),
         local: createVaultStore(vault, view, rec.state),
@@ -215,7 +246,7 @@ async function syncShare(
         progress,
       },
       rec.state,
-      { quick },
+      { quick, report: mine },
     );
     if (!isQuiet(mine)) logSync(rec.scope, describe(mine));
     setShareStatus(rec.scope, {
@@ -236,29 +267,37 @@ async function syncShare(
         // not now (offline, or the server said no): the next run looks again
       }
     }
-    return { kind: "synced", report: mine };
+    return { report: mine };
   } catch (err) {
+    if (err instanceof SyncStopped) {
+      setShareStatus(rec.scope, before);
+      throw err;
+    }
     if (err instanceof ApiError && (err.notInShare || err.shareClosed)) {
       // Not an error: the device lets go of the share. Its folder or list is the person's own from the next run on.
       await disk.remove(rec.scope);
       setShareStatus(rec.scope, null);
-      const notice = letGoNotice(rec, err.shareClosed);
-      carried.set(pathKey(vault), notice);
+      const letGo = letGoNotice(rec, err.shareClosed);
+      carried.set(pathKey(vault), letGo);
       logSync(rec.scope, `let go: ${failureCode(err)}`);
       again.add(pathKey(vault));
       sharesChanged();
-      return { kind: "letGo", notice };
+      return { report: mine, letGo };
     }
     const message = explainShare(rec, err);
     run.fail(message);
     setShareStatus(rec.scope, { state: "error", at: null, message });
     logSync(rec.scope, `error: ${failureCode(err)}`);
-    return { kind: "failed" };
+    return { report: mine };
   }
 }
 
-async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
-  const io = vaultIoTauri(vault);
+async function once(
+  vault: string,
+  quick: boolean,
+  ticket: Ticket,
+): Promise<SyncReport | null> {
+  const io = stoppable(vaultIoTauri(vault), ticket);
   const disk = shareDiskTauri(vault);
   let state: SyncState | null;
   let shares: ShareRecord[];
@@ -266,12 +305,14 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
     state = await loadSyncState(io);
     const wanted = expected.get(pathKey(vault));
     if (!state && wanted) {
-      expected.delete(pathKey(vault));
       state = fresh(wanted);
       await io.writeState(JSON.stringify(state));
+      expected.delete(pathKey(vault)); // only now: until the state is there, this is all that says the vault syncs
     }
     shares = await loadShares(disk);
+    checkStop(ticket);
   } catch (err) {
+    if (err instanceof SyncStopped) throw err;
     setStatus(vault, {
       ...getStatus(vault),
       state: "error",
@@ -285,6 +326,11 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
   }
   const before = getStatus(vault);
   const user = getSession()?.userId;
+  if (!user && choseSignOut()) {
+    // The person's own choice: nothing to warn about (the vault's card says it is signed out)
+    setStatus(vault, { state: "idle", at: before.at, message: null });
+    return null;
+  }
   if (!user) {
     setStatus(vault, {
       ...before,
@@ -296,36 +342,47 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
   }
   // No message while it runs: the one of the last sync (a left-out picture) comes back with the next result, and a long sync puts its progress here
   setStatus(vault, { ...before, state: "syncing", message: null });
-  const progress = (p: SyncProgress) =>
+  const progress = (p: SyncProgress) => {
+    checkStop(ticket);
     setStatus(vault, { ...before, state: "syncing", message: progressText(p) });
+  };
 
-  let report = NOTHING;
+  let report = noReport();
   let failure: string | null = null;
+  let copyGone = false;
   let notice = carried.get(pathKey(vault)) ?? null;
   carried.delete(pathKey(vault));
   const run: Run = {
     vault,
     quick,
+    ticket,
     io,
     disk,
     progress,
-    fail: (message) => {
+    fail: (message, gone = false) => {
       failure ??= message;
+      copyGone ||= gone;
     },
   };
 
-  if (state) {
-    const mine = await syncOwn(run, state, shares);
-    if (mine) report = plus(report, mine);
-  }
+  if (state) report = plus(report, await syncOwn(run, state, shares));
   for (const rec of shares) {
     const result = await syncShare(run, rec, user, shares);
-    if (result.kind === "synced") report = plus(report, result.report);
-    else if (result.kind === "letGo") notice = result.notice;
+    report = plus(report, result.report);
+    notice = result.letGo ?? notice;
   }
+  checkStop(ticket);
 
+  // Also when a part failed: what did arrive is on the disk, and the open screen has to read it
+  if (report.pulled + report.merged + report.copies > 0)
+    notifyApplied(vault, report);
   if (failure !== null) {
-    setStatus(vault, { ...before, state: "error", message: failure });
+    setStatus(vault, {
+      state: "error",
+      at: before.at,
+      message: failure,
+      ...(copyGone ? { gone: true } : {}),
+    });
     return null;
   }
   // The note about left-out pictures stays through syncs that do nothing (the one that sent the note is followed by one that
@@ -341,12 +398,13 @@ async function once(vault: string, quick: boolean): Promise<SyncReport | null> {
           ? before.message
           : null),
   });
-  if (report.pulled + report.merged + report.copies > 0)
-    notifyApplied(vault, report);
   return report;
 }
 
-const running = new Map<string, Promise<SyncReport | null>>();
+const running = new Map<
+  string,
+  { ticket: Ticket; done: Promise<SyncReport | null> }
+>();
 const again = new Set<string>();
 // What a run that let go of a share has to say, until the pass it asked for has run (that one does something, and would clear it)
 const carried = new Map<string, string>();
@@ -364,34 +422,39 @@ export function syncVaultNow(
   const active = running.get(key);
   if (active) {
     if (!quick) again.add(key); // a poll has nothing to add to a sync that is running
-    return active;
+    return active.done;
   }
-  const run = (async () => {
+  const ticket: Ticket = { stopped: false, busy: new Set() };
+  const done = (async () => {
     let last: SyncReport | null = null;
     let first = quick;
     try {
       do {
         again.delete(key);
-        last = await once(vault, first);
+        last = await once(vault, first, ticket);
         first = false; // the pass that was asked for during this one is a full one
       } while (again.has(key) && last !== null);
+    } catch (err) {
+      if (!(err instanceof SyncStopped)) throw err;
+      last = null;
+      notifyApplied(vault, noReport()); // it may have written before it was stopped
     } finally {
-      running.delete(key);
+      // After a stop another run may be going already
+      if (running.get(key)?.ticket === ticket) running.delete(key);
     }
     return last;
   })();
-  running.set(key, run);
-  return run;
+  running.set(key, { ticket, done });
+  return done;
 }
 
-/** The server's id for this vault when it syncs here, else null. */
-export async function pairedScope(vault: string): Promise<string | null> {
-  try {
-    return (await loadSyncState(vaultIoTauri(vault)))?.scope ?? null;
-  } catch {
-    return null;
-  }
-}
+/** The server's id for this vault when it syncs here, else null. Rejects when its sync state cannot be read. */
+export const scopeHere = async (vault: string): Promise<string | null> =>
+  (await loadSyncState(vaultIoTauri(vault)))?.scope ?? null;
+
+/** `scopeHere` for a screen that only shows it: a state that cannot be read is null too. */
+export const pairedScope = (vault: string): Promise<string | null> =>
+  scopeHere(vault).catch(() => null);
 
 /**
  * Starts syncing a vault that is not synced yet: a new vault is made on the server (the paid-tier check is there: a free account
@@ -419,8 +482,20 @@ export async function joinVault(vault: string, scope: string) {
   void syncVaultNow(vault);
 }
 
-/** Stops syncing this vault on this device. The notes stay here and on the server. */
+/**
+ * Stops syncing this vault on this device. The notes stay here and on the server. A sync that is running ends too, before the state goes:
+ * it would write it again.
+ */
 export async function stopSyncing(vault: string) {
+  const key = pathKey(vault);
+  const active = running.get(key);
+  if (active) {
+    active.ticket.stopped = true;
+    running.delete(key);
+    again.delete(key);
+    await Promise.allSettled(active.ticket.busy);
+  }
+  expected.delete(key);
   await clearSyncState(vault);
   clearStatus(vault);
   notifyStatus();
@@ -428,8 +503,23 @@ export async function stopSyncing(vault: string) {
 
 /** Deletes this vault's copy on the server, with its history and pictures, then stops syncing it here. The notes stay on every device. */
 export async function deleteSyncedCopy(vault: string, scope: string) {
-  await api().deleteVault(scope);
+  await deleteAccountVault(scope);
   await stopSyncing(vault);
+}
+
+/** Deletes a vault of the account, on this device or not. One that is gone already (deleted on another device) is fine. */
+export async function deleteAccountVault(scope: string) {
+  try {
+    await api().deleteVault(scope);
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 403)) throw err;
+  }
+}
+
+/** `deleteSyncedCopy` for a vault that may have a copy on the account, or be waiting to download one. Rejects when the account refuses or cannot be reached: nothing has changed then. */
+export async function deleteFromAccount(vault: string) {
+  const scope = (await scopeHere(vault)) ?? downloadScope(vault);
+  if (scope) await deleteSyncedCopy(vault, scope);
 }
 
 /**
@@ -455,6 +545,33 @@ async function forgetShares(vault: string) {
     setShareStatus(scope, null);
   }
   sharesChanged();
+}
+
+/** Gives this vault's copy on the account the same name, for the other devices. False when it does not sync, so there is none. */
+export async function renameOnAccount(
+  vault: string,
+  name: string,
+): Promise<boolean> {
+  const scope = await scopeHere(vault);
+  if (!scope) return false;
+  await api().renameVault(scope, name);
+  return true;
+}
+
+/** What the vaults that sync here are called on the account now; `was` is the name this device last saw there, when it asked. */
+export async function accountNames(
+  vaults: readonly VaultEntry[],
+): Promise<{ path: string; name: string; was?: string }[]> {
+  if (!getSession()) return [];
+  const scopes = await Promise.all(vaults.map((v) => pairedScope(v.path)));
+  if (scopes.every((s) => s === null)) return [];
+  const names = new Map((await remoteVaults()).map((s) => [s.id, s.name]));
+  return vaults.flatMap((v, i) => {
+    const name = names.get(scopes[i] ?? "");
+    return name === undefined
+      ? []
+      : [{ path: v.path, name, was: v.accountName }];
+  });
 }
 
 /** The vaults of this account on the server. */

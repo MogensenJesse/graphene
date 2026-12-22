@@ -75,6 +75,7 @@ export default function AppDialogs({
       )}
       {moveAsk && (
         <MoveShareDialog
+          what={moveAsk.what}
           title={moveAsk.title}
           change={moveAsk.change}
           onConfirm={share.confirmMove}

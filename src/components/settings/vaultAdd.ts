@@ -1,11 +1,15 @@
 // What the Add vault dialog does for each way of getting a vault: make a new one, open a folder, bring one from the account.
-import { exists, mkdir, readDir } from "@tauri-apps/plugin-fs";
-import type { Vaults } from "../../hooks/useVaults";
+import { exists, mkdir, remove } from "@tauri-apps/plugin-fs";
+import type { AddOptions, Vaults } from "../../hooks/useVaults";
 import { joinPath } from "../../lib/paths";
 import { IS_MOBILE } from "../../lib/platform";
 import { readPref, writePref } from "../../lib/prefs";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
-import { expectDownload, syncVaultNow } from "../../lib/sync/service";
+import {
+  expectDownload,
+  stopSyncing,
+  syncVaultNow,
+} from "../../lib/sync/service";
 import { pickVaultPath } from "../../lib/vault/vault";
 import {
   checkNewVault,
@@ -32,6 +36,16 @@ const overlap = (vaults: Vaults, path: string) => {
   );
   return problem ? vaultProblemText(problem) : null;
 };
+
+/** Adds the folder just made at `target`. Held back by unsaved changes, the folder goes again: the next try finds its place free. */
+async function addMade(vaults: Vaults, target: string, options: AddOptions) {
+  const result = await vaults.add(target, options);
+  if (result === "unsaved") {
+    await stopSyncing(target); // nothing is to be downloaded there any more
+    await remove(target);
+  }
+  return result;
+}
 
 /**
  * A new, empty vault. On a computer it is a new folder called `name` inside `location`; on Android a folder of the app's own, and
@@ -63,7 +77,8 @@ export async function createVault(
         `There is already a folder called "${clean}" there. To use it, choose Open a folder.`,
       );
     await mkdir(target);
-    const refusedAt = await vaults.add(target, { syncOff });
+    const refusedAt = await addMade(vaults, target, { syncOff });
+    if (refusedAt === "unsaved") return cancelled;
     return refusedAt ? refused(vaultProblemText(refusedAt)) : done;
   } catch (err) {
     console.error("[vaultAdd]", err);
@@ -77,9 +92,10 @@ export async function openFolder(
   syncOff = false,
 ): Promise<AddResult> {
   try {
-    const chosen = await pickVaultPath();
+    const chosen = await pickVaultPath("Choose a folder with notes");
     if (!chosen) return cancelled;
     const problem = await vaults.add(chosen, { syncOff });
+    if (problem === "unsaved") return cancelled;
     return problem ? refused(vaultProblemText(problem)) : done;
   } catch (err) {
     console.error("[vaultAdd]", err);
@@ -87,47 +103,10 @@ export async function openFolder(
   }
 }
 
-/**
- * Brings a vault from the server to this device as a NEW vault: an empty folder it downloads into (on Android a new vault of its own).
- * Never into notes that are already here, so a download cannot mix with them.
- */
-export async function downloadVault(
-  vaults: Vaults,
-  remote: ScopeInfo,
-): Promise<AddResult> {
-  try {
-    if (IS_MOBILE) {
-      // Two vaults can have the same name on the server, and this device may have one of that name: the new vault gets a number
-      const result = await vaults.create(
-        uniqueName(remote.name, vaults.vaults),
-        (path) => expectDownload(path, remote.id),
-      );
-      if (result === "created") return done;
-      if (result === "taken")
-        return refused(`Another vault is already called "${remote.name}".`);
-      return result === "unsaved"
-        ? cancelled
-        : refused("The vault could not be made.");
-    }
-    const chosen = await pickVaultPath();
-    if (!chosen) return cancelled;
-    if ((await readDir(chosen)).length > 0)
-      return refused(
-        "Choose an empty folder: a synced vault is downloaded into a new one, so it never mixes with notes already there.",
-      );
-    const problem = overlap(vaults, chosen);
-    if (problem) return refused(problem);
-    expectDownload(chosen, remote.id);
-    await vaults.add(chosen);
-    return done;
-  } catch (err) {
-    console.error("[vaultAdd]", err);
-    return refused("That vault could not be added.");
-  }
-}
-
-// Where "Download all" puts the vaults on a computer: one folder, asked for once
+// Where the vaults of the account go on a computer: one folder, asked for once in a run of the app. After a restart it is asked for again
+// (the dialog opens there): Rust reads a new vault only in a folder that was chosen since the start, or that was on the list then
 const VAULTS_FOLDER_KEY = "graphene.vaultsFolder";
+let chosenFolder: string | null = null;
 
 /** A folder for a vault of the account inside `parent`: its name, or "name 2", "name 3"... when something is there already. */
 async function newFolderIn(parent: string, name: string): Promise<string> {
@@ -138,7 +117,7 @@ async function newFolderIn(parent: string, name: string): Promise<string> {
 }
 
 /**
- * Brings every vault of `remotes` to this device as a new vault (a computer: one folder chosen once and remembered, each vault in a new
+ * Brings the vaults `remotes` of the account (one, or all of them) to this device as new vaults (a computer: one folder chosen once, each vault in a new
  * folder of its name inside it; a phone: each a new vault in the app's storage). Never into notes that are already there. Only the first
  * one opens; each starts downloading at once, open or not. `added` when at least one came; the ones that did not stay on the account list.
  */
@@ -150,11 +129,15 @@ export async function downloadAll(
   try {
     let parent = "";
     if (!IS_MOBILE) {
-      const saved = readPref(VAULTS_FOLDER_KEY);
-      if (saved && (await exists(saved))) parent = saved;
+      if (chosenFolder && (await exists(chosenFolder).catch(() => false)))
+        parent = chosenFolder;
       else {
-        const chosen = await pickVaultPath();
+        const chosen = await pickVaultPath(
+          "Choose where your vaults go",
+          readPref(VAULTS_FOLDER_KEY) ?? undefined,
+        );
         if (!chosen) return cancelled;
+        chosenFolder = chosen;
         writePref(VAULTS_FOLDER_KEY, chosen);
         parent = chosen;
       }
@@ -190,7 +173,8 @@ export async function downloadAll(
         }
         await mkdir(target);
         expectDownload(target, remote.id);
-        const refusedAt = await vaults.add(target, { open });
+        const refusedAt = await addMade(vaults, target, { open });
+        if (refusedAt === "unsaved") break;
         if (refusedAt) {
           problems.push(vaultProblemText(refusedAt));
           continue;
@@ -204,6 +188,10 @@ export async function downloadAll(
     return problems.length > 0 ? refused(problems[0]) : cancelled;
   } catch (err) {
     console.error("[vaultAdd]", err);
-    return refused("The vaults could not be added.");
+    return refused(
+      remotes.length === 1
+        ? "That vault could not be added."
+        : "The vaults could not be added.",
+    );
   }
 }

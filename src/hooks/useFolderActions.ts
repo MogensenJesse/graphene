@@ -1,11 +1,15 @@
 import { type RefObject, useCallback } from "react";
-import { holdsShare } from "../components/sharing/ShareContext";
+import {
+  folderShareChange,
+  holdsShare,
+} from "../components/sharing/ShareContext";
 import { fileName } from "../lib/paths";
 import { reportError } from "../lib/reportError";
 import type { ShareInfo } from "../lib/sync/shareService";
 import type { Item } from "../types";
 import type { useFolders } from "./useFolders";
 import type { useItems } from "./useItems";
+import type { AskMove } from "./useShareUi";
 
 type Folders = ReturnType<typeof useFolders>;
 
@@ -13,6 +17,7 @@ interface FolderActionsDeps {
   itemsRef: RefObject<Item[]>;
   loadBodies: ReturnType<typeof useItems>["loadBodies"];
   shares: ShareInfo[];
+  askMove: AskMove;
   showUndo: (what: string, title: string, undo: () => void) => void;
   deleteFolder: Folders["deleteFolder"];
   restoreFolder: Folders["restoreFolder"];
@@ -28,6 +33,7 @@ export function useFolderActions({
   itemsRef,
   loadBodies,
   shares,
+  askMove,
   showUndo,
   deleteFolder,
   restoreFolder,
@@ -52,7 +58,7 @@ export function useFolderActions({
       const name = fileName(id);
       if (holdsShare(shares, id)) {
         reportError(
-          `Could not delete the folder "${name}". It is shared, or holds a shared folder, and deleting it would take its notes out of the share for everyone in it. Open Share… and stop sharing or leave first.`,
+          `Could not delete the folder "${name}". It is shared, or holds a shared folder, and deleting it would take its notes out of the share for everyone in it. Open Sharing… and stop sharing or leave first.`,
         );
         return;
       }
@@ -82,13 +88,26 @@ export function useFolderActions({
   // A folder under another parent: the notes under it are rewritten (their picture links take the new depth)
   const handleMoveFolder = useCallback(
     (id: string, parentId: string | null) => {
-      loadBodies(idsInFolder(id)).then(
-        () => moveFolder(id, parentId),
-        (err) =>
-          reportError(`Could not move the folder "${fileName(id)}"`, err),
-      );
+      const change = folderShareChange(shares, id, parentId);
+      if (change === "nested") {
+        reportError(
+          `Could not move the folder "${fileName(id)}". It is shared, or holds a shared folder, and a shared folder cannot be inside another one.`,
+        );
+        return;
+      }
+      askMove({
+        what: "folder",
+        title: fileName(id),
+        change,
+        go: () =>
+          loadBodies(idsInFolder(id)).then(
+            () => moveFolder(id, parentId),
+            (err) =>
+              reportError(`Could not move the folder "${fileName(id)}"`, err),
+          ),
+      });
     },
-    [moveFolder, loadBodies, idsInFolder],
+    [moveFolder, loadBodies, idsInFolder, shares, askMove],
   );
 
   const handleRenameFolder = useCallback(

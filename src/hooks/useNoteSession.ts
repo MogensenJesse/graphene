@@ -300,8 +300,13 @@ export function useNoteSession({
     [updateItem, landed, setSelectedId, setSelectedFolderId, setMode],
   );
 
+  // Where an existing note is, is not the editor's to say: it may have been moved while it was open
   const handleSave = useCallback(
-    (fields: AddItemFields) => saveFromEditor(() => addItem(fields), fields),
+    (fields: AddItemFields) =>
+      saveFromEditor(() => addItem(fields), {
+        title: fields.title,
+        body: fields.body,
+      }),
     [saveFromEditor, addItem],
   );
 

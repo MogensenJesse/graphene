@@ -156,18 +156,17 @@ function TasksPane({
 
   const title = smart ? SMART_TITLE[smart] : (list?.name ?? "Tasks");
 
-  const { open: openShare } = useShareMarks();
+  const shareMarks = useShareMarks();
 
   // The "…" of the heading: the entries of the list's row in the sidebar (see listMenu)
   const listMenu = useMemo(
     () =>
       list &&
-      listEntries(api, list, {
+      listEntries(api, list, shareMarks, {
         rename: () => setRenaming(true),
         remove: () => setDeleting(list.id),
-        share: () => openShare({ kind: "list", id: list.id, name: list.name }),
       }),
-    [api, list, openShare],
+    [api, list, shareMarks],
   );
   useEscape(() => setDeleting(null), { active: deleting !== null });
 

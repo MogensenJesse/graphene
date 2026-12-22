@@ -1,8 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useVaultHints } from "../../hooks/useVaultHints";
 import type { Vaults } from "../../hooks/useVaults";
 import { joinPath } from "../../lib/paths";
 import { IS_MOBILE, PRIVATE_VAULT_NOTICE } from "../../lib/platform";
-import { getSession, subscribeSession } from "../../lib/sync/account";
+import {
+  accountInfo,
+  getSession,
+  subscribeSession,
+} from "../../lib/sync/account";
 import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { pairedScope, remoteVaults } from "../../lib/sync/service";
 import { explain } from "../../lib/sync/syncMessages";
@@ -12,7 +17,6 @@ import {
   type AddResult,
   createVault,
   downloadAll,
-  downloadVault,
   openFolder,
 } from "../settings/vaultAdd";
 import Button from "../ui/Button";
@@ -50,10 +54,24 @@ function AddVaultDialog({
   const [name, setName] = useState("");
   // A paid account syncs a vault by itself; unticked keeps this one on this device only
   const [sync, setSync] = useState(true);
+  const [paid, setPaid] = useState(false);
+  useEffect(() => {
+    setPaid(false);
+    if (!session) return;
+    let cancelled = false;
+    accountInfo().then(
+      ({ tier }) => !cancelled && setPaid(tier === "paid"),
+      () => {}, // offline: Settings > Vaults has the switch too
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
   // Where the new folder goes (a computer; Android keeps its vaults in the app's own storage)
   const [location, setLocation] = useState<string | null>(null);
   // The vaults of the account this device does not have yet; null while they are being looked up
   const [remotes, setRemotes] = useState<ScopeInfo[] | null>(null);
+  const hints = useVaultHints(remotes);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -96,7 +114,7 @@ function AddVaultDialog({
 
   const chooseLocation = async () => {
     try {
-      const chosen = await pickVaultPath();
+      const chosen = await pickVaultPath("Choose where the new folder goes");
       if (chosen) setLocation(chosen);
     } catch (err) {
       console.error("[AddVaultDialog]", err);
@@ -104,8 +122,8 @@ function AddVaultDialog({
     }
   };
 
-  // Only for a device that is signed in: the account is what a vault would sync to
-  const syncBox = session && (
+  // Only for a paid account: nothing syncs without one
+  const syncBox = session && paid && (
     // biome-ignore lint/a11y/noLabelWithoutControl: Switch renders an <input>
     <label className="settings__switch">
       <span className="settings__label">Sync this vault</span>
@@ -211,12 +229,15 @@ function AddVaultDialog({
                         size="sm"
                         disabled={busy}
                         onClick={() =>
-                          void run(() => downloadVault(vaults, remote))
+                          void run(() => downloadAll(vaults, [remote]))
                         }
                       >
-                        {IS_MOBILE ? "Download" : "Download into a folder…"}
+                        Download
                       </Button>
                     </div>
+                    {hints.has(remote.id) && (
+                      <p className="settings__muted">{hints.get(remote.id)}</p>
+                    )}
                   </li>
                 ))}
               </ul>

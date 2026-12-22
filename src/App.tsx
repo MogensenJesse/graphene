@@ -60,7 +60,7 @@ import { useNoteSession, useSelection } from "./hooks/useNoteSession";
 import { usePathActions } from "./hooks/usePathActions";
 import { usePhoneNav } from "./hooks/usePhoneNav";
 import { useRowItems } from "./hooks/useRowItems";
-import { useShareUi } from "./hooks/useShareUi";
+import { useAskedTasks, useShareUi } from "./hooks/useShareUi";
 import { useTaskDrag } from "./hooks/useTaskDrag";
 import { useTasks } from "./hooks/useTasks";
 import { useTasksView } from "./hooks/useTasksView";
@@ -197,7 +197,10 @@ function MainApp({
   >(null);
 
   // The to-do half of the app: its own sidebar tab, lists and tasks, apart from the notes
-  const tasksApi = useTasks(vaultPath);
+  // The shares: the marks in the sidebar, the Share dialog, and the question asked before something moves into or out of a share
+  const share = useShareUi(vaultPath, itemsRef, moveItem);
+  const { shares, shareMarks, askMove, handleMoveItem } = share;
+  const tasksApi = useAskedTasks(useTasks(vaultPath), shares, askMove);
   const taskDrag = useTaskDrag(tasksApi);
 
   // The open editor registers its own save here; `flushPendingSave` (below) runs it.
@@ -379,6 +382,7 @@ function MainApp({
     unsaved,
     tasksUnsaved,
     files,
+    settled: notesSettled,
     scanned,
     loadFailed,
     setLoadFailed,
@@ -390,12 +394,9 @@ function MainApp({
     rereadTrash,
   });
 
-  // The version history of the open note (a vault that syncs has one), and the shares: the marks in the sidebar, the Share dialog and
-  // the question asked before a note moves into or out of a shared folder
+  // The version history of the open note (a vault that syncs has one)
   const history = useVersionHistory(vaultPath, items, handleSelect, updateItem);
   const { syncedScope, openHistory } = history;
-  const share = useShareUi(vaultPath, itemsRef, moveItem);
-  const { shares, shareMarks, handleMoveItem } = share;
 
   // Pictures dropped on the window are copied into the vault's attachments folder and linked at the
   // cursor of the open editor; with no editor open there is nowhere to put them
@@ -449,6 +450,7 @@ function MainApp({
     updateItem,
     addItem,
     loadBodies,
+    askMoveItem: share.askMoveItem,
     handleSelect,
   });
 
@@ -483,6 +485,7 @@ function MainApp({
       itemsRef,
       loadBodies,
       shares,
+      askMove,
       showUndo,
       deleteFolder,
       restoreFolder,
@@ -643,6 +646,7 @@ function MainApp({
         defaultFolderId={draft.folderId}
         onSave={handleSave}
         onDirtyChange={setIsDirtyEdit}
+        onMove={handleMoveItem}
         onDone={handleDone}
         canLeave={mode === "edit" || draft.returnToId !== null}
         focusOnMount={mode !== "new" || draft.focus !== false}

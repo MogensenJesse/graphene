@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { onAppFocus } from "../lib/appFocus";
 import { readPref, writePref } from "../lib/prefs";
 import { reportNotice } from "../lib/reportError";
 import { accountInfo, getSession, subscribeSession } from "../lib/sync/account";
@@ -9,8 +10,8 @@ import {
 } from "../lib/sync/autoSync";
 import {
   downloadScope,
-  pairedScope,
   remoteVaults,
+  scopeHere,
   startSyncing,
 } from "../lib/sync/service";
 import { setStatus } from "../lib/sync/syncStatus";
@@ -20,12 +21,14 @@ import { useLatest, useStable } from "./useLatest";
 import type { Vaults } from "./useVaults";
 
 const TOLD_KEY = "graphene.autoSyncTold";
+// The plan of a free account is asked again when the window comes back, but not more often than this
+const FREE_AGAIN_MS = 10 * 60_000;
 
 const deps: AutoSyncDeps = {
   tier: async () => (await accountInfo()).tier,
   remotes: remoteVaults,
   // A folder that is about to download a vault has no sync state until its first sync: it counts as syncing
-  scopeOf: async (path) => (await pairedScope(path)) ?? downloadScope(path),
+  scopeOf: async (path) => (await scopeHere(path)) ?? downloadScope(path),
   start: startSyncing,
 };
 
@@ -40,8 +43,8 @@ const told = (): Set<string> => {
 
 /**
  * Sync is on by default: a device signed in to a paid account starts syncing each vault that is waiting (a new one, one that was there
- * before), unless the person switched it off (`syncOff`). Runs once the list is read, on sign-in and whenever the list changes; the work
- * is in `autoStartSync`. A vault that stays unsynced because the account has one of the same name is told to the person once.
+ * before), unless the person switched it off (`syncOff`). Runs once the list is read, on sign-in, whenever the list changes, and when
+ * the network or the window comes back (the last try may have been offline, or the plan may have been upgraded meanwhile); the work is in `autoStartSync`. A vault that stays unsynced because the account has one of the same name is told to the person once.
  */
 export function useAutoSync(vaults: Vaults) {
   const session = useSyncExternalStore(subscribeSession, getSession);
@@ -49,6 +52,7 @@ export function useAutoSync(vaults: Vaults) {
   const latest = useLatest(vaults);
   const tried = useRef(new Set<string>());
   const free = useRef(false);
+  const freeAt = useRef(0);
   const busy = useRef(false);
   const again = useRef(false);
 
@@ -68,7 +72,10 @@ export function useAutoSync(vaults: Vaults) {
           tried.current,
           deps,
         );
-        if (out.free) free.current = true;
+        if (out.free) {
+          free.current = true;
+          freeAt.current = Date.now();
+        }
         for (const { vault, message } of out.failed)
           setStatus(vault.path, { state: "error", at: null, message });
         const before = told();
@@ -100,4 +107,26 @@ export function useAutoSync(vaults: Vaults) {
     if (!vaults.ready || !userId || free.current) return;
     void run();
   }, [vaults.ready, vaults.vaults, userId, run]);
+
+  // A vault that was renamed on another device takes its new name when the app starts and at a sign-in
+  const { ready, takeAccountNames } = vaults;
+  useEffect(() => {
+    if (ready && userId) void takeAccountNames();
+  }, [ready, userId, takeAccountNames]);
+
+  // Costs no call when no vault is waiting (`autoStartSync`)
+  useEffect(() => {
+    const retry = () => {
+      if (!latest.current.ready || !getSession()) return;
+      if (free.current && Date.now() - freeAt.current < FREE_AGAIN_MS) return;
+      free.current = false;
+      void run();
+    };
+    window.addEventListener("online", retry);
+    const stop = onAppFocus(retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      stop();
+    };
+  }, [latest, run]);
 }

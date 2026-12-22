@@ -8,6 +8,8 @@ export interface SyncStatus {
   at: number | null;
   /** The sentence for the person when `state` is "error"; beside "idle" what was left out, beside "syncing" how far a long sync is. */
   message: string | null;
+  /** With "error": the account that is signed in has no copy of this vault, so only starting again syncs it. */
+  gone?: boolean;
 }
 
 const IDLE: SyncStatus = { state: "idle", at: null, message: null };

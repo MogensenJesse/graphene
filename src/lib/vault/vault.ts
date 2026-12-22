@@ -160,9 +160,15 @@ export async function vaultFolderExists(path: string): Promise<boolean> {
   }
 }
 
-export async function pickVaultPath(): Promise<string | null> {
+/** The system's folder dialog; `title` says what the folder is for, and it opens at `startAt` when that is given. */
+export async function pickVaultPath(
+  title: string,
+  startAt?: string,
+): Promise<string | null> {
   // `recursive` lets the app read the whole folder tree, not only the top of it
   const selected = await open({
+    title,
+    defaultPath: startAt,
     directory: true,
     multiple: false,
     recursive: true,

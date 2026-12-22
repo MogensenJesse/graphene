@@ -5,6 +5,7 @@ import type { ScopeInfo } from "../../lib/sync/neonApi";
 import { syncVaultNow } from "../../lib/sync/service";
 import { clock } from "../../lib/sync/syncMark";
 import type { VaultEntry } from "../../lib/vault/vaultList";
+import DeleteVaultDialog from "../dialogs/DeleteVaultDialog";
 import Button from "../ui/Button";
 import ConfirmBar from "../ui/ConfirmBar";
 import type { MenuEntry } from "../ui/ContextMenu";
@@ -31,8 +32,10 @@ interface VaultCardProps {
   onOpen: () => void;
   onRename: (name: string) => void;
   onExport: () => void;
-  /** The remove (computer) or delete (phone) was confirmed */
+  /** Takes it off the list; its folder and its copy on the account stay (a computer) */
   onRemove: () => void;
+  /** Deletes it on this device, and with `everywhere` on the account too; rejects when nothing was deleted */
+  onErase: (everywhere: boolean) => Promise<void>;
   /** Something is started here: what the panel said last is old news */
   onAction: () => void;
   onOpenAccount: () => void;
@@ -42,8 +45,8 @@ interface VaultCardProps {
 
 // One vault of Settings > Vaults, as a card like the other sections': its name and folder, the sync switch (and, for a vault that does not
 // sync, joining a vault of the account), and on a computer whether AI assistants may use it. What is done now and then (rename, order, sync
-// now, zip, remove) is in the menu. On a phone (Android, iOS) the vaults are folders the app keeps inside its own storage (no folder
-// picker, no assistants, no order), and deleting one deletes its notes, so its Delete offers a zip of them first.
+// now, zip, delete) is in the menu. On a phone (Android, iOS) the vaults are folders the app keeps inside its own storage (no folder
+// picker, no assistants, no order). Delete means everywhere: this device and the account. The dialog has the way to do less.
 function VaultCard({
   vault,
   index,
@@ -54,6 +57,7 @@ function VaultCard({
   onRename,
   onExport,
   onRemove,
+  onErase,
   onAction,
   onOpenAccount,
   onJoined,
@@ -72,6 +76,7 @@ function VaultCard({
   const [removing, setRemoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [joining, setJoining] = useState<ScopeInfo | null>(null);
+  const [erasing, setErasing] = useState(false);
 
   // Android: the last vault has no Delete, so the app always has one
   const canRemove = !IS_MOBILE || vaults.vaults.length > 1;
@@ -140,21 +145,26 @@ function VaultCard({
       ? [
           "separator" as const,
           {
-            label: IS_MOBILE ? "Delete" : "Remove",
+            // With its folder gone there is nothing here to delete
+            label: missing ? "Remove" : "Delete vault…",
             icon: <TrashIcon size={14} />,
             danger: true,
             onSelect: () => {
               onAction();
-              setRemoving(true);
+              if (missing) setRemoving(true);
+              else setErasing(true);
             },
           },
         ]
       : []),
   ];
 
+  // Whether deleting it can reach a copy on the account
+  const onAccount = syncedScope !== null && session !== null && !status.gone;
+
   // One line under "Sync" instead of a caption per state
   const line =
-    syncedScope === null
+    syncedScope === null || !session
       ? null
       : status.state === "syncing"
         ? (status.message ?? "Syncing…")
@@ -253,6 +263,25 @@ function VaultCard({
                 {problem}
               </p>
             )}
+            {syncedScope && !session && (
+              <p className="settings__muted">
+                {problem ? null : "Signed out. "}
+                <Button variant="link" onClick={onOpenAccount}>
+                  Sign in
+                </Button>
+              </p>
+            )}
+            {syncedScope && session && status.gone && (
+              <p>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void sync.startAgain()}
+                >
+                  Sync again
+                </Button>
+              </p>
+            )}
           </section>
         )}
 
@@ -321,24 +350,8 @@ function VaultCard({
         {removing && (
           <div className="settings__field">
             <ConfirmBar
-              question={
-                IS_MOBILE
-                  ? `Delete "${vault.name}" and every note in it? This cannot be undone.`
-                  : `Remove "${vault.name}" from Graphene? The folder and its notes stay on your computer.`
-              }
-              confirmLabel={IS_MOBILE ? "Delete" : "Remove"}
-              confirmDisabled={exporting === vault.path}
-              extra={
-                IS_MOBILE && (
-                  <Button
-                    size="sm"
-                    disabled={exporting !== null || missing}
-                    onClick={onExport}
-                  >
-                    {exporting === vault.path ? "Saving…" : "Save as zip first"}
-                  </Button>
-                )
-              }
+              question={`Remove "${vault.name}" from the list? Its folder was not found, so nothing is deleted.`}
+              confirmLabel="Remove"
               onConfirm={() => {
                 setRemoving(false);
                 onRemove();
@@ -348,6 +361,75 @@ function VaultCard({
           </div>
         )}
       </div>
+      {erasing && (
+        <DeleteVaultDialog
+          name={vault.name}
+          where={
+            onAccount
+              ? "everywhere"
+              : IS_MOBILE
+                ? "from this phone"
+                : "from this computer"
+          }
+          onDelete={() => onErase(onAccount)}
+          onClose={() => setErasing(false)}
+          instead={
+            <>
+              {!IS_MOBILE && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setErasing(false);
+                    onRemove();
+                  }}
+                >
+                  Only take it off the list
+                </Button>
+              )}
+              {IS_MOBILE && onAccount && (
+                <Button size="sm" onClick={() => void onErase(false)}>
+                  Only delete it from this phone
+                </Button>
+              )}
+              <Button
+                size="sm"
+                disabled={exporting !== null}
+                onClick={onExport}
+              >
+                {exporting === vault.path ? "Saving…" : "Save as zip first"}
+              </Button>
+            </>
+          }
+        >
+          <p className="settings__text">
+            {IS_MOBILE
+              ? "Every note, picture and task in it is deleted from this phone"
+              : "Every note, picture and task in its folder is deleted from this computer"}
+            {onAccount
+              ? ", and the copy on your account with its history."
+              : "."}{" "}
+            This cannot be undone.
+          </p>
+          {!IS_MOBILE && (
+            <p className="settings__muted add-vault__path">
+              {vault.path}
+              <br />
+              Files that are not Graphene's stay there.
+            </p>
+          )}
+          {onAccount && (
+            <p className="settings__muted">
+              Your other devices keep their notes, but stop syncing this vault.
+              What you share with people stays shared.
+            </p>
+          )}
+          {syncedScope && !session && (
+            <p className="settings__muted">
+              You are signed out, so the copy on your account stays.
+            </p>
+          )}
+        </DeleteVaultDialog>
+      )}
     </li>
   );
 }

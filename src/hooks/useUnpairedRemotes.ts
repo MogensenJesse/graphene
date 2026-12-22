@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { getSession, subscribeSession } from "../lib/sync/account";
 import type { ScopeInfo } from "../lib/sync/neonApi";
-import { downloadScope, pairedScope, remoteVaults } from "../lib/sync/service";
+import { downloadScope, remoteVaults, scopeHere } from "../lib/sync/service";
 import type { VaultEntry } from "../lib/vault/vaultList";
 
 /**
@@ -26,7 +26,7 @@ export function useUnpairedRemotes(vaults: VaultEntry[]) {
         const here = new Set(
           await Promise.all(
             vaults.map(
-              async (v) => (await pairedScope(v.path)) ?? downloadScope(v.path),
+              async (v) => (await scopeHere(v.path)) ?? downloadScope(v.path),
             ),
           ),
         );

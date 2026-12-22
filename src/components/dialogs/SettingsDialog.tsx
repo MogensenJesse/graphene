@@ -132,7 +132,7 @@ function SettingsDialog({
             )}
             {tab === "account" && (
               <AccountPanel
-                vaultPaths={vaults.vaults.map((v) => v.path)}
+                vaults={vaults.vaults}
                 activeVault={vaults.active}
               />
             )}

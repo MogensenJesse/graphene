@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { perfMark, perfMarkAfterPaint } from "../lib/perf";
@@ -94,6 +95,7 @@ type VaultLiveInput = Pick<
     onRetryLoad: () => void;
     tasksApi: ReturnType<typeof useTasks>;
     rereadTrash: Items["rereadTrash"];
+    settled: Items["settled"];
   };
 
 /**
@@ -113,6 +115,7 @@ export function useVaultLive({
   unsaved,
   tasksUnsaved,
   files,
+  settled,
   scanned,
   loadFailed,
   setLoadFailed,
@@ -133,6 +136,15 @@ export function useVaultLive({
     adoptScan,
     setFolders,
   });
+
+  // The vault folder was away and is back: the tasks were not read while it was
+  const away = loadFailed || vaultMissing;
+  const wasAway = useRef(away);
+  const reloadTasks = tasksApi.reload;
+  useEffect(() => {
+    if (wasAway.current && !away) void reloadTasks();
+    wasAway.current = away;
+  }, [away, reloadTasks]);
 
   // Notes changed outside Graphene show up when the window gets focus, and a change to the open note while it stays focused
   const refreshVault = useVaultRefresh({
@@ -170,6 +182,7 @@ export function useVaultLive({
       tasksApi.reload();
       if (report.copies > 0) reportNotice(conflictCopies(report.copies));
     },
+    settled: () => Promise.all([settled(), tasksApi.settled()]),
   });
   return { vaultMissing, refreshVault, syncSoon };
 }

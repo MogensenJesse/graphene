@@ -1,6 +1,7 @@
 // What the sidebar and the Tasks pane need of sharing, without passing it through every row: which folders and lists are shares (for the
 // mark), and how to open the Share dialog for one. Without a provider (the tests of a single row) nothing is shared and Share… does nothing.
 import { createContext, useContext } from "react";
+import { dirOf } from "../../lib/paths";
 import type { ShareInfo } from "../../lib/sync/shareService";
 
 /** What the Share dialog is opened for: a folder (its path in the vault), a task list or a note (its id), and its name. */
@@ -41,11 +42,19 @@ export const shareOfPlace = (
           (s.at === folderId || folderId.startsWith(`${s.at}/`)),
       );
 
-/** The shared folders a note moves out of and into (null: none), when that changes who can see it. */
+/** The shares a note, folder or task moves out of and into (null: none), when that changes who can see it. */
 export interface ShareChange {
   leaves: ShareInfo | null;
   enters: ShareInfo | null;
 }
+
+const changeOf = (
+  leaves: ShareInfo | undefined,
+  enters: ShareInfo | undefined,
+): ShareChange | null =>
+  leaves?.scope === enters?.scope
+    ? null
+    : { leaves: leaves ?? null, enters: enters ?? null };
 
 /**
  * What moving a note from one folder to another does to who sees it: null when nobody's view changes (neither folder is shared, or both
@@ -58,10 +67,33 @@ export function shareChange(
   toFolder: string | null,
 ): ShareChange | null {
   if (shareOf(shares, "note", noteId)) return null;
-  const leaves = shareOfPlace(shares, fromFolder) ?? null;
-  const enters = shareOfPlace(shares, toFolder) ?? null;
-  return leaves?.scope === enters?.scope ? null : { leaves, enters };
+  return changeOf(
+    shareOfPlace(shares, fromFolder),
+    shareOfPlace(shares, toFolder),
+  );
 }
+
+/**
+ * The same for a folder that goes under another parent. "nested": it is a share or holds one, and a share cannot be inside another. Moved
+ * anywhere else such a folder keeps its share.
+ */
+export function folderShareChange(
+  shares: readonly ShareInfo[],
+  folderId: string,
+  toParent: string | null,
+): ShareChange | "nested" | null {
+  const enters = shareOfPlace(shares, toParent);
+  if (holdsShare(shares, folderId)) return enters ? "nested" : null;
+  return changeOf(shareOfPlace(shares, dirOf(folderId)), enters);
+}
+
+/** The same for a task that goes to another list. */
+export const taskShareChange = (
+  shares: readonly ShareInfo[],
+  fromList: string,
+  toList: string,
+): ShareChange | null =>
+  changeOf(shareOf(shares, "list", fromList), shareOf(shares, "list", toList));
 
 /** Whether the folder is a shared folder or has one inside it: deleting it would take notes out of that share, for everyone in it. */
 export const holdsShare = (

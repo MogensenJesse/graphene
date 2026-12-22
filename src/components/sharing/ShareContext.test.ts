@@ -2,7 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ShareInfo } from "../../lib/sync/shareService";
-import { holdsShare, shareChange, shareOf, shareOfPlace } from "./ShareContext";
+import {
+  folderShareChange,
+  holdsShare,
+  shareChange,
+  shareOf,
+  shareOfPlace,
+  taskShareChange,
+} from "./ShareContext";
 
 const folder = (at: string, scope = at): ShareInfo => ({
   scope,
@@ -74,4 +81,41 @@ test("a note's moves are asked about only when they change who can see it", () =
     role: "owner",
   };
   assert.equal(shareChange([...shares, note], "n", "Work/Plans", null), null);
+});
+
+test("moving a folder is asked about like a note, a shared folder takes its share along, and shares never nest", () => {
+  const plans = folder("Work/Plans");
+  const trips = folder("Trips");
+  const shares = [plans, trips, list];
+  assert.deepEqual(folderShareChange(shares, "Notes", "Trips"), {
+    leaves: null,
+    enters: trips,
+  });
+  assert.deepEqual(folderShareChange(shares, "Trips/Rome", null), {
+    leaves: trips,
+    enters: null,
+  });
+  assert.deepEqual(folderShareChange(shares, "Trips/Rome", "Work/Plans/Sub"), {
+    leaves: trips,
+    enters: plans,
+  });
+  assert.equal(folderShareChange(shares, "Trips/Rome", "Trips/Italy"), null);
+  assert.equal(folderShareChange(shares, "Notes", "Work"), null);
+  // the share itself, and a folder that holds one
+  assert.equal(folderShareChange(shares, "Trips", "Notes"), null);
+  assert.equal(folderShareChange(shares, "Work", null), null);
+  assert.equal(folderShareChange(shares, "Trips", "Work/Plans"), "nested");
+  assert.equal(folderShareChange(shares, "Work", "Trips/Rome"), "nested");
+});
+
+test("a task's move is asked about when one of the two lists is shared", () => {
+  assert.deepEqual(taskShareChange([list], "groceries", "own"), {
+    leaves: list,
+    enters: null,
+  });
+  assert.deepEqual(taskShareChange([list], "own", "groceries"), {
+    leaves: null,
+    enters: list,
+  });
+  assert.equal(taskShareChange([list], "own", "other"), null);
 });

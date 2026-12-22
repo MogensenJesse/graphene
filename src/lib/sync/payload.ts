@@ -215,11 +215,15 @@ export function normalizePayload(kind: DocKind, payload: string): string {
 /** The id of the one doc that says what a share is when it is neither a folder nor a task list (kind "meta"). */
 export const META_ID = "meta";
 
-/** What a share of one note says about itself: which note, and the folder the owner had it in (their folder id, for their other devices). */
+/**
+ * What a share of one note says about itself: which note, and, for the owner's other devices, the folder they had it in (their folder id)
+ * and the vault it is from (its scope).
+ */
 export interface ShareMeta {
   type: "note";
   note: string;
   folder?: string;
+  vault?: string;
 }
 
 export const metaJson = (m: ShareMeta): string =>
@@ -228,6 +232,7 @@ export const metaJson = (m: ShareMeta): string =>
     type: m.type,
     note: m.note,
     ...(m.folder !== undefined ? { folder: m.folder } : {}),
+    ...(m.vault !== undefined ? { vault: m.vault } : {}),
   });
 
 /** A share's sign from its text, or null when it is not one (nothing from another device is trusted: the ids are checked). */
@@ -245,6 +250,9 @@ export function parseMeta(text: string): ShareMeta | null {
       note: v.note,
       ...(isStr(v.folder) && /^f~[A-Za-z0-9_-]{8,}$/.test(v.folder)
         ? { folder: v.folder }
+        : {}),
+      ...(isStr(v.vault) && /^[A-Za-z0-9_-]{1,64}$/.test(v.vault)
+        ? { vault: v.vault }
         : {}),
     };
   } catch {

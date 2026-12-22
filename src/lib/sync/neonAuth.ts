@@ -26,6 +26,9 @@ export const withTimeout =
 // Two minutes: a push is at most 3 MB and an image 8 MB, which a slow mobile connection still moves in that time
 const CALL_TIMEOUT_MS = 120_000;
 
+/** A call that got no (whole) answer: offline, the service is down, or something on the way answered instead. */
+export class Unreachable extends Error {}
+
 /** The app's `fetch`: the one that goes through Rust. */
 export const appHttp: Http = withTimeout(tauriFetch, CALL_TIMEOUT_MS);
 
@@ -67,7 +70,7 @@ export class SessionNotFresh extends AuthError {
 
 /**
  * What a command that failed rejects with (`AuthError` in auth.rs): a sentence from the server or from the sign-in steps, a session that
- * is over (already cleared there), one too old for the device calls, or a call that got no answer, which stays a plain error for `explain` to word.
+ * is over (already cleared there), one too old for the device calls, or a call that got no answer (`Unreachable`).
  */
 function fromRust(err: unknown): unknown {
   const e = err as {
@@ -82,7 +85,8 @@ function fromRust(err: unknown): unknown {
       String(e.message),
       typeof e.status === "number" ? e.status : 0,
     );
-  return new Error(typeof e?.message === "string" ? e.message : String(err));
+  const text = typeof e?.message === "string" ? e.message : String(err);
+  return e?.kind === "network" ? new Unreachable(text) : new Error(text);
 }
 
 async function call<T>(

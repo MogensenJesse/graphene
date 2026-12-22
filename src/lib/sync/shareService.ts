@@ -181,6 +181,7 @@ async function shareNote(
             type: "note",
             note,
             ...(fid ? { folder: fid } : {}),
+            ...(state ? { vault: state.scope } : {}),
           }),
           deleted: false,
         },
@@ -297,7 +298,7 @@ async function makeShare(
 export type ShareContent =
   | { kind: "folder" }
   | { kind: "list"; list: string }
-  | { kind: "note"; note: string; folder?: string };
+  | { kind: "note"; note: string; folder?: string; vault?: string };
 
 export async function shareContent(scope: string): Promise<ShareContent> {
   const { docs } = await api().remote(scope).pull(0);
@@ -311,6 +312,7 @@ export async function shareContent(scope: string): Promise<ShareContent> {
         kind: "note",
         note: sign.note,
         ...(sign.folder ? { folder: sign.folder } : {}),
+        ...(sign.vault ? { vault: sign.vault } : {}),
       }
     : { kind: "folder" };
 }
@@ -330,7 +332,7 @@ export async function acceptInvitation(
   const why = checkNewFolder(folder, folders, mounts);
   if (why) throw new ShareError(why);
   const scope = await api().acceptInvite(invite.id);
-  await mount(vault, {
+  await mount(vault, await shareContent(scope), {
     scope,
     name: invite.share,
     role: "editor",
@@ -343,13 +345,15 @@ export async function acceptInvitation(
 /**
  * Sets up a share of the account that this device does not have yet (an invitation accepted on another device, or the owner's own
  * share): `folder` is the folder of the vault it goes into, which is the empty one the other device's folder list brought. A list share
- * goes into `list`, one of the vault's lists. A note share is `note`: the note is found by its id if it is on this device, and else goes
- * into `into` (a folder of the vault, null for the top).
+ * goes into `list`, the vault's list with the id of the shared one (another one would send its tasks to everyone). A note share is `note`: the note is found by its id if it is on this device, and else goes
+ * into `into` (a folder of the vault, null for the top). `name` is a new place, as for an invitation: a new folder at the top of the vault
+ * that is called so, or for a list a list of the vault with that name.
  */
 export async function setUpShare(
   vault: string,
   share: ScopeInfo,
   at:
+    | { name: string }
     | { folder: string }
     | { list: string }
     | { note: string; into: string | null },
@@ -358,6 +362,19 @@ export async function setUpShare(
   const { folders, mounts, shares, notes, noteFolders } = await layout(vault);
   if (shares.some((s) => s.scope === share.id)) return;
   await turnUp(shareDiskTauri(vault), share.id); // the person asks for it here: it is not turned down any more
+  if ("name" in at) {
+    const what = await shareContent(share.id);
+    const why =
+      what.kind === "list" ? null : checkNewFolder(at.name, folders, mounts);
+    if (why) throw new ShareError(why);
+    return mount(vault, what, {
+      scope: share.id,
+      name: share.name,
+      role: share.role,
+      user,
+      at: { folder: at.name, listName: at.name },
+    });
+  }
   if ("folder" in at) {
     const why = checkMount(at.folder, mounts, folders, noteFolders);
     if (why) throw new ShareError(why);
@@ -379,6 +396,11 @@ export async function setUpShare(
     shares.some((s) => s.list === at.list)
   )
     throw new ShareError("That list cannot be the shared one.");
+  else {
+    const what = await shareContentKept(vault, share.id);
+    if (what.kind !== "list" || what.list !== at.list)
+      throw new ShareError("That is not the shared list.");
+  }
   await saveShare(shareDiskTauri(vault), {
     v: 1,
     scope: share.id,
@@ -424,7 +446,8 @@ async function shareContentKept(
  * Sets up on this device the shares of the account that it has not got, so a share made or accepted on one device is on all of them
  * without a click: a folder share where the folder list says its folder is (`FolderEntry.share`), when that folder is on the disk, is
  * not in a share and has no notes (they would be added to the share); a task list share where the list is in the vault already; a note
- * share where the note is on this device, or else in the folder the list says it went into (or the one the owner had it in). What
+ * share where the note is in this vault, or else in the folder the list says it went into (or the one the owner had it in), when this is the
+ * vault it belongs to: the account may have others, and a shared note in each of them would be one note too many. What
  * the person turned down here (`keepAsCopy`) is left alone, and so is anything else, for "Set up here" in the Account panel. Never
  * fails: a share that cannot be placed is not set up. Gives how many were.
  */
@@ -438,8 +461,10 @@ export async function autoSetUpShares(vault: string): Promise<number> {
     const disk = shareDiskTauri(vault);
     const have = new Set((await loadShares(disk)).map((r) => r.scope));
     const off = await turnedDown(disk);
-    const wanted = (await remoteShares()).filter(
-      (s) => !have.has(s.id) && !off.has(s.id),
+    const scopes = await api().listScopes();
+    const onlyVault = scopes.filter((s) => s.kind === "vault").length === 1;
+    const wanted = scopes.filter(
+      (s) => s.kind === "share" && !have.has(s.id) && !off.has(s.id),
     );
     // Where the folder list says each share's folder is on this device
     const folderOf = new Map<string, string>();
@@ -447,7 +472,7 @@ export async function autoSetUpShares(vault: string): Promise<number> {
       const path = state.folders?.[fid];
       if (path !== undefined) folderOf.set(scope, path);
     }
-    const { folders } = await layout(vault);
+    const { folders, notes } = await layout(vault);
     for (const share of wanted) {
       try {
         const what = await shareContentKept(vault, share.id);
@@ -455,6 +480,12 @@ export async function autoSetUpShares(vault: string): Promise<number> {
         if (what.kind === "list")
           await setUpShare(vault, share, { list: what.list });
         else if (what.kind === "note") {
+          const belongs =
+            onlyVault ||
+            folder !== undefined ||
+            what.vault === state.scope ||
+            notes.some((n) => n.id === what.note);
+          if (!belongs) continue;
           const hint =
             what.folder === undefined
               ? undefined
@@ -494,6 +525,7 @@ export async function notesIn(vault: string, folder: string): Promise<number> {
 
 async function mount(
   vault: string,
+  what: ShareContent,
   s: {
     scope: string;
     name: string;
@@ -504,7 +536,6 @@ async function mount(
   },
 ): Promise<void> {
   const io = vaultIoTauri(vault);
-  const what = await shareContent(s.scope);
   let at: { root: string } | { list: string } | { note: string; place: string };
   if (what.kind === "list") {
     const list = what.list;

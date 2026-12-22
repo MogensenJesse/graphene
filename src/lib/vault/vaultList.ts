@@ -8,6 +8,8 @@
 // }
 // `assistantAccess` says whether AI assistants may use the vault. `shared` is the same flag under its old name (sharing with people
 // needs that word for itself), written too for an MCP bundle installed from before; reading takes `assistantAccess` first.
+// `accountName` is what the vault's copy on the account was called when this device last looked: another name there now means that another
+// device renamed the vault. Not there for a vault that does not sync, or that has not been looked up yet.
 // `syncOff` (written only when true) is "keep this vault on this device only": a paid account syncs a vault by itself unless it is set.
 import { joinPath } from "../paths";
 
@@ -18,6 +20,8 @@ export interface VaultEntry {
   assistantAccess: boolean;
   /** Never started syncing by itself (lib/sync/autoSync.ts); the person switched it off. Absent means false. */
   syncOff?: boolean;
+  /** What its copy on the account was called when this device last looked (see `adoptAccountName`) */
+  accountName?: string;
 }
 
 export interface VaultConfig {
@@ -70,12 +74,11 @@ function readEntry(value: unknown): {
   name: string | null;
   assistantAccess: boolean;
   syncOff?: true;
+  accountName?: string;
 } | null {
   if (typeof value !== "object" || value === null) return null;
-  const { path, name, assistantAccess, shared, syncOff } = value as Record<
-    string,
-    unknown
-  >;
+  const { path, name, assistantAccess, shared, syncOff, accountName } =
+    value as Record<string, unknown>;
   if (typeof path !== "string" || path.trim() === "") return null;
   return {
     path,
@@ -84,6 +87,7 @@ function readEntry(value: unknown): {
     assistantAccess:
       typeof assistantAccess === "boolean" ? assistantAccess : shared !== false,
     ...(syncOff === true ? { syncOff: true as const } : {}),
+    ...(typeof accountName === "string" ? { accountName } : {}),
   };
 }
 
@@ -253,19 +257,52 @@ export function renameVault(
   return mapVault(config, path, (v) => ({ ...v, name: clean }));
 }
 
+/** The copy on the account is called `accountName` now: this device gave it that name, or has just looked. */
+export const sawAccountName = (
+  config: VaultConfig,
+  path: string,
+  accountName: string,
+): VaultConfig => mapVault(config, path, (v) => ({ ...v, accountName }));
+
+/**
+ * Takes the name another device gave a vault: `name` is what its copy on the account is called now, `was` what this device had seen there
+ * when it asked. The first look only remembers the name, so a vault that is called differently here on purpose (or "Notes 2", because there is
+ * a "Notes" already) keeps its name until the one on the account changes. The same config when there is nothing to do.
+ */
+export function adoptAccountName(
+  config: VaultConfig,
+  path: string,
+  name: string,
+  was: string | undefined,
+): VaultConfig {
+  const vault = findVault(config.vaults, path);
+  // Renamed here while the account was asked: the answer is from before that
+  if (!vault || vault.accountName !== was || was === name) return config;
+  const seen = sawAccountName(config, path, name);
+  const clean = name.trim();
+  if (was === undefined || clean === "") return seen;
+  return mapVault(seen, path, (v) => ({
+    ...v,
+    name: uniqueName(clean, config.vaults, path),
+  }));
+}
+
 export const setAssistantAccess = (
   config: VaultConfig,
   path: string,
   assistantAccess: boolean,
 ): VaultConfig => mapVault(config, path, (v) => ({ ...v, assistantAccess }));
 
-/** `syncOff` is kept in the file only when true, so the entry of a vault that syncs is what it always was */
+/**
+ * `syncOff` is kept in the file only when true, so the entry of a vault that syncs is what it always was. The switch, joining a vault of the
+ * account and starting again all come here, and each may pair the vault with another copy: what the last one was called is forgotten.
+ */
 export const setSyncOff = (
   config: VaultConfig,
   path: string,
   syncOff: boolean,
 ): VaultConfig =>
-  mapVault(config, path, ({ syncOff: _was, ...rest }) =>
+  mapVault(config, path, ({ syncOff: _was, accountName: _name, ...rest }) =>
     syncOff ? { ...rest, syncOff: true } : rest,
   );
 

@@ -20,7 +20,7 @@ function VaultPicker({ onChoose, unreadable }: VaultPickerProps) {
     setPicking(true);
     setError(null);
     try {
-      const chosen = await pickVaultPath();
+      const chosen = await pickVaultPath("Choose your vault folder");
       if (chosen) await onChoose(chosen);
     } catch (err) {
       setError("Failed to pick folder. Please try again.");

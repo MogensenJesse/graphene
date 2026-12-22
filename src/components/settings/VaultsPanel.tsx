@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 import { useUnpairedRemotes } from "../../hooks/useUnpairedRemotes";
+import { useVaultHints } from "../../hooks/useVaultHints";
 import type { Vaults } from "../../hooks/useVaults";
-import { IS_MOBILE } from "../../lib/platform";
+import type { ScopeInfo } from "../../lib/sync/neonApi";
+import { deleteAccountVault } from "../../lib/sync/service";
 import { exportVault } from "../../lib/vault/vaultExport";
 import type { VaultEntry } from "../../lib/vault/vaultList";
 import AddVaultDialog from "../dialogs/AddVaultDialog";
+import DeleteVaultDialog from "../dialogs/DeleteVaultDialog";
 import Button from "../ui/Button";
+import { TrashIcon } from "../ui/Icon";
+import MoreButton from "../ui/MoreButton";
 import VaultCard from "./VaultCard";
-import { type AddResult, downloadAll, downloadVault } from "./vaultAdd";
+import { type AddResult, downloadAll } from "./vaultAdd";
 
 interface VaultsPanelProps {
   vaults: Vaults;
@@ -21,17 +26,20 @@ interface VaultsPanelProps {
 
 // The vaults, one card each (VaultCard): open, rename, order, export, remove, choose which ones AI assistants may use and which ones sync.
 // This is the list: the vaults of this device, then the vaults of the account that this device lacks (the account is where the vaults
-// live, so they are listed too, with Download), what a card reports back, and the Add a vault dialog.
+// live, so they are listed too, with Download and Delete), what a card reports back, and the Add a vault dialog.
 function VaultsPanel({
   vaults,
   initialMessage,
   onClose,
   onOpenAccount,
 }: VaultsPanelProps) {
-  const { recheck } = vaults;
+  const { recheck, takeAccountNames } = vaults;
   // The vaults of the account that this device does not have, to download and for joining one
   const { remotes, refresh } = useUnpairedRemotes(vaults.vaults);
-  // What is being downloaded: a vault of the account (its id) or "all"; one download at a time (each picks a folder or opens a vault)
+  const hints = useVaultHints(remotes);
+  // A vault that is only on the account and is about to be deleted there
+  const [deleting, setDeleting] = useState<ScopeInfo | null>(null);
+  // What is being downloaded: a vault of the account (its id) or "all"; one download at a time (each may ask for a folder, and opens a vault)
   const [downloading, setDownloading] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(initialMessage);
@@ -42,19 +50,27 @@ function VaultsPanel({
   // A folder may have been deleted, or a drive connected, since the list was last looked at
   useEffect(() => {
     recheck();
-  }, [recheck]);
+    void takeAccountNames();
+  }, [recheck, takeAccountNames]);
 
   const open = async (vault: VaultEntry) => {
     setMessage(null);
     if ((await vaults.switchTo(vault.path)) === "opened") onClose();
   };
 
-  // Android: the last vault has no Delete, so the app always has one
-  const erase = async (vault: VaultEntry) => {
-    if ((await vaults.erase(vault.path)) === "failed")
+  // Rejects when nothing was deleted: the dialog says why, and stays
+  const erase = async (vault: VaultEntry, everywhere: boolean) => {
+    setNotice(null);
+    const result = await vaults.erase(vault.path, everywhere);
+    if (result === "failed")
       setMessage(
         `"${vault.name}" is gone from the list, but its files could not be deleted.`,
       );
+    if (result === "kept")
+      setNotice(
+        `"${vault.name}" is deleted. Its folder is still there, because it holds other files.`,
+      );
+    refresh();
   };
 
   const bring = async (what: string, job: () => Promise<AddResult>) => {
@@ -104,9 +120,9 @@ function VaultsPanel({
             onExport={() => exportZip(vault)}
             onRemove={() => {
               setNotice(null);
-              if (IS_MOBILE) erase(vault);
-              else vaults.remove(vault.path);
+              void vaults.remove(vault.path);
             }}
+            onErase={(everywhere) => erase(vault, everywhere)}
             onAction={() => setMessage(null)}
             onOpenAccount={onOpenAccount}
             onJoined={refresh}
@@ -117,18 +133,31 @@ function VaultsPanel({
             <div className="settings__group settings__group--remote">
               <section className="settings__field">
                 <h3 className="settings__label">{remote.name}</h3>
-                <Button
-                  size="sm"
-                  className="settings__control"
-                  disabled={downloading !== null}
-                  onClick={() =>
-                    void bring(remote.id, () => downloadVault(vaults, remote))
-                  }
-                >
-                  {downloading === remote.id ? "Downloading…" : "Download"}
-                </Button>
+                <div className="settings__control settings__vault-actions">
+                  <Button
+                    size="sm"
+                    disabled={downloading !== null}
+                    onClick={() =>
+                      void bring(remote.id, () => downloadAll(vaults, [remote]))
+                    }
+                  >
+                    {downloading === remote.id ? "Downloading…" : "Download"}
+                  </Button>
+                  <MoreButton
+                    label={`More actions for ${remote.name}`}
+                    entries={[
+                      {
+                        label: "Delete from account…",
+                        icon: <TrashIcon size={14} />,
+                        danger: true,
+                        onSelect: () => setDeleting(remote),
+                      },
+                    ]}
+                  />
+                </div>
                 <p className="settings__muted">
                   On your account, not on this device
+                  {hints.has(remote.id) && `. ${hints.get(remote.id)}`}
                 </p>
               </section>
             </div>
@@ -168,6 +197,29 @@ function VaultsPanel({
           </Button>
         )}
       </div>
+      {deleting && (
+        <DeleteVaultDialog
+          name={deleting.name}
+          where="from your account"
+          onDelete={async () => {
+            await deleteAccountVault(deleting.id);
+            setDeleting(null);
+            refresh();
+          }}
+          onClose={() => setDeleting(null)}
+        >
+          {hints.has(deleting.id) && (
+            <p className="settings__text">{hints.get(deleting.id)}</p>
+          )}
+          <p className="settings__text">
+            Its notes, pictures and history are deleted from your account. This
+            cannot be undone.
+          </p>
+          <p className="settings__muted">
+            A device that has this vault keeps its notes, but stops syncing it.
+          </p>
+        </DeleteVaultDialog>
+      )}
       {adding && (
         <AddVaultDialog
           vaults={vaults}
