@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.5.1
+
 ### Changed
 - **Smoother corners:** panels, buttons, menus and fields have softer, more flowing corners. Older systems keep the round ones
 

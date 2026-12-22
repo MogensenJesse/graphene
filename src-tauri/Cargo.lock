@@ -1615,7 +1615,7 @@ dependencies = [
 
 [[package]]
 name = "graphene"
-version = "2.5.0"
+version = "2.5.1"
 dependencies = [
  "android-native-keyring-store",
  "apple-native-keyring-store",
