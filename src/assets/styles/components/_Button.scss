@@ -135,7 +135,7 @@
 
 // A pill: the due date picked in the Add box
 .btn--pill {
-  border-radius: var(--radius-pill);
+  @include mixins.round;
 }
 
 // Text only, for the small actions on a row and a link inside a sentence

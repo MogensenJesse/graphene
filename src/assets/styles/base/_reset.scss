@@ -5,6 +5,9 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  /* Every rounded corner is a hyperellipse, where the engine can draw one (Chromium 139, Safari 27.3; elsewhere it stays round). A circle
+     or a pill says so itself: mixins.round */
+  corner-shape: squircle;
 }
 
 /* Set core root defaults */

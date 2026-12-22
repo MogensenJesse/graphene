@@ -38,7 +38,7 @@
     color: var(--color-text-info);
     background: var(--color-background-info);
     border: none;
-    border-radius: var(--radius-pill);
+    @include mixins.round;
     cursor: pointer;
     animation: var(--anim-pop);
     transition: background var(--transition-fast);
@@ -369,7 +369,7 @@
   &__unsaved-dot {
     width: 5px;
     height: 5px;
-    border-radius: var(--radius-round);
+    @include mixins.round(var(--radius-round));
     background: var(--color-text-secondary);
     flex-shrink: 0;
     display: inline-block;

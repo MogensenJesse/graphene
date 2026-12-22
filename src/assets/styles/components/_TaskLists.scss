@@ -6,7 +6,7 @@
   flex-shrink: 0;
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-round);
+  @include mixins.round(var(--radius-round));
   background: var(--color-text-tertiary);
   opacity: 0.7;
 

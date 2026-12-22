@@ -140,7 +140,7 @@
   line-height: 16px;
   color: var(--color-text-info);
   background: var(--color-background-info);
-  border-radius: var(--radius-pill);
+  @include mixins.round;
 }
 
 .search-palette__row--done .search-palette__title {

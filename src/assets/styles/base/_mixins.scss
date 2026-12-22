@@ -9,6 +9,13 @@
   }
 }
 
+// A pill or a circle: its corners are parts of a circle, not the hyperellipse every other corner has (base/_reset), which would make a dot
+// a small square
+@mixin round($radius: var(--radius-pill)) {
+  border-radius: $radius;
+  corner-shape: round;
+}
+
 // One line of text that ends in "…". The box needs a width to be cut at (a flex child also needs min-width: 0)
 @mixin ellipsis {
   overflow: hidden;

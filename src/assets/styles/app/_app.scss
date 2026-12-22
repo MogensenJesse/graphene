@@ -124,20 +124,27 @@ body {
   // The note's left gutter: wide enough to clear the sidebar toggle in the top left corner
   --pane-pad: 44px;
   // The top right corner is cut out for the window buttons (.app > .win-controls), which sit in the notch on the window's own
-  // surface: the panel's outline, clockwise from the left end of its top-left corner. The header bars keep clear of the notch.
+  // surface: the panel's outline, clockwise from the left end of its top-left corner. The header bars keep clear of the notch. Each corner
+  // is a curve with the panel's own corner shape (--corner-curve): --panel-c is where its handles end, that far from the corner itself. The
+  // two corners in the notch share its depth, so they are at most half of it (--notch-r)
+  --panel-r: var(--radius-lg);
+  --panel-c: calc(var(--panel-r) * (1 - var(--corner-curve)));
+  --notch-r: min(var(--panel-r), var(--notch-d) / 2);
+  --notch-c: calc(var(--notch-r) * (1 - var(--corner-curve)));
+  --notch-x: calc(100% - var(--notch-w)); // the notch's left side
   clip-path: shape(
-    from 0 var(--radius-lg),
-    arc to var(--radius-lg) 0 of var(--radius-lg) cw,
-    hline to calc(100% - var(--notch-w) - var(--radius-lg)),
-    arc to calc(100% - var(--notch-w)) var(--radius-lg) of var(--radius-lg) cw,
-    vline to calc(var(--notch-d) - var(--radius-lg)),
-    arc to calc(100% - var(--notch-w) + var(--radius-lg)) var(--notch-d) of var(--radius-lg) ccw,
-    hline to calc(100% - var(--radius-lg)),
-    arc to 100% calc(var(--notch-d) + var(--radius-lg)) of var(--radius-lg) cw,
-    vline to calc(100% - var(--radius-lg)),
-    arc to calc(100% - var(--radius-lg)) 100% of var(--radius-lg) cw,
-    hline to var(--radius-lg),
-    arc to 0 calc(100% - var(--radius-lg)) of var(--radius-lg) cw,
+    from 0 var(--panel-r),
+    curve to var(--panel-r) 0 with 0 var(--panel-c) / var(--panel-c) 0,
+    hline to calc(var(--notch-x) - var(--notch-r)),
+    curve to var(--notch-x) var(--notch-r) with calc(var(--notch-x) - var(--notch-c)) 0 / var(--notch-x) var(--notch-c),
+    vline to calc(var(--notch-d) - var(--notch-r)),
+    curve to calc(var(--notch-x) + var(--notch-r)) var(--notch-d) with var(--notch-x) calc(var(--notch-d) - var(--notch-c)) / calc(var(--notch-x) + var(--notch-c)) var(--notch-d),
+    hline to calc(100% - var(--panel-r)),
+    curve to 100% calc(var(--notch-d) + var(--panel-r)) with calc(100% - var(--panel-c)) var(--notch-d) / 100% calc(var(--notch-d) + var(--panel-c)),
+    vline to calc(100% - var(--panel-r)),
+    curve to calc(100% - var(--panel-r)) 100% with 100% calc(100% - var(--panel-c)) / calc(100% - var(--panel-c)) 100%,
+    hline to var(--panel-r),
+    curve to 0 calc(100% - var(--panel-r)) with var(--panel-c) 100% / 0 calc(100% - var(--panel-c)),
     close
   );
 }

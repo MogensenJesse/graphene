@@ -336,7 +336,7 @@
     font-weight: var(--fw-semibold);
     color: var(--color-text-info);
     background: var(--color-background-info);
-    border-radius: var(--radius-pill);
+    @include mixins.round;
   }
 
   // A folder is one line; the whole path is its tooltip

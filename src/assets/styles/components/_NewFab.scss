@@ -1,4 +1,5 @@
 // The round "+" over the bottom right corner of a phone's list (see sidebar/NewFab.tsx)
+@use '../base/mixins' as mixins;
 @use '../base/variables' as v;
 
 // The "+" is the one solid shape on the screen: the text colour as its fill, the panel colour for the sign (black with a white "+" in
@@ -16,7 +17,7 @@
   color: var(--color-background-primary);
   background: var(--color-text-primary);
   border: none;
-  border-radius: 50%;
+  @include mixins.round(var(--radius-round));
   box-shadow: var(--shadow-popover);
   cursor: pointer;
 
