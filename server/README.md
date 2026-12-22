@@ -22,8 +22,9 @@ automatically: try a change on a Neon branch (and run the tests below there), th
 | 009 | an invitation is mailed at most twice (`invites.mail_count`) |
 | 010 | shared trash, activity feed, PT411 |
 | 011 | a fifth doc kind, `meta` (a share of one note says so), in the `docs` check and in `push` |
+| 012 | `rename_vault` |
 
-011 and the ones before are applied to `main` (008 and 009 on 2026-12-07, 010 on 2026-12-08, 011 on 2026-12-14, after `note_share.test.sql` passed on a branch of `main`). 011 had to be there before an app that shares notes was released: an app that has it, against a database that has not, cannot make a note share (PT400, nothing left behind).
+012 and the ones before are applied to `main` (008 and 009 on 2026-12-07, 010 on 2026-12-08, 011 on 2026-12-14, 012 on 2026-12-22, the last two after `note_share.test.sql` and `rename_vault.test.sql` passed on a branch of `main`). 011 had to be there before an app that shares notes was released: an app that has it, against a database that has not, cannot make a note share (PT400, nothing left behind). 012 had to be there before the app that renames vaults on the account (2.5.0): without it a rename stays on the device and a toast says so.
 
 **Schema cache.** A migration that adds or changes a function leaves the Data API answering 404 ("Could not find the function ... in the schema
 cache") until its cache is refreshed: `update_data_api` (Neon MCP) with the settings it already has (`db_schemas: ["public"]`) does it;
@@ -32,10 +33,10 @@ sign-in fixed it, so take that as the Data API warming up. The first call after 
 
 ## Functions
 
-28 functions in `public`, called as `POST /rpc/<name>` with a JWT: 14 from 001 to 007, 11 from 008 and 3 from 010. Every one is
+29 functions in `public`, called as `POST /rpc/<name>` with a JWT: 14 from 001 to 007, 11 from 008, 3 from 010 and `rename_vault` from 012. Every one is
 `security definer` with an empty `search_path`, and only `authenticated` may execute it (`PUBLIC` may not; the tests check it).
 
-- **Account and vaults:** `ensure_profile`, `create_vault`, `delete_vault`, `delete_account`, `list_scopes`.
+- **Account and vaults:** `ensure_profile`, `create_vault`, `rename_vault`, `delete_vault`, `delete_account`, `list_scopes`.
 - **Sync:** `pull`, `push`, `head`, `get_rev`, `list_revs`.
 - **Images:** `missing_blobs`, `put_blob`, `get_blob`, `collect_blobs`.
 - **Sharing (008):** `create_share`, `invite`, `sent_invite`, `cancel_invite`, `list_invites`, `accept_invite`, `decline_invite`, `list_members`,
@@ -44,7 +45,7 @@ sign-in fixed it, so take that as the Data API warming up. The first call after 
 - **Helpers in `sync` (not callable):** `require_member` (sign-in, membership, plan: every call about a scope makes it first), `doc_bytes`,
   `recount`, `row_overhead` (256), `title_of` (the title of a payload, null when it is not JSON).
 
-The tables are in the `sync` schema, which the Data API does not expose; RLS is on with no policies. `delete_vault` and `delete_account` only
+The tables are in the `sync` schema, which the Data API does not expose; RLS is on with no policies. `rename_vault`, `delete_vault` and `delete_account` only
 need the caller to be the owner, so a free or over-the-limit account can always leave; so can leaving, declining, cancelling, removing and
 stopping a share.
 
@@ -134,9 +135,9 @@ both `a` and `b`).
 The app asks after a full sync, never a poll, at most every 12 hours per vault per run; `scopes.collected_at` is the same limit here. The call
 takes the owner's row lock first, takes the bytes off `used_bytes` and answers `{ skipped, removed, freed }`; with no picture old enough it
 does not read the notes. **Cost:** it reads the text of every live note and kept version once (a test vault of 5,000 notes with 6 kept
-versions each, 142 MB of text: 0.8 s warm, 22 s on the first read after a bulk load on a small compute). Not yet seen collecting a real
-picture: check on or after 2027-01-03 (30 days after migration 007 was applied): put a picture in a note on a synced vault, delete the note
-for good, sync, and see `used_bytes` in Account drop by its size.
+versions each, 142 MB of text: 0.8 s warm, 22 s on the first read after a bulk load on a small compute). Checked on a branch of
+`main` on 2026-12-22 with a picture made 31 days older: the unused one went, the used one stayed and `used_bytes` dropped by its size (there was
+no picture on `main` yet to watch it happen to).
 
 ## Version history, polling, deleting an account
 
@@ -249,4 +250,5 @@ the functions by hand as a test user, make `select set_config('request.jwt.claim
 | `share.test.sql` (008, 009 and the one PT411 assertion 010 changed) | making a share, inviting, what the mail function may ask and its two mails, seeing/declining/accepting, working in a share and who pays, members, limits and expiry, stopping, `delete_account` with and without another member, who may call the functions |
 | `share_trash.test.sql` (010) | the shared trash and a restore by push, purge and the owner's count, activity and its limits, PT411 on every call of a share, an invitation to a lapsed owner, a member's own plan, leaving and stopping when the owner lapsed, who may call the three |
 | `note_share.test.sql` (011) | a `meta` doc is accepted and pulled like any other, the other four kinds still are, a kind nobody knows and a bad id are refused (PT400), and a sign is in neither the Deleted list nor the activity |
+| `rename_vault.test.sql` (012) | the owner renames a vault (no new `seq`), a name of 1 to 200 characters, not a share, not someone else's, also on a free plan, who may call it |
 | `race.mjs` (005, F9) | `push` and `put_blob` against `delete_vault` and `delete_account` on two connections (one transaction cannot test it); needs the `pg` package and a branch's direct connection string (no `-pooler`): `node race.mjs <file with the string> [with-account]` |
