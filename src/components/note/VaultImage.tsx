@@ -1,4 +1,4 @@
-import { readFile } from "@tauri-apps/plugin-fs";
+import { readFile, stat } from "@tauri-apps/plugin-fs";
 import {
   type ComponentProps,
   useContext,
@@ -18,6 +18,9 @@ const READ_AHEAD = "600px 0px";
 // The blob URLs of the pictures read so far, shared by every note: switching back to a note shows its
 // pictures at once. See imageCache.ts for the caps and for when a URL is revoked.
 const images = createImageCache((url) => URL.revokeObjectURL(url));
+// The key each file had when it was last looked at: what is shown at once, while the file itself is asked whether it is still that
+const newest = new Map<string, string>();
+const isCached = (path: string) => images.has(newest.get(path) ?? "");
 
 // The nearest ancestor that scrolls: the observer measures against it, because it clips what lies
 // beyond its edge, so the margin of the page itself would not reach a picture inside the pane
@@ -28,7 +31,10 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** A picture from the vault: not read until it is near the view, then shown from the cache or a new blob URL. */
+/**
+ * A picture from the vault: not read until it is near the view, then shown from the cache or a new blob URL. The file is looked at again
+ * when the window gets the focus: a picture that was edited in another program shows as it is now.
+ */
 function CachedImage({
   path,
   alt,
@@ -36,7 +42,7 @@ function CachedImage({
 }: { path: string } & ComponentProps<"img">) {
   const [url, setUrl] = useState<string | null>(null);
   // a picture already in the cache needs no waiting for the observer
-  const [near, setNear] = useState(() => images.has(path));
+  const [near, setNear] = useState(() => isCached(path));
   const placeholder = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -55,29 +61,40 @@ function CachedImage({
   useEffect(() => {
     if (!near) return;
     let stale = false;
-    let held = false; // this <img> holds the cache entry, so it is not evicted while shown
-    const hit = images.acquire(path);
-    if (hit) {
-      held = true;
-      setUrl(hit);
-    } else {
-      readFile(path)
-        .then((bytes) => {
-          const made = URL.createObjectURL(
-            new Blob([bytes], { type: mimeOf(path) }),
-          );
-          const shown = images.put(path, made, bytes.length);
-          if (stale) images.release(path);
-          else {
-            held = true;
-            setUrl(shown);
-          }
-        })
-        .catch((err) => console.warn("[VaultImage] cannot read", path, err));
-    }
+    let held: string | null = null; // the cache entry this <img> holds, so it is not evicted while shown
+    const show = (key: string, shown: string) => {
+      if (stale) return images.release(key);
+      if (held !== null) images.release(held);
+      held = key;
+      setUrl(shown);
+    };
+    const known = newest.get(path);
+    const hit = known === undefined ? undefined : images.acquire(known);
+    if (known !== undefined && hit) show(known, hit);
+
+    const look = async () => {
+      const { mtime, size } = await stat(path);
+      const key = `${path}|${mtime?.getTime() ?? ""}|${size}`;
+      if (stale || key === held) return;
+      newest.set(path, key);
+      const cached = images.acquire(key);
+      if (cached) return show(key, cached);
+      const bytes = await readFile(path);
+      const made = URL.createObjectURL(
+        new Blob([bytes], { type: mimeOf(path) }),
+      );
+      show(key, images.put(key, made, bytes.length));
+    };
+    const check = () =>
+      void look().catch((err) =>
+        console.warn("[VaultImage] cannot read", path, err),
+      );
+    check();
+    window.addEventListener("focus", check);
     return () => {
       stale = true;
-      if (held) images.release(path);
+      window.removeEventListener("focus", check);
+      if (held !== null) images.release(held);
     };
   }, [near, path]);
 

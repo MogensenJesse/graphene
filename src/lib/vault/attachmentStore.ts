@@ -5,6 +5,7 @@ import { joinPath } from "../paths";
 import {
   ATTACH_DIR,
   fitWithin,
+  isAnimated,
   MAX_IMAGE_SIDE,
   reencodeMime,
 } from "./attachments";
@@ -26,7 +27,7 @@ async function shrinkImage(
   ext: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const mime = reencodeMime(ext);
-  if (!mime) return bytes;
+  if (!mime || isAnimated(bytes)) return bytes;
   let bitmap: ImageBitmap | undefined;
   try {
     bitmap = await createImageBitmap(new Blob([bytes], { type: mime }), {

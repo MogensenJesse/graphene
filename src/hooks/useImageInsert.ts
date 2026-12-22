@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useContext, useEffect } from "react";
+import { reportError } from "../lib/reportError";
 import { saveImage, VaultPathContext } from "../lib/vault/attachmentStore";
 import { attachmentLink, extForMime } from "../lib/vault/attachments";
 import { replaceText } from "./useMarkdownFormat";
@@ -59,6 +60,6 @@ export function useImageInsert(
       ),
     )
       .then(insertImages)
-      .catch(console.error);
+      .catch((err) => reportError("Could not save the picture", err));
   };
 }

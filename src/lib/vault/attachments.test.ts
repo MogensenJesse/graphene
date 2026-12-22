@@ -5,6 +5,7 @@ import {
   attachmentLink,
   extForMime,
   fitWithin,
+  isAnimated,
   isImagePath,
   isReservedFolderName,
   mimeOf,
@@ -84,6 +85,34 @@ test("attachment links", () => {
   assert.ok(isReservedFolderName(" Attachments ", null));
   assert.ok(!isReservedFolderName("attachments", "Notes"));
   assert.ok(!isReservedFolderName("pictures", null));
+});
+
+test("an animated WebP or PNG is told from a still one", () => {
+  const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+  const webp = (kind: string, flags: number) =>
+    new Uint8Array([
+      ...ascii("RIFF"),
+      ...[0, 0, 0, 0],
+      ...ascii(`WEBP${kind}`),
+      ...[10, 0, 0, 0, flags, 0, 0, 0],
+    ]);
+  assert.equal(isAnimated(webp("VP8X", 0x02)), true);
+  assert.equal(isAnimated(webp("VP8X", 0x10)), false); // only transparency
+  assert.equal(isAnimated(webp("VP8 ", 0x02)), false); // the simple kind has no flags
+  const png = (...chunks: [name: string, size: number][]) =>
+    new Uint8Array([
+      ...[0x89, ...ascii("PNG\r\n"), 0x1a, 0x0a],
+      ...chunks.flatMap(([name, size]) => [
+        ...[0, 0, 0, size],
+        ...ascii(name),
+        ...new Array(size + 4).fill(0),
+      ]),
+    ]);
+  assert.equal(isAnimated(png(["IHDR", 13], ["acTL", 8], ["IDAT", 5])), true);
+  assert.equal(isAnimated(png(["IHDR", 13], ["IDAT", 5], ["acTL", 8])), false);
+  assert.equal(isAnimated(png(["IHDR", 13])), false); // cut off
+  assert.equal(isAnimated(new Uint8Array(ascii("GIF89a"))), false);
+  assert.equal(isAnimated(new Uint8Array()), false);
 });
 
 test("unused images", () => {

@@ -1,10 +1,8 @@
 // An LRU cache of the pictures shown in notes: a blob URL per key, capped by count and by the total
 // bytes of the files. A picture an <img> still shows is held (`acquire` and `put` take a hold,
 // `release` gives it back) and is never evicted, so a URL is revoked only when nothing shows it.
-// The key is opaque; VaultImage uses the file's path. ponytail: a file replaced on disk under the
-// same name shows its old picture until it is evicted or the app restarts: the fs plugin's `stat`
-// is not in the capability, so there is no mtime or size to put in the key; add `fs:allow-stat` and
-// make the key `${path}|${mtime}|${size}` to fix it.
+// The key is opaque; VaultImage uses the file's path, time and size, so a file that was replaced on disk
+// is another picture.
 
 /** The most pictures the cache keeps. */
 const IMAGE_CACHE_MAX_ENTRIES = 64;

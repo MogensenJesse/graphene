@@ -29,11 +29,26 @@ export const isImagePath = (path: string) => extOf(path) in MIME_BY_EXT;
 /** A pasted or dropped picture longer than this on its longer side is scaled down when it is saved. */
 export const MAX_IMAGE_SIDE = 2000;
 
+/** Whether the bytes are a WebP or PNG that moves: a scaled-down copy would keep only its first frame. */
+export function isAnimated(bytes: Uint8Array): boolean {
+  const text = (at: number) => String.fromCharCode(...bytes.slice(at, at + 4));
+  // WebP: the extended header's flags say it
+  if (text(0) === "RIFF" && text(8) === "WEBP")
+    return text(12) === "VP8X" && (bytes[20] & 0x02) !== 0;
+  // PNG: an acTL chunk comes before the picture data. A chunk is its length, its name, its data and a checksum
+  if (text(1) !== "PNG\r") return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 8; at + 8 <= bytes.length; at += 12 + view.getUint32(at)) {
+    if (text(at + 4) === "acTL") return true;
+    if (text(at + 4) === "IDAT") return false;
+  }
+  return false;
+}
+
 /**
  * The type a scaled-down copy is encoded as, or null when the picture is left as it is: the stills
  * (PNG stays PNG, so transparency stays) are re-encoded in their own type; a GIF may be animated and
- * an SVG is vector, so neither is ever touched. ponytail: an animated WebP or APNG over the limit
- * is flattened to its first frame.
+ * an SVG is vector, so neither is ever touched (nor is an animated WebP or PNG: `isAnimated`).
  */
 export function reencodeMime(ext: string): string | null {
   const e = ext.toLowerCase();
@@ -66,6 +81,10 @@ export const isReservedFolderName = (name: string, parentId: string | null) =>
 // What saveImage names a file: 10 characters from nanoid's alphabet, then the extension
 const OWN_NAME = /^[\w-]{10}\.\w+$/;
 
+/** Whether a file in attachments/ is a picture Graphene saved itself, by its name. */
+export const isOwnImage = (name: string) =>
+  OWN_NAME.test(name) && isImagePath(name);
+
 /**
  * The files in attachments/ that are safe to delete: pictures Graphene saved itself whose name no
  * note mentions. Looking for the bare name (not just a ![](...) link) keeps reference-style links,
@@ -74,10 +93,7 @@ const OWN_NAME = /^[\w-]{10}\.\w+$/;
  */
 export function unusedImages(files: string[], notesText: string): string[] {
   const text = notesText.toLowerCase();
-  return files.filter(
-    (f) =>
-      OWN_NAME.test(f) && isImagePath(f) && !text.includes(f.toLowerCase()),
-  );
+  return files.filter((f) => isOwnImage(f) && !text.includes(f.toLowerCase()));
 }
 
 /**
@@ -94,7 +110,7 @@ export function ownImagesIn(text: string): string[] {
     } catch {
       // keep the name as written
     }
-    if (OWN_NAME.test(name) && isImagePath(name)) names.add(name);
+    if (isOwnImage(name)) names.add(name);
   }
   return [...names];
 }
