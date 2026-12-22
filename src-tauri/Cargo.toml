@@ -1,6 +1,6 @@
 [package]
 name = "graphene"
-version = "2.4.2"
+version = "2.5.0"
 description = "Graphene — markdown notes and reusable code snippets as code blocks"
 authors = ["MogensenJesse"]
 edition = "2021"

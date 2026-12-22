@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.5.0
+
 ### New
 - **Move text by dragging:** in the reading view, drag a paragraph, heading (with its section), code block, table, quote or list item by the grip in the margin. On a phone, long-press and choose **Move up** or **Move down**
 - **Vaults on your account:** Settings > Vaults also lists the ones that are not on this device, with their last change. **Download** one, **Download all** into one folder, or delete it from your account
