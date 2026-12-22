@@ -2,19 +2,30 @@
 
 ## Unreleased
 
-### Changed
-- **Settings:** Vaults is one card per vault, like the other sections, with a switch for Sync and a **…** menu for the rest (rename, order, sync now, zip, remove); the vaults of your account that are not on this device are listed too, with **Download**; the long captions are shorter or gone
-- **Sync starts by itself:** on a paid account every vault syncs without you turning it on: a new vault from the start, the ones you have already on the next start. Switch **Sync** off (Settings > Vaults, or when you add a vault) to keep one on this device only
-- **Phone:** the Graphene menu (the logo) is the same in Notes and Tasks and holds your account: the email (opens Settings > Account), Trash (Notes), Settings and **Sign out**; signed out it offers **Sign in**
-
 ### New
-- **Move text by dragging:** in a note's reading view, hover a paragraph, heading, code block, table, quote or list item and drag the grip in the margin to reorder it; a heading takes its section along. On a phone, long-press and choose **Move up** or **Move down**
-- **Join a vault:** a folder that already has notes can be merged with a vault on your account (Settings > Vaults, **Join a vault on your account**), so a second device no longer needs an empty folder. Nothing is deleted
-- **Download all:** a new device brings every vault of your account at once, into one folder you choose once (Welcome, Add vault, Settings > Vaults, beside **Add vault…**)
+- **Move text by dragging:** in the reading view, drag a paragraph, heading (with its section), code block, table, quote or list item by the grip in the margin. On a phone, long-press and choose **Move up** or **Move down**
+- **Vaults on your account:** Settings > Vaults also lists the ones that are not on this device, with their last change. **Download** one, **Download all** into one folder, or delete it from your account
+- **Join a vault:** merge a folder that already has notes with a vault on your account, so a second device needs no empty folder. Nothing is deleted
+- **Rename a vault everywhere:** a new name reaches your account and your other devices (update them all). The folder on a computer keeps its name
+
+### Changed
+- **Sync starts by itself:** on a paid account every vault syncs, also the ones you have already, from the next start. Switch **Sync** off in Settings > Vaults to keep one on this device only
+- **Delete a vault:** **Remove** is now **Delete vault…** and means everywhere: this device and your account, after you type its name. Other files in the folder stay, and **Only take it off the list** does what Remove did
+- **Shares:** moving a folder or a task into or out of a share asks first, as it does for a note, and a shared list is no longer deleted for everyone: stop sharing or leave it first
+- **Settings:** one card per vault, with a switch for Sync and a **…** menu for the rest, and shorter captions
+- **Phone:** the Graphene menu (the logo) is the same in Notes and Tasks and has your account, Settings and **Sign out**
+- **Sign in:** the code field is ready to type in, and **Send again** mails a new code
 
 ### Fixes
-- **Edit keeps your place:** editing a note opens the editor at the text you were reading, not at the top or the end
-- **Checklists:** the grip, the checkbox and the text of an item share one line
+- **Sync:** switching it off during a sync really stops it, your last edit is sent as soon as you leave the window, and its messages say what is wrong
+- **Shared notes:** a note you share no longer turns up in your other vaults
+- **Notes:** a note you move while you edit it stays where you put it, and undoing a delete brings back your last words
+- **Edit keeps your place:** the editor opens at the text you were reading, not at the top or the end
+- **Tasks:** a step you typed is kept without Enter, an open task shows what another device changed, and My Day turns over at midnight
+- **Pictures:** one you changed in another program shows its new look, and a large animated WebP or PNG keeps moving
+- **Phone:** leaving with Back no longer crashes the app, and the **+** makes way for the Trash while you drag a note
+- **Assistants:** an AI assistant cannot move anything into or out of a share
+- **Small things:** checklist grips line up with their text, shortcuts work with Caps Lock on, and task lists come back together with a missing vault folder
 
 ## v2.4.2
 
