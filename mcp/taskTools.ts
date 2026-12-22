@@ -290,6 +290,14 @@ export async function updateTaskIn(
   const today = localDate();
   const at = now();
   const to = list ? pickList(found.index, list) : found.list;
+  if (to.id !== found.list.id) {
+    const shared = (await sharedPlaces(vault)).lists;
+    const one = [found.list, to].find((l) => shared.includes(l.id));
+    if (one)
+      throw new Error(
+        `The list "${one.name}" is shared with other people, so moving the task changes who can read it: move it in Graphene.`,
+      );
+  }
   const patch = {
     title,
     due,

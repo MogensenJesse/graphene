@@ -149,7 +149,7 @@ export function createServer(source: string | VaultSource) {
         "retitle and move notes, put notes, folders, tasks and lists first in their order, and read and add pictures. " +
         "You can delete: a note goes to Graphene's Trash (the user can restore it there), a task is gone for good, a list or a " +
         "folder only when it is empty, and a group leaves its lists. Never delete what the user did not ask you to, and nothing " +
-        "that is shared with other people: that is the user's to delete in Graphene. " +
+        "that is shared with other people: that is the user's to delete in Graphene, and so is moving something into or out of a share. " +
         "The user may keep several vaults (separate sets of notes): list_vaults names them, and every tool takes an " +
         "optional vault name. Reads default to the vault open in Graphene; when more than one is open to you, the tools that " +
         "write need a vault name. Do not copy or move notes between vaults unless asked. " +

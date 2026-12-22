@@ -78,6 +78,22 @@ export const insideShare = (path: string, roots: string[]): boolean => {
   });
 };
 
+/** Whether something that goes from one folder to another leaves a share, comes into one, or both: that changes who can read it. */
+export const crossesShare = (
+  from: string | null,
+  to: string | null,
+  roots: string[],
+): boolean =>
+  roots.some(
+    (r) =>
+      (from !== null && insideShare(from, [r])) !==
+      (to !== null && insideShare(to, [r])),
+  );
+
+/** Whether a shared folder is this folder or is inside it. Only the app can move or rename one: the share's record names its path. */
+export const holdsShare = (path: string, roots: string[]): boolean =>
+  roots.some((r) => insideShare(r, [path]));
+
 export async function listShares(vault: string) {
   const all = await records(vault);
   const index = await readIndex(nodeTaskFs, vault);

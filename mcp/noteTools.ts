@@ -14,7 +14,12 @@ import { moveProblem, reId } from "../src/lib/vault/folderOps";
 import { FOLDER_ORDER_FILE, itemFilePath } from "../src/lib/vault/itemPaths";
 import type { Folder, Item } from "../src/types";
 import { checkIds, rankFirst } from "./ranking";
-import { insideShare, sharedPlaces } from "./shareTools";
+import {
+  crossesShare,
+  holdsShare,
+  insideShare,
+  sharedPlaces,
+} from "./shareTools";
 import {
   nodeFs,
   readNoteById,
@@ -192,6 +197,10 @@ export async function renameFolder(
     slash < 0 ? name : `${current.slice(0, slash)}/${name}`,
   );
   if (!to) throw new Error("A folder needs a name.");
+  if (holdsShare(current, (await sharedPlaces(vault)).folders))
+    throw new Error(
+      `"${current}" is shared with other people, or holds a folder that is: rename it in Graphene.`,
+    );
   // A change of case only (Prompts to prompts) is the same folder on Windows: allowed; any other clash is not
   if (!sameName(to, current) && folders.some((f) => sameName(f, to)))
     throw new Error(`There is a folder called "${to}" already.`);
@@ -208,6 +217,15 @@ export async function moveNote(
   const { item, path, stamp } = await findNote(vault, id);
   const folderId = folderPath(folder ?? undefined);
   const stays = folderId === item.folderId;
+  const shared = await sharedPlaces(vault);
+  // A note that is shared by itself keeps its share wherever it is
+  if (
+    !shared.notes.includes(item.id) &&
+    crossesShare(item.folderId, folderId, shared.folders)
+  )
+    throw new Error(
+      `Moving "${item.title || "Untitled"}" there changes who can read it (a folder it leaves or goes into is shared with other people): move it in Graphene.`,
+    );
   const moved: Item = {
     ...item,
     folderId,
@@ -391,6 +409,14 @@ export async function moveFolder(
   if (problem) throw new Error(`"${current}" cannot move there: ${problem}`);
   const to =
     parent === null ? fileName(current) : `${parent}/${fileName(current)}`;
+  const shared = (await sharedPlaces(vault)).folders;
+  if (
+    holdsShare(current, shared) ||
+    crossesShare(dirOf(current), parent, shared)
+  )
+    throw new Error(
+      `"${current}", or the folder it leaves or goes into, is shared with other people: move it in Graphene.`,
+    );
   const oldRoot = joinPath(vault, current);
   await renameFile(oldRoot, joinPath(vault, to));
   await moveFolderRanks(vault, current, to, true);
