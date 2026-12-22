@@ -1,11 +1,18 @@
-import { exit, onBackButtonPress } from "@tauri-apps/api/app";
+import { onBackButtonPress } from "@tauri-apps/api/app";
 import { useEffect } from "react";
 import { IS_ANDROID, IS_MOBILE } from "../lib/platform";
 import { runBack } from "../lib/ui/backStack";
 
+declare global {
+  interface Window {
+    // Android only (MainActivity's ShellBridge)
+    grapheneShell?: { leave(): void };
+  }
+}
+
 /**
  * What only Android asks of the app. The Back key closes the innermost thing that is open (see backStack), and with nothing open it
- * leaves the app the way closing the window does: `tryLeave` says whether it may (after the pending save, held back once when
+ * leaves the app: it goes to the background, as Android does by itself (ending the process from here crashed it every time). `tryLeave` says whether it may (after the pending save, held back once when
  * something could not be saved). And a backgrounded app can be killed at any moment, so what is typed is saved as soon as the page is
  * hidden (Home, the app switcher, the screen going off) instead of when the autosave delay ends (that part is every phone's, iOS too).
  */
@@ -17,7 +24,7 @@ export function useAndroidLifecycle(
     if (!IS_ANDROID) return;
     const listener = onBackButtonPress(async () => {
       if (runBack()) return;
-      if (await tryLeave()) await exit(0);
+      if (await tryLeave()) window.grapheneShell?.leave();
     });
     return () => {
       listener.then((l) => l.unregister()).catch(console.error);

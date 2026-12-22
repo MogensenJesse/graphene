@@ -21,6 +21,13 @@ class BarsBridge(private val activity: MainActivity) {
   fun setDark(dark: Boolean) = activity.runOnUiThread { activity.setBarsDark(dark) }
 }
 
+// Handed to the page as window.grapheneShell: Back with nothing open leaves the app, which puts it in the background. Ending the process
+// (the exit command) tears it down under the WebView's threads, and Android logs a crash each time
+class ShellBridge(private val activity: MainActivity) {
+  @JavascriptInterface
+  fun leave() = activity.runOnUiThread { activity.leave() }
+}
+
 // Handed to the page as window.grapheneExport: the page has built a zip of a vault in the app's storage, and `save` offers that file to
 // the system's "Save as" screen (Downloads, Drive, any app that offers a place), which is how a phone gets a file out of the app. The
 // answer comes back as window.__grapheneExportDone("saved" | "cancelled" | "failed")
@@ -95,9 +102,18 @@ class MainActivity : TauriActivity() {
     applyBars()
   }
 
+  fun leave() {
+    moveTaskToBack(true)
+  }
+
+  // Back while the page is still loading (after that useAndroidLifecycle has it): the default closes the activity, which ends the process
+  @Deprecated("Deprecated in Java")
+  override fun onBackPressed() = leave()
+
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
     webView.addJavascriptInterface(BarsBridge(this), "grapheneBars")
+    webView.addJavascriptInterface(ShellBridge(this), "grapheneShell")
     webView.addJavascriptInterface(ExportBridge(this), "grapheneExport")
   }
 

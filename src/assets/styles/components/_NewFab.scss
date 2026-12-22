@@ -19,4 +19,9 @@
   border-radius: 50%;
   box-shadow: var(--shadow-popover);
   cursor: pointer;
+
+  // A note is held: the Trash drop zone is where the "+" is
+  .app:has(.sidebar__footer--dragging) & {
+    display: none;
+  }
 }
