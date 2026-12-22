@@ -132,3 +132,87 @@ test("neighbourUnit names the piece a step up or down trades places with", () =>
   expect(neighbourUnit(units, 9, 1)).toBeNull();
   expect(neighbourUnit(units, 7, 1)).toBeNull();
 });
+
+test("blocks that touch get a blank line where one lands and where one left, so none becomes part of another", () => {
+  const list = "Intro:\n- x\n- y\n\nPara\n";
+  const intro = piece(list, "Intro:", "block", undefined, 0);
+  const para = piece(list, "Para", "block", 1);
+  expect(moveUnit(list, para, intro, true)).toBe(
+    "Intro:\n\nPara\n\n- x\n- y\n",
+  );
+  const code = "One\n```\ncode\n```\nTwo\n\nThree\n";
+  const fence = piece(code, "```\ncode\n```", "block", 0, 0);
+  expect(moveUnit(code, fence, piece(code, "Three", "block", 1), true)).toBe(
+    "One\n\nTwo\n\nThree\n\n```\ncode\n```\n",
+  );
+  const rule = "A\n\n***\nB\n\nC\n";
+  expect(
+    moveUnit(
+      rule,
+      piece(rule, "C", "block", 1),
+      piece(rule, "B", "block", 0, 1),
+      false,
+    ),
+  ).toBe("A\n\n***\n\nC\n\nB\n");
+  // dropped where it is: nothing changes, also when the text is tight
+  expect(
+    moveUnit(code, fence, piece(code, "One", "block", undefined, 0), true),
+  ).toBeNull();
+  // a heading ends the text above it and needs no blank line under it
+  const head = "# H\nA\n\nB\n";
+  expect(
+    moveUnit(
+      head,
+      piece(head, "B", "block", 1),
+      piece(head, "A", "block", undefined, 1),
+      false,
+    ),
+  ).toBe("# H\nB\n\nA\n");
+});
+
+test("a numbered list keeps the number it starts with and counts on from there", () => {
+  const t = "1. a\n2. b\n3. c\n";
+  const a = piece(t, "1. a", "listItem", undefined, 0);
+  const b = piece(t, "2. b", "listItem", 0, 0);
+  const c = piece(t, "3. c", "listItem", 0);
+  expect(moveUnit(t, b, a, false)).toBe("1. b\n2. a\n3. c\n");
+  expect(moveUnit(t, a, c, true)).toBe("1. b\n2. c\n3. a\n");
+  // from 4, and every item the same number
+  const four = "4) a\n5) b";
+  expect(
+    moveUnit(
+      four,
+      piece(four, "5) b", "listItem", 0),
+      piece(four, "4) a", "listItem", undefined, 0),
+      false,
+    ),
+  ).toBe("4) b\n5) a");
+  const ones = "1. a\n1. b\n1. c";
+  expect(
+    moveUnit(
+      ones,
+      piece(ones, "1. c", "listItem", 0),
+      piece(ones, "1. a", "listItem", undefined, 0),
+      false,
+    ),
+  ).toBe("1. c\n1. a\n1. b");
+});
+
+test("a longer number takes what is under the item along, and a list in the list keeps its own numbers", () => {
+  const t = "9. a\n   - sub\n10. b\n    1. x\n    2. y\n";
+  const a = piece(t, "9. a\n   - sub", "listItem", undefined, 0);
+  const b = piece(t, "10. b\n    1. x\n    2. y", "listItem", 0);
+  expect(moveUnit(t, a, b, true)).toBe(
+    "9. b\n   1. x\n   2. y\n10. a\n    - sub\n",
+  );
+});
+
+test("an item that goes to another list takes its bullet, and both lists count right", () => {
+  const t = "1. a\n2. b\n3. c\n\ntext\n\n- x\n- y\n";
+  const b = piece(t, "2. b", "listItem", 0, 0);
+  const x = piece(t, "- x", "listItem", undefined, 0);
+  expect(moveUnit(t, b, x, true)).toBe("1. a\n2. c\n\ntext\n\n- x\n- b\n- y\n");
+  expect(moveUnit(t, x, b, false)).toBe(
+    "1. a\n2. x\n3. b\n4. c\n\ntext\n\n- y\n",
+  );
+});
