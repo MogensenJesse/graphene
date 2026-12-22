@@ -46,19 +46,21 @@ export function useKeyboardShortcuts({
       // A dialog (search, update) owns the keyboard while it is open
       if (modalOpen()) return;
 
-      // Also while editing: starting a new item saves the open edit first.
-      // Shift is held, so the key arrives upper-case. Ctrl+N note, Ctrl+Shift+N code.
-      if (e.key.toLowerCase() === "n") {
+      // Caps Lock and Shift both make the letter arrive upper-case
+      const key = e.key.toLowerCase();
+
+      // Also while editing: starting a new item saves the open edit first. Ctrl+N note, Ctrl+Shift+N code.
+      if (key === "n") {
         e.preventDefault();
         onNew(e.shiftKey ? "code" : "note");
       }
 
-      if (e.key === "k") {
+      if (key === "k" && !e.shiftKey) {
         e.preventDefault();
         onOpenSearch();
       }
 
-      if (e.key === "f") {
+      if (key === "f" && !e.shiftKey) {
         e.preventDefault();
         onFind();
       }
@@ -68,13 +70,13 @@ export function useKeyboardShortcuts({
         onOpenSettings();
       }
 
-      if (e.key.toLowerCase() === "t" && e.shiftKey && !e.altKey) {
+      if (key === "t" && e.shiftKey && !e.altKey) {
         e.preventDefault();
         onSwitchTab();
       }
 
       // Ctrl+E toggles between reading and editing
-      if (e.key === "e") {
+      if (key === "e" && !e.shiftKey) {
         if (mode === "detail" && hasSelection) {
           e.preventDefault();
           onEdit();

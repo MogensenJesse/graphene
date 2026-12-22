@@ -95,7 +95,13 @@ function VersionHistory({
     setError(null);
     try {
       // What is here goes to the server first, so the text this replaces is a version too
-      await syncVaultNow(vaultPath);
+      if ((await syncVaultNow(vaultPath)) === null) {
+        setError(
+          "The text you have now could not be synced first, so nothing was restored. Try again when the vault syncs.",
+        );
+        setRestoring(false);
+        return;
+      }
       await fetchPictures(remote, vaultIoTauri(vaultPath), version.images);
       onRestore(version);
     } catch (err) {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscape } from "../../hooks/useEscape";
 import { usePhone } from "../../hooks/usePhone";
@@ -38,6 +38,28 @@ interface TaskDetailProps {
   onDelete: () => void;
 }
 
+/**
+ * The ref of a field that commits its text on blur and is not controlled: what another device or an assistant changes in `saved` shows in
+ * it, unless the person is typing there (their text then wins on blur). Without it the old text stays, and the next blur writes it back.
+ */
+function useSavedText(saved: string) {
+  const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const shown = useRef(saved);
+  useEffect(() => {
+    const el = field.current;
+    const was = shown.current;
+    shown.current = saved;
+    if (!el || el.value === saved) return;
+    if (el === document.activeElement && el.value !== was) return;
+    el.value = saved;
+    if (el instanceof HTMLTextAreaElement && NEEDS_AUTOGROW) fitText(el);
+  }, [saved]);
+  return useCallback((el: HTMLInputElement | HTMLTextAreaElement | null) => {
+    field.current = el;
+    if (el instanceof HTMLTextAreaElement) autoGrow(el);
+  }, []);
+}
+
 interface StepLineProps {
   step: Step;
   onDone: (done: boolean) => void;
@@ -46,6 +68,7 @@ interface StepLineProps {
 }
 
 function StepLine({ step, onDone, onRename, onRemove }: StepLineProps) {
+  const titleRef = useSavedText(step.title);
   return (
     <li
       className={`task-detail__step${step.done ? " task-detail__step--done" : ""}`}
@@ -57,6 +80,7 @@ function StepLine({ step, onDone, onRename, onRemove }: StepLineProps) {
         onChange={() => onDone(!step.done)}
       />
       <input
+        ref={titleRef}
         className="task-detail__step-title"
         type="text"
         defaultValue={step.title}
@@ -160,6 +184,8 @@ function TaskDetail({
   const [step, setStep] = useState("");
   const dueRow = useRef<HTMLDivElement>(null); // the calendar opens as wide as this row, like the list's dropdown
   const inMyDay = task.myDay === today;
+  const titleRef = useSavedText(task.title);
+  const noteRef = useSavedText(task.note ?? "");
 
   const addStep = () => {
     if (!step.trim()) return;
@@ -228,7 +254,7 @@ function TaskDetail({
           />
           {/* A textarea so a long title wraps; Enter commits it, and cleanTitle makes any pasted line break a space */}
           <textarea
-            ref={autoGrow}
+            ref={titleRef}
             className="task-detail__title"
             rows={1}
             defaultValue={task.title}
@@ -287,6 +313,8 @@ function TaskDetail({
             placeholder="Add a step"
             aria-label="Add a step"
             onChange={(e) => setStep(e.target.value)}
+            // As the other fields: what was typed is kept when the pane closes or the focus goes elsewhere
+            onBlur={addStep}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -352,7 +380,7 @@ function TaskDetail({
         </div>
 
         <textarea
-          ref={autoGrow}
+          ref={noteRef}
           className="task-detail__note"
           defaultValue={task.note ?? ""}
           placeholder="Add a note"

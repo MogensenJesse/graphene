@@ -21,6 +21,7 @@ import type {
 import * as store from "../lib/tasks/taskStore";
 import { DEFAULT_LIST_ID } from "../lib/tasks/taskStore";
 import { rescanDue } from "../lib/vault/rescanGate";
+import { vaultFolderExists } from "../lib/vault/vault";
 
 interface State {
   index: TaskIndex;
@@ -48,6 +49,8 @@ export function useTasks(vaultPath: string) {
   const pending = useRef(0);
   const seq = useRef(0);
   const loaded = useRef(false);
+  // The files were to be read while a write of ours was running (a sync brought something): they are when it is done
+  const missed = useRef(false);
   // The same writes as promises, for `settled`
   const writes = useRef(new Set<Promise<unknown>>());
   // The writes of ours that failed and have not landed since, by the job: each with the call that shows its error toast (with
@@ -59,13 +62,17 @@ export function useTasks(vaultPath: string) {
   // `quiet`: right after a failed write, whose own message must stay on screen
   const reload = useCallback(
     async function load(quiet = false) {
-      if (pending.current > 0) return;
+      missed.current = pending.current > 0;
+      if (missed.current) return;
       const before = seq.current;
       try {
         const next = await readAll(tauriTaskFs, vaultPath);
-        if (pending.current > 0 || seq.current !== before) return;
+        const changed = JSON.stringify(next) !== JSON.stringify(ref.current);
+        // A vault folder that is gone reads as no tasks at all: what is on the screen stays until it is back (useVaultLive reads again then)
+        if (changed && !(await vaultFolderExists(vaultPath))) return;
+        if (pending.current > 0 || seq.current !== before) return load(quiet);
         loaded.current = true;
-        if (JSON.stringify(next) !== JSON.stringify(ref.current)) {
+        if (changed) {
           ref.current = next;
           setState(next);
         }
@@ -89,6 +96,22 @@ export function useTasks(vaultPath: string) {
       reload();
     });
   }, [reload]);
+
+  // A window left open over midnight: My Day and "Today" are the new day's (after a sleep the focus does it, above)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new day sets the timer for the next one
+  useEffect(() => {
+    const now = new Date();
+    const midnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+    );
+    const timer = setTimeout(
+      () => setToday(store.localDate()),
+      midnight.getTime() - now.getTime() + 1000,
+    );
+    return () => clearTimeout(timer);
+  }, [today]);
 
   /** Resolves once every write of ours has landed or failed: the window waits for it before it closes. */
   const settled = useCallback(async () => {
@@ -132,7 +155,8 @@ export function useTasks(vaultPath: string) {
         .finally(() => {
           pending.current--;
           seq.current++;
-          if (failed || retrying || !loaded.current) reload(failed);
+          if (failed || retrying || !loaded.current || missed.current)
+            reload(failed);
         });
       writes.current.add(done);
       done.then(() => writes.current.delete(done));

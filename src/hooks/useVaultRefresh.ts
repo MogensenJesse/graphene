@@ -29,8 +29,9 @@ import { writeState } from "../lib/vault/writeTracking";
 import type { Folder, Item } from "../types";
 import { useLatest } from "./useLatest";
 
-// A rescan that overlapped one of our own writes is thrown away and tried again after this
+// A rescan that overlapped one of our own writes is thrown away and tried again after this, at most this many times in all
 const REFRESH_RETRY_MS = 1500;
+const REFRESH_TRIES = 5;
 
 interface VaultRefreshOptions {
   vaultPath: string;
@@ -80,16 +81,16 @@ export function useVaultRefresh(
   options: VaultRefreshOptions,
 ): () => Promise<void> {
   const latest = useLatest(options);
-  const refreshing = useRef(false);
+  const refreshing = useRef<Promise<void> | null>(null);
+  // Asked for while a scan was running, or before the first one had landed: that scan may have passed what the caller wants shown
+  const again = useRef(false);
   const lastRefresh = useRef(Date.now());
   const refreshNow = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
-    const refresh = async () => {
-      if (refreshing.current || !latest.current.ready) return;
-      refreshing.current = true;
+    const scan = async () => {
       try {
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < REFRESH_TRIES; attempt++) {
           const before = writeState();
           // Trash is left out: it changes through our own actions and through a sync (useItems `rereadTrash`); another program's change shows after a restart
           const scanned = await rescanVault(
@@ -168,9 +169,22 @@ export function useVaultRefresh(
         // A scan can fail for other reasons (a locked folder for a moment): only a vault folder that is not there is acted on
         if (await vaultFolderMissing(latest.current.vaultPath))
           latest.current.onVaultGone();
-      } finally {
-        refreshing.current = false;
       }
+    };
+    const refresh = async (): Promise<void> => {
+      if (refreshing.current || !latest.current.ready) {
+        again.current = true;
+        return refreshing.current ?? undefined;
+      }
+      refreshing.current = (async () => {
+        do {
+          again.current = false;
+          await scan();
+        } while (again.current);
+      })().finally(() => {
+        refreshing.current = null;
+      });
+      return refreshing.current;
     };
     refreshNow.current = refresh;
 
@@ -198,7 +212,7 @@ export function useVaultRefresh(
           openId,
           hidden: document.hidden,
           ready,
-          busy: polling || refreshing.current,
+          busy: polling || refreshing.current !== null,
         })
       )
         return;
@@ -232,6 +246,11 @@ export function useVaultRefresh(
       stopFocus();
     };
   }, [latest]);
+
+  const { ready } = options;
+  useEffect(() => {
+    if (ready && again.current) void refreshNow.current();
+  }, [ready]);
 
   return useCallback(() => refreshNow.current(), []);
 }
